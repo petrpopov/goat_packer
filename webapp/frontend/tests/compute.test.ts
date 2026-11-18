@@ -40,6 +40,8 @@ describe('placeEstimate', () => {
     const estimate = placeEstimate(server({ medianJobSeconds: null }), null, 'fast');
     expect(estimate.serverCompute).toBeCloseTo(1.7 * JOB_PER_BENCHMARK.fast);
     expect(estimate.local).toBeNull();
+    // Сравнивать не с чем: метки «быстрее» нет ни у кого.
+    expect(estimate.compared).toBe(false);
   });
   test('a paused server sends the job to the browser', () => {
     expect(placeEstimate(server({ paused: true }), 6.8, 'precise').recommended).toBe('local');

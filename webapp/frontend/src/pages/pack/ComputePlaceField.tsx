@@ -27,7 +27,12 @@ interface OptionProps {
 
 function Option({ place, state, title, estimate, note, disabledReason, disabled }: OptionProps) {
   const off = disabledReason !== null;
-  const recommended = !off && !state.estimate.close && state.estimate.recommended === place && state.blocker === null;
+  const recommended =
+    !off &&
+    state.estimate.compared &&
+    !state.estimate.close &&
+    state.estimate.recommended === place &&
+    state.blocker === null;
   return (
     <button
       type="button"

@@ -38,6 +38,8 @@ export interface PlaceEstimate {
   serverCompute: number | null;
   serverWait: number | null;
   recommended: 'local' | 'server';
+  /** Обе оценки есть (или сервер на паузе): только тогда можно честно сказать, где быстрее. */
+  compared: boolean;
   /** Оценки отличаются меньше чем на CLOSE_SHARE: метки «быстрее» нет. */
   close: boolean;
 }
@@ -65,16 +67,18 @@ export function placeEstimate(
   const local = localMid === null ? null : { from: localMid * (1 - LOCAL_SPREAD), to: localMid * (1 + LOCAL_SPREAD) };
   const serverTotal = serverCompute === null ? null : serverCompute + (serverWait ?? 0);
   if (localMid === null || serverTotal === null) {
+    const paused = localMid !== null && server?.paused === true;
     return {
       local,
       serverCompute,
       serverWait,
-      recommended: localMid !== null && server?.paused ? 'local' : 'server',
+      recommended: paused ? 'local' : 'server',
+      compared: paused,
       close: false,
     };
   }
   const close = Math.abs(localMid - serverTotal) / Math.max(localMid, serverTotal) < CLOSE_SHARE;
   // Сервер на паузе задачи не берёт: компьютер, как бы ни сравнивались оценки.
   const recommended = server?.paused || (!close && localMid < serverTotal) ? 'local' : 'server';
-  return { local, serverCompute, serverWait, recommended, close };
+  return { local, serverCompute, serverWait, recommended, compared: true, close };
 }
