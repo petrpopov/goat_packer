@@ -60,6 +60,9 @@ struct Args {
     gui_flavour: Option<Flavour>,
     output: PathBuf,
     work_dir: PathBuf,
+    /// `--template`: a slicer export of a cube for this printer and slicer
+    /// (`stl_project`); the project is built from it with no slicer call and no presets.
+    template: Option<PathBuf>,
 }
 
 fn main() {
@@ -76,6 +79,7 @@ fn parse_args(raw: Vec<String>) -> Result<Args, Error> {
     let mut orca = PathBuf::from(DEFAULT_ORCA);
     let mut edge_margin = 0.0;
     let mut gui_flavour = None;
+    let mut template = None;
     while let Some(option) = args.next() {
         let value = args.next().ok_or_else(|| format!("missing value for {option}"))?;
         match option.as_str() {
@@ -100,10 +104,13 @@ fn parse_args(raw: Vec<String>) -> Result<Args, Error> {
             }
             "--output" => output = Some(PathBuf::from(value)),
             "--work-dir" => work_dir = Some(PathBuf::from(value)),
+            "--template" => template = Some(PathBuf::from(value)),
             _ => return Err(format!("unknown option {option}").into()),
         }
     }
     let printer = match (vendor, machine, custom) {
+        // A template already is one printer's project.
+        (None, None, None) if template.is_some() => Printer::Catalog { vendor: String::new(), machine: String::new() },
         (Some(vendor), Some(machine), None) => Printer::Catalog { vendor, machine },
         (None, None, Some((width, depth, height))) => Printer::Custom { width, depth, height },
         (None, None, None) => return Err("give --vendor and --machine, or --custom-bed W,D,H".into()),
@@ -119,6 +126,7 @@ fn parse_args(raw: Vec<String>) -> Result<Args, Error> {
         gui_flavour,
         output: output.ok_or("missing --output")?,
         work_dir: work_dir.ok_or("missing --work-dir")?,
+        template,
     })
 }
 
@@ -171,6 +179,9 @@ fn printable_height(presets: &CliPresets) -> Option<f64> {
 
 fn run(args: &Args) -> Result<(), Error> {
     let stl = fs::read(&args.stl).map_err(|e| format!("cannot read {}: {e}", args.stl.display()))?;
+    if let Some(template) = &args.template {
+        return run_template(args, template, &stl);
+    }
     let size = orca_project::stl_size(&stl).map_err(|e| format!("{}: {e}", args.stl.display()))?;
     let footprint = (size[0], size[1]);
     if !args.presets.is_dir() {
@@ -216,6 +227,29 @@ fn run(args: &Args) -> Result<(), Error> {
     // The export's leftovers (result.json, a copied 3MF) are not needed past this point.
     let _ = fs::remove_dir_all(&export_dir);
     print_summary(&args.output, &presets);
+    Ok(())
+}
+
+/// `--template`: the project from a template export, no slicer (`stl_project`). The bed comes
+/// from the template's own settings, which hold the machine keys the presets would.
+fn run_template(args: &Args, template: &Path, stl: &[u8]) -> Result<(), Error> {
+    let size = goat_packer::stl_project::stl_size(stl).map_err(|e| format!("{}: {e}", args.stl.display()))?;
+    let settings = orca_project::project_settings(template)?;
+    let machine = CliPresets { machine: settings, process: Default::default(), filament: Default::default() };
+    let (area, exclusions) = machine.bed()?;
+    let usable = usable_area(area, args.edge_margin, size, printable_height(&machine))?;
+    if let Some(parent) = args.output.parent().filter(|p| !p.as_os_str().is_empty()) {
+        fs::create_dir_all(parent)?;
+    }
+    let name = args.stl.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "model.stl".to_owned());
+    goat_packer::stl_project::project_from_template(template, stl, &name, &args.output)?;
+    let footprint = (size[0], size[1]);
+    let origin = orca_project::free_spot(usable, &exclusions, footprint);
+    orca_project::place_build_item(&args.output, (origin.0 + footprint.0 / 2.0, origin.1 + footprint.1 / 2.0))?;
+    if let Some(flavour) = args.gui_flavour {
+        stamp_project(&args.output, flavour)?;
+    }
+    println!("source project {} from template {}", args.output.display(), template.display());
     Ok(())
 }
 

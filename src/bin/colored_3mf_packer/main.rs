@@ -10,8 +10,18 @@
 //!    check it, learn from a failure (`learn`) and pack again once; `time_report` /
 //!    `time_window` fit a time window.
 
+// mimalloc is a C library; WASM builds keep the target's own allocator.
+#[cfg(not(target_family = "wasm"))]
 #[global_allocator]
 static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
+#[cfg(target_family = "wasm")]
+mod wasm_alloc;
+#[cfg(all(target_family = "wasm", not(goat_cached_alloc)))]
+#[global_allocator]
+static ALLOCATOR: wasm_alloc::Locked = wasm_alloc::Locked::new();
+#[cfg(all(target_family = "wasm", goat_cached_alloc))]
+#[global_allocator]
+static ALLOCATOR: wasm_alloc::Cached = wasm_alloc::Cached::new();
 
 mod args;
 mod assembly;

@@ -61,6 +61,7 @@ pub mod project_application;
 pub mod purge_detect;
 pub mod scheduler;
 pub mod slicer_cli;
+pub mod stl_project;
 pub mod support_model;
 pub mod tower_model;
 

@@ -9,7 +9,6 @@ i_overlay = "4.5"
 libm = "0.2"
 # The packer's allocator (colored_3mf_packer): 2026-11-13, P1S job at two threads 92 -> 89 s
 # and peak RSS 1.30 -> 1.07 GB against the system allocator, byte-identical output.
-mimalloc = { version = "0.1", default-features = false }
 quick-xml = "0.42"
 rayon = "1.10"
 serde = { version = "1", features = ["derive"] }
@@ -20,3 +19,11 @@ tempfile = "3"
 tiny-skia = "0.12"
 xmltree = "0.11"
 zip = { version = "4", default-features = false, features = ["deflate"] }
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+# The packer's allocator (colored_3mf_packer), see the note above; a C library, so not in WASM builds.
+mimalloc = { version = "0.1", default-features = false }
+
+[lints.rust]
+# WASM spike: selects the per-thread cached allocator (src/bin/colored_3mf_packer/wasm_alloc.rs).
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(goat_cached_alloc)'] }
