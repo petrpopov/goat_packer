@@ -30,7 +30,10 @@ pub fn match_placements(
 ) -> HashMap<String, usize> {
     let landing_centre = |print: &ObjectPrint| {
         let bounds = loops_bounds(&print.landing).or_else(|| loops_bounds(&print.silhouette))?;
-        Some(((bounds.min_x + bounds.max_x) * 0.5, (bounds.min_y + bounds.max_y) * 0.5))
+        Some((
+            (bounds.min_x + bounds.max_x) * 0.5,
+            (bounds.min_y + bounds.max_y) * 0.5,
+        ))
     };
     let expected: Vec<Option<(f64, f64)>> = placements
         .iter()
@@ -69,7 +72,9 @@ pub fn learn_supports(
 ) -> AppResult<()> {
     let matched = match_placements(&plan.prints, placements, &analysis.first_layer);
     if matched.is_empty() {
-        return Err("no sliced object matches a placement; cannot learn the realized supports".into());
+        return Err(
+            "no sliced object matches a placement; cannot learn the realized supports".into(),
+        );
     }
     let objects: Vec<(usize, SlicedObject)> = matched
         .iter()
@@ -134,7 +139,11 @@ mod tests {
     }
 
     fn at(x_mm: f64) -> PrintPlacement {
-        PrintPlacement { print: 0, x_mm, y_mm: 20.0 }
+        PrintPlacement {
+            print: 0,
+            x_mm,
+            y_mm: 20.0,
+        }
     }
 
     #[test]
@@ -156,10 +165,24 @@ mod tests {
         let mut plan = test_plan(&test_job(dir.path()), 1);
         let gcode = plate([3.0, 6.0]);
         let analysis = analyze_plate(gcode.as_bytes());
-        learn_supports(&mut plan, gcode.as_bytes(), &[at(20.0), at(50.0)], &analysis).unwrap();
+        learn_supports(
+            &mut plan,
+            gcode.as_bytes(),
+            &[at(20.0), at(50.0)],
+            &analysis,
+        )
+        .unwrap();
         // The second copy's support ends 6 mm past its wall end (frame x = 5 + 6 = 11).
-        let reach = plan.prints[0].support_base.iter().flatten().map(|p| p.x).fold(f64::MIN, f64::max);
-        assert!(reach >= 11.0 + DELTA_FIRST_LAYER_MM && reach < 11.0 + DELTA_FIRST_LAYER_MM + 0.5, "{reach}");
+        let reach = plan.prints[0]
+            .support_base
+            .iter()
+            .flatten()
+            .map(|p| p.x)
+            .fold(f64::MIN, f64::max);
+        assert!(
+            reach >= 11.0 + DELTA_FIRST_LAYER_MM && reach < 11.0 + DELTA_FIRST_LAYER_MM + 0.5,
+            "{reach}"
+        );
         assert!(learn_supports(&mut plan, gcode.as_bytes(), &[at(300.0)], &analysis).is_err());
     }
 }

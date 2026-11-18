@@ -107,7 +107,14 @@ fn run() -> AppResult<()> {
     let work_dir = args.out_dir.join("slicing");
     fs::create_dir_all(&work_dir)?;
     let cli_settings = cli_project_settings(&profile, &template.project_settings)?;
-    let slice_a = slice(&profile, &projects, &cli_settings, None, &work_dir, "calib_A")?;
+    let slice_a = slice(
+        &profile,
+        &projects,
+        &cli_settings,
+        None,
+        &work_dir,
+        "calib_A",
+    )?;
     let slice_b = slice(
         &profile,
         &projects,
@@ -214,7 +221,10 @@ fn slice(
     let gcode_path = fs::read_dir(&output_dir)?
         .filter_map(Result::ok)
         .map(|entry| entry.path())
-        .find(|path| path.extension().is_some_and(|extension| extension == "gcode"))
+        .find(|path| {
+            path.extension()
+                .is_some_and(|extension| extension == "gcode")
+        })
         .ok_or_else(|| format!("{label}: slicer output did not contain G-code"))?;
     let gcode = fs::read(gcode_path)?;
     let (estimate_s, changes) = if profile.slicer_kind == "bambu" {
@@ -227,7 +237,10 @@ fn slice(
         // The change count comes from `print_time::orca_toolchange_count`, the same counter the
         // scheduler and the packer use, so a calibration and a correction agree on "a change".
         let estimate = parse_orca_gcode(&gcode, 1)?;
-        (estimate.slicer_total_seconds as f64, estimate.filament_changes)
+        (
+            estimate.slicer_total_seconds as f64,
+            estimate.filament_changes,
+        )
     };
     Ok(Slice {
         estimate_s,
@@ -275,7 +288,10 @@ mod tests {
 
     #[test]
     fn cli_settings_resize_a_stale_flush_matrix_like_the_packer() {
-        let profile = load_printer_profile(&Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/profiles/corner_bed.json")).unwrap();
+        let profile = load_printer_profile(
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/profiles/corner_bed.json"),
+        )
+        .unwrap();
         let original = serde_json::to_vec(&serde_json::json!({
             "filament_colour": ["#C6001A", "#CBC6B8"],
             "flush_volumes_matrix": ["0", "1", "2", "3", "0", "4", "5", "6", "0"],
@@ -283,13 +299,22 @@ mod tests {
         .unwrap();
         let settings: serde_json::Value =
             serde_json::from_slice(&cli_project_settings(&profile, &original).unwrap()).unwrap();
-        assert_eq!(settings["flush_volumes_matrix"], serde_json::json!(["0", "1", "3", "0"]));
+        assert_eq!(
+            settings["flush_volumes_matrix"],
+            serde_json::json!(["0", "1", "3", "0"])
+        );
     }
 
     #[test]
     fn cli_settings_keep_the_original_bytes_when_nothing_needs_fixing() {
-        let profile = load_printer_profile(&Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/profiles/corner_bed.json")).unwrap();
+        let profile = load_printer_profile(
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/profiles/corner_bed.json"),
+        )
+        .unwrap();
         let original = br##"{"flush_volumes_matrix":["0"],  "filament_colour":["#FFFFFF"]}"##;
-        assert_eq!(cli_project_settings(&profile, original).unwrap(), original.to_vec());
+        assert_eq!(
+            cli_project_settings(&profile, original).unwrap(),
+            original.to_vec()
+        );
     }
 }

@@ -302,7 +302,10 @@ mod tests {
             permission(support, ZoneClass::TowerBody),
             Permission::Forbidden { gap: Gap::Support }
         );
-        assert_eq!(permission(support, ZoneClass::TowerBrim), Permission::Allowed);
+        assert_eq!(
+            permission(support, ZoneClass::TowerBrim),
+            Permission::Allowed
+        );
     }
 
     #[test]

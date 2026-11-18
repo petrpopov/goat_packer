@@ -28,8 +28,8 @@ use std::fmt;
 
 use serde::Serialize;
 
-use super::conflicts::{ConflictKind, ConflictLine, HitKey, Owner, layer_conflicts};
 pub use super::conflicts::TowerLines;
+use super::conflicts::{ConflictKind, ConflictLine, HitKey, Owner, layer_conflicts};
 use super::plane::{Vec2, segment_meets_rect, segment_meets_ring};
 use super::reader::{Extrusion, ExtrusionSink, Role, read};
 use crate::geometry::{Point, Rect};

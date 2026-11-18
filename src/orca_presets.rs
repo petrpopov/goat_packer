@@ -57,7 +57,8 @@ impl PresetIndex {
         if let Value::Object(map) = value
             && let Some(name) = map.get("name").and_then(Value::as_str)
         {
-            self.presets.insert((vendor.to_owned(), name.to_owned()), map);
+            self.presets
+                .insert((vendor.to_owned(), name.to_owned()), map);
         }
     }
 
@@ -71,14 +72,22 @@ impl PresetIndex {
     /// Orca's filament library, then any vendor (alphabetical) as a last resort.
     fn locate(&self, vendor: &str, name: &str) -> Option<(&str, &Map<String, Value>)> {
         for v in [vendor, FILAMENT_LIBRARY] {
-            if let Some(((v, _), map)) = self.presets.get_key_value(&(v.to_owned(), name.to_owned())) {
+            if let Some(((v, _), map)) =
+                self.presets.get_key_value(&(v.to_owned(), name.to_owned()))
+            {
                 return Some((v.as_str(), map));
             }
         }
-        self.presets.iter().find(|((_, n), _)| n == name).map(|((v, _), map)| (v.as_str(), map))
+        self.presets
+            .iter()
+            .find(|((_, n), _)| n == name)
+            .map(|((v, _), map)| (v.as_str(), map))
     }
 
-    fn of_type<'a>(&'a self, kind: &'a str) -> impl Iterator<Item = (&'a str, &'a str, &'a Map<String, Value>)> + 'a {
+    fn of_type<'a>(
+        &'a self,
+        kind: &'a str,
+    ) -> impl Iterator<Item = (&'a str, &'a str, &'a Map<String, Value>)> + 'a {
         self.presets
             .iter()
             .filter(move |(_, m)| m.get("type").and_then(Value::as_str) == Some(kind))
@@ -89,24 +98,44 @@ impl PresetIndex {
     pub fn machines(&self) -> impl Iterator<Item = MachineEntry<'_>> {
         self.of_type("machine")
             .filter(|(_, _, m)| m.get("instantiation").and_then(Value::as_str) == Some("true"))
-            .map(|(vendor, name, raw)| MachineEntry { vendor: vendor.to_owned(), name: name.to_owned(), raw })
+            .map(|(vendor, name, raw)| MachineEntry {
+                vendor: vendor.to_owned(),
+                name: name.to_owned(),
+                raw,
+            })
     }
 
     /// The preset with its `inherits` chain merged (child keys win). Each parent is looked up
     /// from the vendor of the preset naming it (see `locate`). Errors on a missing preset or
     /// parent, or a cycle.
     pub fn resolve(&self, vendor: &str, name: &str) -> Result<Map<String, Value>, String> {
-        let first = self.get(vendor, name).ok_or_else(|| format!("preset not found: {vendor}/{name}"))?;
+        let first = self
+            .get(vendor, name)
+            .ok_or_else(|| format!("preset not found: {vendor}/{name}"))?;
         let mut chain: Vec<(&str, &Map<String, Value>)> = Vec::new();
         let mut current = (vendor, first);
         loop {
             let (v, map) = current;
-            if chain.iter().any(|(sv, sm)| *sv == v && std::ptr::eq(*sm, map)) {
-                return Err(format!("inherits cycle at {v}/{}", map.get("name").and_then(Value::as_str).unwrap_or_default()));
+            if chain
+                .iter()
+                .any(|(sv, sm)| *sv == v && std::ptr::eq(*sm, map))
+            {
+                return Err(format!(
+                    "inherits cycle at {v}/{}",
+                    map.get("name").and_then(Value::as_str).unwrap_or_default()
+                ));
             }
             chain.push(current);
-            let Some(parent) = map.get("inherits").and_then(Value::as_str).filter(|s| !s.is_empty()) else { break };
-            current = self.locate(v, parent).ok_or_else(|| format!("preset not found: {parent} (inherited in {v})"))?;
+            let Some(parent) = map
+                .get("inherits")
+                .and_then(Value::as_str)
+                .filter(|s| !s.is_empty())
+            else {
+                break;
+            };
+            current = self
+                .locate(v, parent)
+                .ok_or_else(|| format!("preset not found: {parent} (inherited in {v})"))?;
         }
         let mut merged = Map::new();
         for (_, map) in chain.into_iter().rev() {
@@ -126,8 +155,11 @@ impl PresetIndex {
     ///
     /// Returns the process name (it lives in `vendor`).
     pub fn select_process(&self, vendor: &str, machine: &str) -> Option<String> {
-        let processes: Vec<(&str, &Map<String, Value>)> =
-            self.of_type("process").filter(|(v, _, _)| *v == vendor).map(|(_, n, m)| (n, m)).collect();
+        let processes: Vec<(&str, &Map<String, Value>)> = self
+            .of_type("process")
+            .filter(|(v, _, _)| *v == vendor)
+            .map(|(_, n, m)| (n, m))
+            .collect();
         // Instantiable processes, resolved once, with their rank (layer height from the merged
         // `layer_height`, not the name: Volumic names read `Compatible speed - 0.20mm`).
         let mut candidates: Vec<RankedProcess> = processes
@@ -135,7 +167,10 @@ impl PresetIndex {
             .filter(|(_, m)| m.get("instantiation").and_then(Value::as_str) == Some("true"))
             .filter_map(|(n, _)| {
                 let resolved = self.resolve(vendor, n).ok()?;
-                let layer = resolved.get("layer_height").and_then(first_number).or_else(|| layer_height(n));
+                let layer = resolved
+                    .get("layer_height")
+                    .and_then(first_number)
+                    .or_else(|| layer_height(n));
                 Some((process_rank(n, layer), *n, resolved))
             })
             .collect();
@@ -150,13 +185,24 @@ impl PresetIndex {
         }
         let keys = machine_keys(vendor, machine);
         let named = candidates.iter().find(|(rank, n, _)| {
-            rank.0 == 0 && n.split_once('@').is_some_and(|(_, suffix)| keys.contains(&normalize(suffix)))
+            rank.0 == 0
+                && n.split_once('@')
+                    .is_some_and(|(_, suffix)| keys.contains(&normalize(suffix)))
         });
         if let Some((_, name, _)) = named {
             return Some((*name).to_owned());
         }
-        let roots = || processes.iter().filter(|(_, m)| m.get("inherits").and_then(Value::as_str).is_none_or(str::is_empty));
-        roots().find(|(n, _)| *n == "fdm_process_common").or_else(|| roots().next()).map(|(n, _)| (*n).to_owned())
+        let roots = || {
+            processes.iter().filter(|(_, m)| {
+                m.get("inherits")
+                    .and_then(Value::as_str)
+                    .is_none_or(str::is_empty)
+            })
+        };
+        roots()
+            .find(|(n, _)| *n == "fdm_process_common")
+            .or_else(|| roots().next())
+            .map(|(n, _)| (*n).to_owned())
     }
 }
 
@@ -176,7 +222,11 @@ fn first_number(value: &Value) -> Option<f64> {
 /// The leading layer height of a process name: `0.20mm Standard @X` and Snapmaker's
 /// `0.20 Standard @Snapmaker (0.4 nozzle)` → 0.2.
 fn layer_height(name: &str) -> Option<f64> {
-    let head: String = name.trim().chars().take_while(|c| c.is_ascii_digit() || *c == '.').collect();
+    let head: String = name
+        .trim()
+        .chars()
+        .take_while(|c| c.is_ascii_digit() || *c == '.')
+        .collect();
     head.parse().ok()
 }
 
@@ -193,7 +243,14 @@ fn process_rank(name: &str, layer_height: Option<f64>) -> (u8, u8) {
         3
     } else if has(&["standard"]) {
         0
-    } else if has(&["speed", "structural", "quality", "optimal", "balanced", "fine"]) {
+    } else if has(&[
+        "speed",
+        "structural",
+        "quality",
+        "optimal",
+        "balanced",
+        "fine",
+    ]) {
         1
     } else {
         2
@@ -203,13 +260,19 @@ fn process_rank(name: &str, layer_height: Option<f64>) -> (u8, u8) {
 
 /// Lowercase ASCII alphanumerics only: `Ender-3 V3 SE` and `Ender3V3SE` compare equal.
 fn normalize(text: &str) -> String {
-    text.chars().filter(char::is_ascii_alphanumeric).flat_map(|c| c.to_lowercase()).collect()
+    text.chars()
+        .filter(char::is_ascii_alphanumeric)
+        .flat_map(|c| c.to_lowercase())
+        .collect()
 }
 
 /// The ways a process `@suffix` can name a machine preset: its name without ` nozzle`, also
 /// without the first word or the vendor folder name (`Prusa MK4S 0.4 nozzle` → `mk4s04`).
 fn machine_keys(vendor: &str, machine: &str) -> Vec<String> {
-    let stem = machine.trim().strip_suffix(" nozzle").unwrap_or(machine.trim());
+    let stem = machine
+        .trim()
+        .strip_suffix(" nozzle")
+        .unwrap_or(machine.trim());
     let mut keys = vec![normalize(stem)];
     if let Some((_, rest)) = stem.split_once(' ') {
         keys.push(normalize(rest));
@@ -251,7 +314,8 @@ pub fn rect_from_points(points: &[(f64, f64)]) -> Option<[f64; 4]> {
     xs.dedup_by(|a, b| (*a - *b).abs() < 1e-6);
     ys.sort_by(f64::total_cmp);
     ys.dedup_by(|a, b| (*a - *b).abs() < 1e-6);
-    (points.len() == 4 && xs.len() == 2 && ys.len() == 2 && xs[1] > xs[0] && ys[1] > ys[0]).then(|| [xs[0], ys[0], xs[1], ys[1]])
+    (points.len() == 4 && xs.len() == 2 && ys.len() == 2 && xs[1] > xs[0] && ys[1] > ys[0])
+        .then(|| [xs[0], ys[0], xs[1], ys[1]])
 }
 
 /// Part of the bed every extruder reaches (`extruder_printable_area`, one point string per
@@ -260,13 +324,26 @@ pub fn rect_from_points(points: &[(f64, f64)]) -> Option<[f64; 4]> {
 /// ("Some filaments cannot be mapped to correct extruders"), so the catalog profile packs into the
 /// intersection. Absent/unparsable → the printable area itself.
 pub fn shared_extruder_area(area: [f64; 4], extruder_areas: Option<&Value>) -> [f64; 4] {
-    let Some(Value::Array(items)) = extruder_areas else { return area };
+    let Some(Value::Array(items)) = extruder_areas else {
+        return area;
+    };
     let mut shared = area;
     for item in items {
-        let Some(rect) = parse_points(item).as_deref().and_then(rect_from_points) else { continue };
-        shared = [shared[0].max(rect[0]), shared[1].max(rect[1]), shared[2].min(rect[2]), shared[3].min(rect[3])];
+        let Some(rect) = parse_points(item).as_deref().and_then(rect_from_points) else {
+            continue;
+        };
+        shared = [
+            shared[0].max(rect[0]),
+            shared[1].max(rect[1]),
+            shared[2].min(rect[2]),
+            shared[3].min(rect[3]),
+        ];
     }
-    if shared[2] - shared[0] > 1e-6 && shared[3] - shared[1] > 1e-6 { shared } else { area }
+    if shared[2] - shared[0] > 1e-6 && shared[3] - shared[1] > 1e-6 {
+        shared
+    } else {
+        area
+    }
 }
 
 /// `bed_exclude_area` → rectangles. One point list per preset in Orca, but vendors chain several
@@ -277,7 +354,9 @@ pub fn shared_extruder_area(area: [f64; 4], extruder_areas: Option<&Value>) -> [
 /// whole bed, which left no room for any placement. A genuinely non-rectilinear polygon is kept as
 /// its bounding rectangle (conservative); a degenerate one (`"0x0"`) is dropped.
 pub fn exclusion_rects(value: Option<&Value>) -> Vec<[f64; 4]> {
-    let Some(points) = value.and_then(parse_points) else { return Vec::new() };
+    let Some(points) = value.and_then(parse_points) else {
+        return Vec::new();
+    };
     if points.len() < 3 {
         return Vec::new();
     }
@@ -309,7 +388,11 @@ fn rectilinear_rects(points: &[(f64, f64)]) -> Option<Vec<[f64; 4]>> {
             edges.push((a, b));
         }
     }
-    if edges.is_empty() || edges.iter().any(|&(a, b)| (a.0 - b.0).abs() >= EPS && (a.1 - b.1).abs() >= EPS) {
+    if edges.is_empty()
+        || edges
+            .iter()
+            .any(|&(a, b)| (a.0 - b.0).abs() >= EPS && (a.1 - b.1).abs() >= EPS)
+    {
         return None;
     }
     let coords = |f: fn(&(f64, f64)) -> f64| {
@@ -366,7 +449,13 @@ fn rectilinear_rects(points: &[(f64, f64)]) -> Option<Vec<[f64; 4]>> {
     }
     let top = ys[ys.len() - 1];
     rects.extend(open.into_iter().map(|(x0, x1, y0)| [x0, y0, x1, top]));
-    rects.sort_by(|a, b| a.iter().zip(b).map(|(x, y)| x.total_cmp(y)).find(|o| o.is_ne()).unwrap_or(std::cmp::Ordering::Equal));
+    rects.sort_by(|a, b| {
+        a.iter()
+            .zip(b)
+            .map(|(x, y)| x.total_cmp(y))
+            .find(|o| o.is_ne())
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
     Some(rects)
 }
 
@@ -377,30 +466,54 @@ mod tests {
     use std::path::PathBuf;
 
     fn fixture() -> PresetIndex {
-        PresetIndex::load(&PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/catalog/presets")).unwrap()
+        PresetIndex::load(
+            &PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/catalog/presets"),
+        )
+        .unwrap()
     }
 
     #[test]
     fn child_overrides_parent_and_keeps_inherited_keys() {
         let box_preset = fixture().resolve("Acme", "Acme Box 0.4 nozzle").unwrap();
-        assert_eq!(box_preset.get("printer_model").and_then(|v| v.as_str()), Some("Acme Box"));
-        assert_eq!(box_preset.get("printable_height").and_then(|v| v.as_str()), Some("250"));
-        assert_eq!(rect_from_points(&parse_points(&box_preset["printable_area"]).unwrap()), Some([0.0, 0.0, 220.0, 220.0]));
+        assert_eq!(
+            box_preset.get("printer_model").and_then(|v| v.as_str()),
+            Some("Acme Box")
+        );
+        assert_eq!(
+            box_preset.get("printable_height").and_then(|v| v.as_str()),
+            Some("250")
+        );
+        assert_eq!(
+            rect_from_points(&parse_points(&box_preset["printable_area"]).unwrap()),
+            Some([0.0, 0.0, 220.0, 220.0])
+        );
     }
 
     #[test]
     fn vendor_comes_from_the_folder_and_only_instantiable_machines_are_listed() {
         let index = fixture();
-        let machines: Vec<(String, String)> = index.machines().map(|m| (m.vendor, m.name)).collect();
-        let expected = [("Acme", "Acme Box 0.4 nozzle"), ("Acme", "Acme Box 0.6 nozzle"), ("Acme", "Acme Ring 0.4 nozzle")].map(|(v, n)| (v.to_owned(), n.to_owned()));
+        let machines: Vec<(String, String)> =
+            index.machines().map(|m| (m.vendor, m.name)).collect();
+        let expected = [
+            ("Acme", "Acme Box 0.4 nozzle"),
+            ("Acme", "Acme Box 0.6 nozzle"),
+            ("Acme", "Acme Ring 0.4 nozzle"),
+        ]
+        .map(|(v, n)| (v.to_owned(), n.to_owned()));
         assert_eq!(machines, expected);
     }
 
     #[test]
     fn comma_string_points_and_degenerate_exclusions() {
         let ring = fixture().resolve("Acme", "Acme Ring 0.4 nozzle").unwrap();
-        assert_eq!(rect_from_points(&parse_points(&ring["printable_area"]).unwrap()), Some([0.0, 0.0, 300.0, 300.0]));
-        assert_eq!(exclusion_rects(ring.get("bed_exclude_area")), Vec::<[f64; 4]>::new());
+        assert_eq!(
+            rect_from_points(&parse_points(&ring["printable_area"]).unwrap()),
+            Some([0.0, 0.0, 300.0, 300.0])
+        );
+        assert_eq!(
+            exclusion_rects(ring.get("bed_exclude_area")),
+            Vec::<[f64; 4]>::new()
+        );
     }
 
     #[test]
@@ -412,21 +525,43 @@ mod tests {
     #[test]
     fn array_with_one_comma_string_is_a_point_list() {
         let qidi_q2 = serde_json::json!(["0x0,11x0,11x16,0x16"]);
-        assert_eq!(exclusion_rects(Some(&qidi_q2)), vec![[0.0, 0.0, 11.0, 16.0]]);
+        assert_eq!(
+            exclusion_rects(Some(&qidi_q2)),
+            vec![[0.0, 0.0, 11.0, 16.0]]
+        );
     }
 
     #[test]
     fn seam_chained_exclusions_decompose_into_their_rectangles() {
         // Orca 2.4.2 presets, verbatim point lists.
-        let kobra3 = serde_json::json!(["0x0", "255x0", "255x255", "0x255", "0x0", "2x2", "2x253", "253x253", "253x2", "2x2"]);
+        let kobra3 = serde_json::json!([
+            "0x0", "255x0", "255x255", "0x255", "0x0", "2x2", "2x253", "253x253", "253x2", "2x2"
+        ]);
         assert_eq!(
             exclusion_rects(Some(&kobra3)),
-            vec![[0.0, 0.0, 255.0, 2.0], [0.0, 2.0, 2.0, 253.0], [0.0, 253.0, 255.0, 255.0], [253.0, 2.0, 255.0, 253.0]]
+            vec![
+                [0.0, 0.0, 255.0, 2.0],
+                [0.0, 2.0, 2.0, 253.0],
+                [0.0, 253.0, 255.0, 255.0],
+                [253.0, 2.0, 255.0, 253.0]
+            ]
         );
-        let kobra3_max = serde_json::json!(["0x0", "3x0", "3x420", "0x420", "0x0", "423x0", "423x0", "423x0", "423x0", "426x0", "426x420", "423x420", "423x0", "0x0", "0x0", "0x0"]);
-        assert_eq!(exclusion_rects(Some(&kobra3_max)), vec![[0.0, 0.0, 3.0, 420.0], [423.0, 0.0, 426.0, 420.0]]);
-        let qidi_x_plus_4 = serde_json::json!(["0x305", "0x302", "35x302", "35x305", "305x305", "305x305", "305x305", "305x20", "293x20", "293x0", "305x0", "305x20", "305x305"]);
-        assert_eq!(exclusion_rects(Some(&qidi_x_plus_4)), vec![[0.0, 302.0, 35.0, 305.0], [293.0, 0.0, 305.0, 20.0]]);
+        let kobra3_max = serde_json::json!([
+            "0x0", "3x0", "3x420", "0x420", "0x0", "423x0", "423x0", "423x0", "423x0", "426x0",
+            "426x420", "423x420", "423x0", "0x0", "0x0", "0x0"
+        ]);
+        assert_eq!(
+            exclusion_rects(Some(&kobra3_max)),
+            vec![[0.0, 0.0, 3.0, 420.0], [423.0, 0.0, 426.0, 420.0]]
+        );
+        let qidi_x_plus_4 = serde_json::json!([
+            "0x305", "0x302", "35x302", "35x305", "305x305", "305x305", "305x305", "305x20",
+            "293x20", "293x0", "305x0", "305x20", "305x305"
+        ]);
+        assert_eq!(
+            exclusion_rects(Some(&qidi_x_plus_4)),
+            vec![[0.0, 302.0, 35.0, 305.0], [293.0, 0.0, 305.0, 20.0]]
+        );
         // A plain rectangle stays one rectangle.
         let corner = serde_json::json!(["0x0", "18x0", "18x28", "0x28"]);
         assert_eq!(exclusion_rects(Some(&corner)), vec![[0.0, 0.0, 18.0, 28.0]]);
@@ -435,23 +570,43 @@ mod tests {
     #[test]
     fn multi_extruder_bed_shrinks_to_the_area_every_extruder_reaches() {
         let h2d = serde_json::json!(["0x0,325x0,325x320,0x320", "25x0,350x0,350x320,25x320"]);
-        assert_eq!(shared_extruder_area([0.0, 0.0, 350.0, 320.0], Some(&h2d)), [25.0, 0.0, 325.0, 320.0]);
-        assert_eq!(shared_extruder_area([0.0, 0.0, 256.0, 256.0], None), [0.0, 0.0, 256.0, 256.0]);
+        assert_eq!(
+            shared_extruder_area([0.0, 0.0, 350.0, 320.0], Some(&h2d)),
+            [25.0, 0.0, 325.0, 320.0]
+        );
+        assert_eq!(
+            shared_extruder_area([0.0, 0.0, 256.0, 256.0], None),
+            [0.0, 0.0, 256.0, 256.0]
+        );
         let single = serde_json::json!(["0x0,256x0,256x256,0x256"]);
-        assert_eq!(shared_extruder_area([0.0, 0.0, 256.0, 256.0], Some(&single)), [0.0, 0.0, 256.0, 256.0]);
+        assert_eq!(
+            shared_extruder_area([0.0, 0.0, 256.0, 256.0], Some(&single)),
+            [0.0, 0.0, 256.0, 256.0]
+        );
     }
 
     #[test]
     fn non_rectangular_area_is_rejected() {
-        let circle: Vec<(f64, f64)> = (0..32).map(|i| { let a = i as f64 / 32.0 * std::f64::consts::TAU; (100.0 * a.cos(), 100.0 * a.sin()) }).collect();
+        let circle: Vec<(f64, f64)> = (0..32)
+            .map(|i| {
+                let a = i as f64 / 32.0 * std::f64::consts::TAU;
+                (100.0 * a.cos(), 100.0 * a.sin())
+            })
+            .collect();
         assert_eq!(rect_from_points(&circle), None);
     }
 
     #[test]
     fn inherits_cycle_is_an_error() {
         let mut index = PresetIndex::default();
-        index.insert("Acme", serde_json::json!({"name": "a", "inherits": "b", "type": "machine"}));
-        index.insert("Acme", serde_json::json!({"name": "b", "inherits": "a", "type": "machine"}));
+        index.insert(
+            "Acme",
+            serde_json::json!({"name": "a", "inherits": "b", "type": "machine"}),
+        );
+        index.insert(
+            "Acme",
+            serde_json::json!({"name": "b", "inherits": "a", "type": "machine"}),
+        );
         assert!(index.resolve("Acme", "a").is_err());
     }
 
@@ -471,8 +626,14 @@ mod tests {
         let index = fixture();
         // Acme has its own fdm_filament_pla (999); Zeta has none → OrcaFilamentLibrary (220),
         // not Acme's.
-        assert_eq!(index.resolve("Acme", "Acme PLA").unwrap()["nozzle_temperature"], json!(["999"]));
-        assert_eq!(index.resolve("Zeta", "Zeta PLA").unwrap()["nozzle_temperature"], json!(["220"]));
+        assert_eq!(
+            index.resolve("Acme", "Acme PLA").unwrap()["nozzle_temperature"],
+            json!(["999"])
+        );
+        assert_eq!(
+            index.resolve("Zeta", "Zeta PLA").unwrap()["nozzle_temperature"],
+            json!(["220"])
+        );
         let generic = index.resolve(FILAMENT_LIBRARY, DEFAULT_FILAMENT).unwrap();
         assert_eq!(generic["filament_type"], json!(["PLA"]));
     }
@@ -480,8 +641,14 @@ mod tests {
     #[test]
     fn any_vendor_is_the_last_resort() {
         let mut index = PresetIndex::default();
-        index.insert("Other", json!({"name": "base", "type": "machine", "k": "v"}));
-        index.insert("Acme", json!({"name": "leaf", "inherits": "base", "type": "machine"}));
+        index.insert(
+            "Other",
+            json!({"name": "base", "type": "machine", "k": "v"}),
+        );
+        index.insert(
+            "Acme",
+            json!({"name": "leaf", "inherits": "base", "type": "machine"}),
+        );
         assert_eq!(index.resolve("Acme", "leaf").unwrap()["k"], "v");
         assert!(index.resolve("Acme", "missing").is_err());
     }
@@ -491,36 +658,106 @@ mod tests {
         let index = fixture();
         // Both `0.20mm Standard @Acme` and `0.12mm Fine @Acme` list the Box; the Ring
         // processes don't.
-        assert_eq!(index.select_process("Acme", "Acme Box 0.4 nozzle").as_deref(), Some("0.20mm Standard @Acme"));
+        assert_eq!(
+            index
+                .select_process("Acme", "Acme Box 0.4 nozzle")
+                .as_deref(),
+            Some("0.20mm Standard @Acme")
+        );
     }
 
     #[test]
     fn process_named_after_the_machine_and_nozzle_when_none_lists_it() {
         let index = fixture();
         // Ring processes match by condition only (empty list); the 0.6 one is another nozzle.
-        assert_eq!(index.select_process("Acme", "Acme Ring 0.4 nozzle").as_deref(), Some("0.20mm Speed @Acme Ring 0.4"));
+        assert_eq!(
+            index
+                .select_process("Acme", "Acme Ring 0.4 nozzle")
+                .as_deref(),
+            Some("0.20mm Speed @Acme Ring 0.4")
+        );
     }
 
     #[test]
     fn vendor_base_process_is_the_fallback() {
         let index = fixture();
-        assert_eq!(index.select_process("Zeta", "Zeta Cube 0.4 nozzle").as_deref(), Some("fdm_process_common"));
+        assert_eq!(
+            index
+                .select_process("Zeta", "Zeta Cube 0.4 nozzle")
+                .as_deref(),
+            Some("fdm_process_common")
+        );
         assert_eq!(index.select_process("Nobody", "X 0.4 nozzle"), None);
     }
 
     #[test]
     fn process_rank_prefers_everyday_profiles() {
-        assert_eq!(process_rank("0.20mm Standard @BBL X1C", layer_height("0.20mm Standard @BBL X1C")), (0, 0));
-        assert_eq!(process_rank("0.20 Standard @Snapmaker (0.4 nozzle)", layer_height("0.20 Standard @Snapmaker (0.4 nozzle)")), (0, 0));
-        assert_eq!(process_rank("0.20mm SPEED @MK4S 0.4", layer_height("0.20mm SPEED @MK4S 0.4")), (0, 1));
-        assert_eq!(process_rank("0.20mm Strength @X", layer_height("0.20mm Strength @X")), (0, 2));
-        assert_eq!(process_rank("0.20mm SOLUBLE FULL @MK4S 0.4", layer_height("0.20mm SOLUBLE FULL @MK4S 0.4")), (0, 3));
-        assert_eq!(process_rank("0.20mm PET-CF 0.4 Nozzle Standard @X", layer_height("0.20mm PET-CF 0.4 Nozzle Standard @X")), (0, 3));
-        assert_eq!(process_rank("0.24mm Standard @X 0.8 nozzle", layer_height("0.24mm Standard @X 0.8 nozzle")), (1, 0));
-        assert!(process_rank("0.08 Extra Fine @Snapmaker (0.4 nozzle)", layer_height("0.08 Extra Fine @Snapmaker (0.4 nozzle)")) > process_rank("0.20 Standard @Snapmaker (0.4 nozzle)", layer_height("0.20 Standard @Snapmaker (0.4 nozzle)")));
+        assert_eq!(
+            process_rank(
+                "0.20mm Standard @BBL X1C",
+                layer_height("0.20mm Standard @BBL X1C")
+            ),
+            (0, 0)
+        );
+        assert_eq!(
+            process_rank(
+                "0.20 Standard @Snapmaker (0.4 nozzle)",
+                layer_height("0.20 Standard @Snapmaker (0.4 nozzle)")
+            ),
+            (0, 0)
+        );
+        assert_eq!(
+            process_rank(
+                "0.20mm SPEED @MK4S 0.4",
+                layer_height("0.20mm SPEED @MK4S 0.4")
+            ),
+            (0, 1)
+        );
+        assert_eq!(
+            process_rank("0.20mm Strength @X", layer_height("0.20mm Strength @X")),
+            (0, 2)
+        );
+        assert_eq!(
+            process_rank(
+                "0.20mm SOLUBLE FULL @MK4S 0.4",
+                layer_height("0.20mm SOLUBLE FULL @MK4S 0.4")
+            ),
+            (0, 3)
+        );
+        assert_eq!(
+            process_rank(
+                "0.20mm PET-CF 0.4 Nozzle Standard @X",
+                layer_height("0.20mm PET-CF 0.4 Nozzle Standard @X")
+            ),
+            (0, 3)
+        );
+        assert_eq!(
+            process_rank(
+                "0.24mm Standard @X 0.8 nozzle",
+                layer_height("0.24mm Standard @X 0.8 nozzle")
+            ),
+            (1, 0)
+        );
+        assert!(
+            process_rank(
+                "0.08 Extra Fine @Snapmaker (0.4 nozzle)",
+                layer_height("0.08 Extra Fine @Snapmaker (0.4 nozzle)")
+            ) > process_rank(
+                "0.20 Standard @Snapmaker (0.4 nozzle)",
+                layer_height("0.20 Standard @Snapmaker (0.4 nozzle)")
+            )
+        );
         assert_eq!(process_rank("fdm_process_common", None), (1, 2));
         assert_eq!(process_rank("Compatible speed - 0.20mm", Some(0.2)), (0, 1));
-        assert!(process_rank("0.20mm SPEED @MK4S 0.4", layer_height("0.20mm SPEED @MK4S 0.4")) < process_rank("0.20mm SOLUBLE FULL @MK4S 0.4", layer_height("0.20mm SOLUBLE FULL @MK4S 0.4")));
+        assert!(
+            process_rank(
+                "0.20mm SPEED @MK4S 0.4",
+                layer_height("0.20mm SPEED @MK4S 0.4")
+            ) < process_rank(
+                "0.20mm SOLUBLE FULL @MK4S 0.4",
+                layer_height("0.20mm SOLUBLE FULL @MK4S 0.4")
+            )
+        );
     }
 
     #[test]

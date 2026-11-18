@@ -23,10 +23,10 @@ use crate::AppResult;
 use crate::job::Job;
 use crate::loops_ops::{area_mm2, union};
 use crate::own_gap::apply_own_gap;
-use crate::tower::apply_tower_shape;
 use crate::probe_cache::{cache_key, load, store};
 use crate::slicing::slice_project;
 use crate::time_window::{even_one_exceeds, hours, time_sample};
+use crate::tower::apply_tower_shape;
 
 /// Fewest slices of a class: two runs agreeing says little about a family of realizations.
 pub const MIN_RUNS: usize = 3;
@@ -85,7 +85,11 @@ impl ClassStep {
     /// The stage detail of slice `run` (1-based) of this class; `cached`: no slicer runs. The
     /// steps are counted as if every class took `MAX_RUNS`, so a saturated class jumps ahead.
     pub fn detail(self, rotation_deg: f64, run: usize, cached: bool) -> StageDetail {
-        let step = if cached { (self.index + 1) * MAX_RUNS } else { self.index * MAX_RUNS + run - 1 };
+        let step = if cached {
+            (self.index + 1) * MAX_RUNS
+        } else {
+            self.index * MAX_RUNS + run - 1
+        };
         StageDetail::new(step, self.count * MAX_RUNS)
             .with("rotation_deg", rotation_deg)
             .with("class", self.index + 1)
@@ -106,7 +110,10 @@ pub fn probe_class(job: &Job, rotation_deg: f64, class: ClassStep) -> AppResult<
     {
         progress::stage_step(
             Stage::ProbeSlice,
-            &format!("support probe of rotation {rotation_deg}°: cache hit ({} runs)", hit.runs),
+            &format!(
+                "support probe of rotation {rotation_deg}°: cache hit ({} runs)",
+                hit.runs
+            ),
             Some(1),
             &class.detail(rotation_deg, hit.runs, true),
         );
@@ -143,11 +150,21 @@ fn slice_class(
         } else {
             format!("probe slice {run} of at most {MAX_RUNS} (rotation {rotation_deg}°)...")
         };
-        progress::stage_step(Stage::ProbeSlice, &message, Some(1), &class.detail(rotation_deg, run, false));
-        let label = format!("probe_{}_{}", rotation_deg.to_string().replace('.', "_"), run);
+        progress::stage_step(
+            Stage::ProbeSlice,
+            &message,
+            Some(1),
+            &class.detail(rotation_deg, run, false),
+        );
+        let label = format!(
+            "probe_{}_{}",
+            rotation_deg.to_string().replace('.', "_"),
+            run
+        );
         let slice = slice_project(&job.profile, &project, 1, &job.args.work_dir, &label)?;
-        let realization = realization_from_gcode(&slice.gcode, None, (centre.x, centre.y), probe.runs as u32)
-            .map_err(|error| format!("probe slice {label}: {error}"))?;
+        let realization =
+            realization_from_gcode(&slice.gcode, None, (centre.x, centre.y), probe.runs as u32)
+                .map_err(|error| format!("probe slice {label}: {error}"))?;
         let growth = probe.absorb(&realization, tower_layers(&slice.gcode));
         println!("{label}: union grew by {growth:.2} mm²");
     }
@@ -208,12 +225,15 @@ fn merge_tower(tower: &mut Vec<TowerLayer>, run: Vec<TowerLayer>) {
 /// stands at `centre`. Built by the same assembler as the final plate, so the probe differs
 /// from a clone in nothing but its number.
 fn write_copy(job: &Job, rotation_deg: f64, centre: Point) -> AppResult<PathBuf> {
-    let path = job
-        .args
-        .work_dir
-        .join(format!("probe_{}.3mf", rotation_deg.to_string().replace('.', "_")));
+    let path = job.args.work_dir.join(format!(
+        "probe_{}.3mf",
+        rotation_deg.to_string().replace('.', "_")
+    ));
     let (min, max) = job.mesh.rotated(rotation_deg).normal_bounds();
-    let corner = |x: f64, y: f64| Point { x: centre.x + x, y: centre.y + y };
+    let corner = |x: f64, y: f64| Point {
+        x: centre.x + x,
+        y: centre.y + y,
+    };
     let outline = vec![
         corner(min[0], min[1]),
         corner(max[0], min[1]),
@@ -301,7 +321,13 @@ mod tests {
     fn a_run_of_new_geometry_grows_the_union_and_a_repeat_adds_nothing() {
         let square = |x: f64| {
             let p = |dx: f64, dy: f64| Point { x: x + dx, y: dy };
-            vec![vec![p(0.0, 0.0), p(10.0, 0.0), p(10.0, 10.0), p(0.0, 10.0), p(0.0, 0.0)]]
+            vec![vec![
+                p(0.0, 0.0),
+                p(10.0, 0.0),
+                p(10.0, 10.0),
+                p(0.0, 10.0),
+                p(0.0, 0.0),
+            ]]
         };
         let run = |x: f64| Realization {
             base: square(x),

@@ -6,11 +6,14 @@
 
 use super::base::first_layer_base;
 use super::graph::BranchGraph;
-use super::smooth::smooth;
-use super::stage_a::StageA;
 use super::node::Node;
 use super::precision::Precision;
-use super::{draw::{draw, draw_union}, tips::RoofPiece};
+use super::smooth::smooth;
+use super::stage_a::StageA;
+use super::{
+    draw::{draw, draw_union},
+    tips::RoofPiece,
+};
 use crate::geometry::Point;
 use crate::object_print::{Loops, MemberId, Realization, layer_bands};
 use crate::polygon_ops::{Grid, IntPoint, Rings, islands, union_all};
@@ -54,7 +57,13 @@ pub fn union_realization(
         .par_iter()
         .map(|roots| first_layer_base(stage, roots))
         .collect();
-    realization_of(stage, &drawing.layers, union_all(flanges.iter()), &roofs, member)
+    realization_of(
+        stage,
+        &drawing.layers,
+        union_all(flanges.iter()),
+        &roofs,
+        member,
+    )
 }
 
 /// The realization from drawn tube slices and roof pieces (`tubes[0]` = the roots).

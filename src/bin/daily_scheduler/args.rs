@@ -295,7 +295,9 @@ mod tests {
 
     fn write_profile(dir: &Path, name: &str) -> PathBuf {
         let path = dir.join(name);
-        let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/profiles").join(name);
+        let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/profiles")
+            .join(name);
         fs::write(&path, fs::read(fixture).unwrap()).unwrap();
         path
     }

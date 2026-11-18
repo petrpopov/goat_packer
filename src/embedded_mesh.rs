@@ -29,9 +29,8 @@ use std::{
 };
 
 use quick_xml::{
-    Reader,
+    Reader, XmlVersion,
     events::{BytesStart, Event},
-    XmlVersion,
 };
 use zip::ZipArchive;
 
@@ -118,8 +117,8 @@ pub fn embedded_mesh_triangles(source_3mf: &Path) -> io::Result<Vec<[(f64, f64, 
 /// transform, in the same vertex order), and a zero u16 attribute byte count. The packed output's
 /// byte-level determinism guarantee depends on this exact layout.
 pub fn write_binary_stl(path: &Path, triangles: &[[(f64, f64, f64); 3]]) -> io::Result<()> {
-    let count =
-        u32::try_from(triangles.len()).map_err(|_| invalid_data("too many triangles for an STL"))?;
+    let count = u32::try_from(triangles.len())
+        .map_err(|_| invalid_data("too many triangles for an STL"))?;
     let mut file = io::BufWriter::new(File::create(path)?);
     file.write_all(&[0u8; 80])?;
     file.write_all(&count.to_le_bytes())?;
@@ -223,14 +222,18 @@ fn find_first_component(core: &str) -> io::Result<Option<ComponentSource>> {
         match event {
             Event::Start(start) => {
                 let name = start.local_name().into_inner();
-                if name == "component" && stack_ends_with(&stack, &["resources", "object", "components"]) {
+                if name == "component"
+                    && stack_ends_with(&stack, &["resources", "object", "components"])
+                {
                     return component_source(&start).map(Some);
                 }
                 stack.push(name.to_owned());
             }
             Event::Empty(start) => {
                 let name = start.local_name().into_inner();
-                if name == "component" && stack_ends_with(&stack, &["resources", "object", "components"]) {
+                if name == "component"
+                    && stack_ends_with(&stack, &["resources", "object", "components"])
+                {
                     return component_source(&start).map(Some);
                 }
             }
@@ -370,10 +373,7 @@ fn component_source(start: &BytesStart<'_>) -> io::Result<ComponentSource> {
     })
 }
 
-fn vertex_position(
-    start: &BytesStart<'_>,
-    matrix: &[[f64; 3]; 4],
-) -> io::Result<(f64, f64, f64)> {
+fn vertex_position(start: &BytesStart<'_>, matrix: &[[f64; 3]; 4]) -> io::Result<(f64, f64, f64)> {
     let mut axes = [None::<f64>; 3];
     for attribute in start.attributes() {
         let attribute =
@@ -384,10 +384,7 @@ fn vertex_position(
             "z" => 2,
             _ => continue,
         };
-        axes[axis] = Some(parse_f64(
-            &attribute.value,
-            "vertex coordinate",
-        )?);
+        axes[axis] = Some(parse_f64(&attribute.value, "vertex coordinate")?);
     }
     let [Some(x), Some(y), Some(z)] = axes else {
         return Err(invalid_data("vertex is missing an x/y/z coordinate"));
@@ -406,13 +403,12 @@ fn triangle_indices(start: &BytesStart<'_>) -> io::Result<[usize; 3]> {
             "v3" => 2,
             _ => continue,
         };
-        indices[slot] = Some(
-            attribute
-                .value
-                .trim()
-                .parse::<usize>()
-                .map_err(|_| invalid_data(format!("triangle index is not a number: {:?}", attribute.value)))?,
-        );
+        indices[slot] = Some(attribute.value.trim().parse::<usize>().map_err(|_| {
+            invalid_data(format!(
+                "triangle index is not a number: {:?}",
+                attribute.value
+            ))
+        })?);
     }
     let [Some(v1), Some(v2), Some(v3)] = indices else {
         return Err(invalid_data("triangle is missing a v1/v2/v3 index"));

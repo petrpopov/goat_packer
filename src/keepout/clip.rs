@@ -55,9 +55,9 @@ pub fn support_overhang(print: &ObjectPrint, at: (f64, f64), printable: Rect) ->
 /// every copy qualifies and the first is returned.
 pub fn dominating_copy(overhangs: &[[f64; 4]]) -> Option<usize> {
     (0..overhangs.len()).find(|&candidate| {
-        overhangs.iter().all(|other| {
-            (0..4).all(|side| overhangs[candidate][side] >= other[side] - SAME_MM)
-        })
+        overhangs
+            .iter()
+            .all(|other| (0..4).all(|side| overhangs[candidate][side] >= other[side] - SAME_MM))
     })
 }
 
@@ -82,8 +82,14 @@ pub fn check_first_copies(
         if !crosses_any(&overhangs) {
             continue;
         }
-        if let Some(over) = overhangs.iter().flatten().find(|&&reach| reach > clip_mm + SAME_MM) {
-            return Err(format!("class {class}: support crosses the bed edge by {over:.3} mm, more than {clip_mm} mm"));
+        if let Some(over) = overhangs
+            .iter()
+            .flatten()
+            .find(|&&reach| reach > clip_mm + SAME_MM)
+        {
+            return Err(format!(
+                "class {class}: support crosses the bed edge by {over:.3} mm, more than {clip_mm} mm"
+            ));
         }
         if dominating_copy(&overhangs) != Some(0) {
             return Err(format!(
@@ -147,7 +153,10 @@ mod tests {
         assert_eq!(support_overhang(&print, (50.0, 50.0), bed), [0.0; 4]);
         let reach = support_overhang(&print, (95.0, 4.0), bed);
         assert_eq!(reach, [0.0, 6.0, 5.0, 0.0]);
-        assert_eq!(support_overhang(&ObjectPrint::default(), (95.0, 4.0), bed), [0.0; 4]);
+        assert_eq!(
+            support_overhang(&ObjectPrint::default(), (95.0, 4.0), bed),
+            [0.0; 4]
+        );
     }
 
     #[test]
@@ -178,7 +187,10 @@ mod tests {
         assert_eq!(dominating_copy(&[inside, less_top, top]), Some(2));
         assert_eq!(dominating_copy(&[top, less_top, inside]), Some(0));
         assert_eq!(dominating_copy(&[top, right]), None);
-        assert_eq!(dominating_copy(&[top, right, [0.0, 0.0, 2.0, 3.0]]), Some(2));
+        assert_eq!(
+            dominating_copy(&[top, right, [0.0, 0.0, 2.0, 3.0]]),
+            Some(2)
+        );
         assert_eq!(dominating_copy(&[inside, inside]), Some(0));
         assert!(crosses_any(&[inside, top]) && !crosses_any(&[inside, inside]));
     }

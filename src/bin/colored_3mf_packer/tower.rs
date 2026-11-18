@@ -11,7 +11,7 @@ use goat_packer::{
     plate_centre::gui_tower_anchor_range,
     project_settings_edit::edit_project_settings_in_3mf,
     tower_model::{
-        TowerPlate, TowerPrint, ToolSchedule, force_tower_shape, printed_tower,
+        ToolSchedule, TowerPlate, TowerPrint, force_tower_shape, printed_tower,
         read_filament_sources, tool_schedule,
     },
 };
@@ -353,7 +353,14 @@ mod tests {
             layer(1, 0.0, 0.2, column.grown(3.0)),
             layer(2, 0.2, 0.48, column.grown(1.0)),
         ];
-        layers.extend((3..=10).map(|i| layer(i, 0.2 + 0.28 * (i - 2) as f64, 0.2 + 0.28 * (i - 1) as f64, column)));
+        layers.extend((3..=10).map(|i| {
+            layer(
+                i,
+                0.2 + 0.28 * (i - 2) as f64,
+                0.2 + 0.28 * (i - 1) as f64,
+                column,
+            )
+        }));
         layers
     }
 
@@ -374,8 +381,16 @@ mod tests {
             body: Rect::new(0.0, 0.0, 10.0, 16.0),
             brim_mm: 2.0,
             rings: vec![
-                Ring { z_bottom: 0.2, z_top: 0.48, width_mm: 1.5 },
-                Ring { z_bottom: 0.48, z_top: 0.76, width_mm: 0.5 },
+                Ring {
+                    z_bottom: 0.2,
+                    z_top: 0.48,
+                    width_mm: 1.5,
+                },
+                Ring {
+                    z_bottom: 0.48,
+                    z_top: 0.76,
+                    width_mm: 0.5,
+                },
             ],
             top_z: 2.0,
         };
@@ -389,7 +404,11 @@ mod tests {
 
     #[test]
     fn a_ring_over_a_band_edge_is_an_entry_in_each_band_it_meets() {
-        let ring = Ring { z_bottom: 1.88, z_top: 2.16, width_mm: 1.2 };
+        let ring = Ring {
+            z_bottom: 1.88,
+            z_top: 2.16,
+            width_mm: 1.2,
+        };
         let entries = chamfer_entries(&[ring]);
         assert_eq!(entries.len(), 2);
         assert!(entries[0][0] > 1.88 && entries[0][0] < 2.0);

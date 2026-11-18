@@ -91,7 +91,12 @@ pub fn fit_window(
             )
             .into());
         }
-        count = shrink_count(count, sample.corrected_s, window_s, shrink_slope(probe, max, sample));
+        count = shrink_count(
+            count,
+            sample.corrected_s,
+            window_s,
+            shrink_slope(probe, max, sample),
+        );
     }
 }
 
@@ -140,7 +145,12 @@ mod tests {
     use super::*;
 
     fn sample(count: usize, corrected_s: f64) -> TimeSample {
-        TimeSample { count, estimate_s: corrected_s, changes: 0, corrected_s }
+        TimeSample {
+            count,
+            estimate_s: corrected_s,
+            changes: 0,
+            corrected_s,
+        }
     }
 
     #[test]
@@ -158,7 +168,11 @@ mod tests {
             panic!("no window slice expected")
         })
         .unwrap_err();
-        assert!(error.to_string().contains("even one object exceeds the time window"));
+        assert!(
+            error
+                .to_string()
+                .contains("even one object exceeds the time window")
+        );
     }
 
     #[test]
@@ -171,7 +185,10 @@ mod tests {
         })
         .unwrap_err()
         .to_string();
-        assert!(error.contains("even one object exceeds the time window"), "{error}");
+        assert!(
+            error.contains("even one object exceeds the time window"),
+            "{error}"
+        );
         assert!(error.contains("13.9 h > window 12.0 h"), "{error}");
     }
 

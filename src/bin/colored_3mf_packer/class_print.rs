@@ -32,14 +32,25 @@ pub fn class_print(
         .settings
         .number("layer_height")
         .ok_or("the project has no layer_height")?;
-    let first_height = job.settings.number("initial_layer_print_height").unwrap_or(0.0);
+    let first_height = job
+        .settings
+        .number("initial_layer_print_height")
+        .unwrap_or(0.0);
     let bands = BodyBands::printed(layer_height.max(first_height));
     let mut print = body_print(&job.mesh, probe.rotation_deg, &bands);
     let (landing, check) = merged_landing(job, probe);
     print.landing = landing;
     print.support_base = grown(&probe.base, DELTA_FIRST_LAYER_MM);
-    print.support = probe.above_base.iter().map(|band| grown(band, DELTA_BAND_MM)).collect();
-    print.interface = probe.interface.iter().map(|band| grown(band, DELTA_BAND_MM)).collect();
+    print.support = probe
+        .above_base
+        .iter()
+        .map(|band| grown(band, DELTA_BAND_MM))
+        .collect();
+    print.interface = probe
+        .interface
+        .iter()
+        .map(|band| grown(band, DELTA_BAND_MM))
+        .collect();
     print.provenance.flavour = job.flavour.flavour.name().to_owned();
     print.provenance.members = probe.runs;
     print.provenance.margins = Margins {
@@ -64,7 +75,9 @@ fn merged_landing(job: &Job, probe: &ClassProbe) -> (goat_packer::object_print::
             (merged, check)
         }
         Err(refused) => {
-            eprintln!("note: first-layer model skipped, the probes' printed first layer stands: {refused}");
+            eprintln!(
+                "note: first-layer model skipped, the probes' printed first layer stands: {refused}"
+            );
             (union(&[&probe.landing]), PrintCheck::default())
         }
     }
@@ -79,7 +92,13 @@ mod tests {
 
     fn square(half: f64) -> Loops {
         let p = |x: f64, y: f64| Point { x, y };
-        vec![vec![p(-half, -half), p(half, -half), p(half, half), p(-half, half), p(-half, -half)]]
+        vec![vec![
+            p(-half, -half),
+            p(half, -half),
+            p(half, half),
+            p(-half, half),
+            p(-half, -half),
+        ]]
     }
 
     fn bounds(loops: &Loops) -> (f64, f64) {
@@ -102,17 +121,31 @@ mod tests {
         };
         let (print, _) = class_print(&job, &probe, "key").unwrap();
         assert_eq!(print.rotation_deg, 180.0);
-        assert!(!print.silhouette.is_empty() && !print.body.is_empty() && !print.part_hulls.is_empty());
+        assert!(
+            !print.silhouette.is_empty() && !print.body.is_empty() && !print.part_hulls.is_empty()
+        );
         let (lo, hi) = bounds(&print.support_base);
-        assert!(lo <= -8.0 - DELTA_FIRST_LAYER_MM && hi >= 8.0 + DELTA_FIRST_LAYER_MM, "{lo} {hi}");
+        assert!(
+            lo <= -8.0 - DELTA_FIRST_LAYER_MM && hi >= 8.0 + DELTA_FIRST_LAYER_MM,
+            "{lo} {hi}"
+        );
         assert!(hi < 8.0 + DELTA_FIRST_LAYER_MM + 0.2, "{hi}");
         let (lo, hi) = bounds(&print.support[1]);
-        assert!(lo <= -9.0 - DELTA_BAND_MM && hi >= 9.0 + DELTA_BAND_MM, "{lo} {hi}");
+        assert!(
+            lo <= -9.0 - DELTA_BAND_MM && hi >= 9.0 + DELTA_BAND_MM,
+            "{lo} {hi}"
+        );
         assert_eq!(print.support.len(), print.interface.len());
         // The landing is at least what the slicer printed.
         let (lo, hi) = bounds(&print.landing);
         assert!(lo <= -5.0 && hi >= 5.0);
-        assert_eq!((print.provenance.members, print.provenance.cache_key.as_str()), (3, "key"));
+        assert_eq!(
+            (
+                print.provenance.members,
+                print.provenance.cache_key.as_str()
+            ),
+            (3, "key")
+        );
         assert_eq!(print.provenance.margins.band_mm, DELTA_BAND_MM);
     }
 
@@ -120,7 +153,11 @@ mod tests {
     fn a_probe_without_supports_gives_a_print_without_support_kinds() {
         let dir = tempfile::tempdir().unwrap();
         let job = test_job(dir.path());
-        let probe = ClassProbe { landing: square(5.0), runs: 3, ..ClassProbe::default() };
+        let probe = ClassProbe {
+            landing: square(5.0),
+            runs: 3,
+            ..ClassProbe::default()
+        };
         let (print, _) = class_print(&job, &probe, "").unwrap();
         assert!(print.support_base.is_empty() && print.support.is_empty());
     }

@@ -142,7 +142,9 @@ pub(super) fn run(
 
 /// The layout holds as many copies as the plate can at its resolution.
 fn at_bound(outcome: &PackOutcome) -> bool {
-    outcome.upper_bound.is_some_and(|b| outcome.placements.len() >= b)
+    outcome
+        .upper_bound
+        .is_some_and(|b| outcome.placements.len() >= b)
 }
 
 fn report_of(resolution_mm: f64, outcome: &PackOutcome, wall_s: f64) -> LevelReport {
@@ -191,9 +193,17 @@ mod tests {
 
     #[test]
     fn finer_levels_keep_only_the_lattice_family_and_improve() {
-        let all = [Member::Lattice, Member::Sweep, Member::Rows, Member::Improve];
+        let all = [
+            Member::Lattice,
+            Member::Sweep,
+            Member::Rows,
+            Member::Improve,
+        ];
         assert_eq!(members_for(false, &all), all.to_vec());
-        assert_eq!(members_for(true, &all), vec![Member::Lattice, Member::Improve]);
+        assert_eq!(
+            members_for(true, &all),
+            vec![Member::Lattice, Member::Improve]
+        );
         assert!(members_for(true, &[Member::Sweep]).is_empty());
     }
 }

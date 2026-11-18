@@ -99,7 +99,12 @@ fn draw_safe_area(pixmap: &mut Pixmap, input: &PreviewInput, screen: &Screen, si
         (screen.min_x + m, screen.max_y - m),
     ];
     if let Some(safe_area) = ring_path(corners.iter().copied(), screen) {
-        stroke(pixmap, &safe_area, SAFE_AREA_OUTLINE, canvas_outline_width(size));
+        stroke(
+            pixmap,
+            &safe_area,
+            SAFE_AREA_OUTLINE,
+            canvas_outline_width(size),
+        );
     }
 }
 

@@ -138,6 +138,10 @@ byte-identical to native in all 12 runs, no traps; memory = wasm heap at exit:
 | A2L (72) | 2 | 61.9 s | 91.1 s (1.47x) | 97.8 s (1.58x) | 1146-1149 MiB |
 | A2L | 8 | 23.6 s | 41.0 s (1.74x) | 36.9 s (1.56x) | 1266-1270 MiB |
 
+Safari 26 (same machine, visible window): U1 t2 48.0 s, U1 t8 20.4 s, P1S t8 40.9 s, all
+byte-identical; it reports `hardwareConcurrency` 8 on the 14-core machine (capped), so the core
+count cannot rank machines: the calibration kernel decides.
+
 Architecture decision: ship the CLI as a WASI binary plus the JS kernel; no library extraction,
 no wasm-bindgen, no nightly. The browser job = the same argv as a server job; inputs and the cache
 live in the kernel's file system (cache persisted to OPFS/IndexedDB between jobs). Open: Safari
@@ -165,3 +169,37 @@ complaint (2026-11-18).
 
 Open: Orca templates (the local OrcaSlicer 2.5.1 ships packed presets, `source_project` needs
 the 2.4.2 tree of the runner image) and their Snapmaker Orca 2.4 GUI check, thumbnails (still the cube's), the custom bed template.
+
+## Calibration workload (`colored_3mf_packer --benchmark`, 2026-11-18)
+
+Synthetic, no slicer settings or models: i_overlay unions/offsets/differences in rayon (76 %)
+and raster packs (24 %), with ~10 % serial work so it scales like a job (native 3.06 / 1.69 /
+1.01 / 0.67 s at 1 / 2 / 4 / 8 threads: x1.82, x3.04, x4.59 against U1's x1.82, x3.08, x4.56).
+In Chrome 3.41 / 1.86 / 0.79 s at 1 / 2 / 8: WASM/native 1.11 / 1.10 / 1.19, while real Chrome
+jobs run 1.41-1.74x native. The workload under-counts the WASM penalty by a steady factor
+(job ratio / workload ratio: 1.25-1.46, mean 1.34 over U1/P1S/A2L at 2 and 8 threads), so:
+
+    local job ≈ server job × (local workload s / server workload s) × 1.35   (range ±15 %)
+    server job = median of the profile's last successful PACK jobs (>= 5), else
+                 server workload s × typical job/workload ratio (precise 30, fast 15; U1/P1S/A2L
+                 precise at 2 threads native: 20.5 / 38.6 / 36.7)
+
+The server runs the workload natively at worker start (same image and `RAYON_NUM_THREADS` as its
+jobs) and publishes it; the browser runs it once (WASM, `navigator.hardwareConcurrency` workers,
+cached; «Перемерить» reruns).
+
+## Implementation phases
+
+1. Rust: `--benchmark`, WASM allocator, `deploy/build-wasm.sh` (done).
+2. Backend: worker workload at start (`worker_nodes.benchmark_seconds`), a session endpoint with
+   the server side of the estimate (threads per job, workload seconds, queue, median job time
+   per profile), raw catalog profile JSON for the packer's `--profile`; gateway headers: COOP
+   `same-origin`, COEP `require-corp`, CSP `script-src 'self' 'wasm-unsafe-eval'` (+ vite dev).
+3. Frontend runtime: the WASI kernel and thread pool (from the spike) as TypeScript, the job
+   argv (port of the PACK branch of `CliCommands.kt`), progress from the packer's JSON events
+   (port of the needed part of `ProgressTracker.kt`), local jobs in IndexedDB, cache in IndexedDB.
+4. Frontend flow: printer detection from the 3MF in the browser (port of `OrcaBed` +
+   `ProfileService.detect`), upload only on «Упаковать на сервере», the «Где считать» block per
+   the approved mockup (`2026-11-18-compute-place-mockup.html`), local section of «Мои задачи».
+5. STL and custom beds locally: needs the template projects from CI (later); until then they
+   are server-only with a one-line reason.

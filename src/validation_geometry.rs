@@ -86,7 +86,9 @@ impl VectorValidator {
                 let class = &self.classes[p.print];
                 self.zones
                     .iter()
-                    .find(|zone| breaks_zone(class, at[index], zone, self.clearance_mm, self.foreign))
+                    .find(|zone| {
+                        breaks_zone(class, at[index], zone, self.clearance_mm, self.foreign)
+                    })
                     .map(|zone| (index, zone_message(index, zone)))
             });
         // Boxes grown by half the widest gap meet whenever two copies can break a pair rule.

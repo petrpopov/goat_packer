@@ -14,9 +14,9 @@ use crate::AppResult;
 use crate::gaps::check_output;
 use crate::job::Job;
 use crate::own_gap::apply_own_gap;
-use crate::tower::apply_tower_shape;
 use crate::plan::PackPlan;
 use crate::source::derive_embedded_stl;
+use crate::tower::apply_tower_shape;
 
 /// Writes the plate: a clone of the source object per placement, turned by its class
 /// rotation (the clone's frame origin lands on the placement), and the wipe tower moved to
@@ -33,7 +33,13 @@ pub fn build_colored_project(
     derive_embedded_stl(&args.source_3mf, &args.work_dir.join("embedded_source.stl"))?;
     let shifted = |line: &[f64; 5]| {
         let (dx, dy) = job.gcode_offset;
-        [line[0] + dx, line[1] + dy, line[2] + dx, line[3] + dy, line[4]]
+        [
+            line[0] + dx,
+            line[1] + dy,
+            line[2] + dx,
+            line[3] + dy,
+            line[4],
+        ]
     };
     // Deliberately NOT reuse_source_object_instances: that mode (one shared <object>, N build
     // items) reliably reproduces BambuStudio's real CLI "gcode path conflicts found between
@@ -117,7 +123,10 @@ fn write_placements(job: &Job, plan: &PackPlan, placements: &[PrintPlacement]) -
         attempts: args.attempts,
         attempts_run: 1,
     };
-    fs::write(args.work_dir.join("placements.json"), serde_json::to_vec_pretty(&result)?)?;
+    fs::write(
+        args.work_dir.join("placements.json"),
+        serde_json::to_vec_pretty(&result)?,
+    )?;
     Ok(())
 }
 
@@ -148,25 +157,33 @@ fn world_polygons(prints: &[ObjectPrint], placements: &[PrintPlacement]) -> Vec<
 /// The box of everything the tower prints at `anchor`.
 pub fn tower_rect(plan: &PackPlan, anchor: Option<Point>) -> Option<Rect> {
     let (spec, anchor) = (plan.tower.as_ref()?, anchor?);
-    let reach = spec.chamfer.iter().map(|ring| ring[1]).fold(spec.brim_l0_mm, f64::max);
+    let reach = spec
+        .chamfer
+        .iter()
+        .map(|ring| ring[1])
+        .fold(spec.brim_l0_mm, f64::max);
     Some(spec.body.grown(reach).translated(anchor.x, anchor.y))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::{fixture_job, test_plan, untouched_gap_job};
     use crate::gaps::{GapSource, OwnGap};
     use crate::probe_cache::cache_key;
-    use std::path::Path;
+    use crate::test_support::{fixture_job, test_plan, untouched_gap_job};
     use goat_packer::embedded_mesh::load_object_mesh;
+    use std::path::Path;
 
     #[test]
     fn the_output_carries_the_gaps_the_probes_used_and_a_mismatch_is_an_error() {
         let dir = tempfile::tempdir().unwrap();
         let mut job = fixture_job(dir.path());
         let plan = test_plan(&job, 1);
-        let placements = [PrintPlacement { print: 0, x_mm: 100.0, y_mm: 120.0 }];
+        let placements = [PrintPlacement {
+            print: 0,
+            x_mm: 100.0,
+            y_mm: 120.0,
+        }];
         // The project's own values (the fixture has none: the slicer defaults) survive the
         // assembly and the tower rewrite; build_colored_project checks them itself.
         build_colored_project(&job, &plan, &placements, Some(Point { x: 50.0, y: 50.0 })).unwrap();
@@ -175,14 +192,19 @@ mod tests {
         let error = check_output(&job.args.output, OwnGap::user(0.75, 0.35))
             .unwrap_err()
             .to_string();
-        assert!(error.contains("support_object_first_layer_gap") && error.contains("0.2"), "{error}");
+        assert!(
+            error.contains("support_object_first_layer_gap") && error.contains("0.2"),
+            "{error}"
+        );
         let error = check_output(&job.args.output, OwnGap::user(0.2, 0.75))
             .unwrap_err()
             .to_string();
         assert!(error.contains("support_object_xy_distance"), "{error}");
         // A file whose settings drifted after the probes: the assembly itself fails.
         job.own_gap.xy_mm = 0.75;
-        let error = build_colored_project(&job, &plan, &placements, None).unwrap_err().to_string();
+        let error = build_colored_project(&job, &plan, &placements, None)
+            .unwrap_err()
+            .to_string();
         assert!(error.contains("support_object_xy_distance"), "{error}");
     }
 
@@ -193,16 +215,41 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let job = untouched_gap_job(dir.path());
         assert_eq!(job.own_gap.source, GapSource::Forced);
-        assert_eq!((job.own_gap.first_layer_mm, job.own_gap.project_first_layer_mm), (0.75, 0.2));
+        assert_eq!(
+            (
+                job.own_gap.first_layer_mm,
+                job.own_gap.project_first_layer_mm
+            ),
+            (0.75, 0.2)
+        );
         let copy = dir.path().join("copy.3mf");
         fs::copy(&job.args.source_3mf, &copy).unwrap();
         apply_own_gap(&copy, job.own_gap).unwrap();
-        assert_eq!(OwnGap::of_settings(&settings_of(&copy)).unwrap().first_layer_mm, 0.75);
-        assert_eq!(OwnGap::of_settings(&settings_of(&job.args.source_3mf)).unwrap().first_layer_mm, 0.2);
+        assert_eq!(
+            OwnGap::of_settings(&settings_of(&copy))
+                .unwrap()
+                .first_layer_mm,
+            0.75
+        );
+        assert_eq!(
+            OwnGap::of_settings(&settings_of(&job.args.source_3mf))
+                .unwrap()
+                .first_layer_mm,
+            0.2
+        );
         let plan = test_plan(&job, 1);
-        let placements = [PrintPlacement { print: 0, x_mm: 100.0, y_mm: 120.0 }];
+        let placements = [PrintPlacement {
+            print: 0,
+            x_mm: 100.0,
+            y_mm: 120.0,
+        }];
         build_colored_project(&job, &plan, &placements, Some(Point { x: 50.0, y: 50.0 })).unwrap();
-        assert_eq!(OwnGap::of_settings(&settings_of(&job.args.output)).unwrap().first_layer_mm, 0.75);
+        assert_eq!(
+            OwnGap::of_settings(&settings_of(&job.args.output))
+                .unwrap()
+                .first_layer_mm,
+            0.75
+        );
         // The probe cache key follows the forced value, and only then.
         let centre = Point { x: 128.0, y: 128.0 };
         let forced_key = cache_key(&job, 0.0, centre);
@@ -221,7 +268,11 @@ mod tests {
         let job = Job::open(job.args).unwrap();
         assert_eq!(job.settings.number("prime_tower_width"), Some(14.0));
         let plan = test_plan(&job, 1);
-        let placements = [PrintPlacement { print: 0, x_mm: 100.0, y_mm: 120.0 }];
+        let placements = [PrintPlacement {
+            print: 0,
+            x_mm: 100.0,
+            y_mm: 120.0,
+        }];
         build_colored_project(&job, &plan, &placements, None).unwrap();
         let output = settings_of(&job.args.output);
         assert_eq!(output["prime_tower_width"], "14");
@@ -242,17 +293,38 @@ mod tests {
         let job = fixture_job(dir.path());
         let plan = test_plan(&job, 2);
         for (class, (x, y)) in [(0, (100.0, 120.0)), (1, (80.0, 60.0))] {
-            let placements = [PrintPlacement { print: class, x_mm: x, y_mm: y }];
+            let placements = [PrintPlacement {
+                print: class,
+                x_mm: x,
+                y_mm: y,
+            }];
             build_colored_project(&job, &plan, &placements, None).unwrap();
             let built = load_object_mesh(&job.args.output).unwrap();
-            assert!((built.frame_origin[0] - x).abs() < 1e-6, "{:?}", built.frame_origin);
-            assert!((built.frame_origin[1] - y).abs() < 1e-6, "{:?}", built.frame_origin);
+            assert!(
+                (built.frame_origin[0] - x).abs() < 1e-6,
+                "{:?}",
+                built.frame_origin
+            );
+            assert!(
+                (built.frame_origin[1] - y).abs() < 1e-6,
+                "{:?}",
+                built.frame_origin
+            );
             // The same object, turned: its extent in the frame is the rotated source's.
-            let turned = job.mesh.rotated(plan.prints[class].rotation_deg).normal_bounds();
+            let turned = job
+                .mesh
+                .rotated(plan.prints[class].rotation_deg)
+                .normal_bounds();
             let (min, max) = built.normal_bounds();
             for axis in 0..3 {
-                assert!((min[axis] - turned.0[axis]).abs() < 1e-6, "{axis} {min:?} {turned:?}");
-                assert!((max[axis] - turned.1[axis]).abs() < 1e-6, "{axis} {max:?} {turned:?}");
+                assert!(
+                    (min[axis] - turned.0[axis]).abs() < 1e-6,
+                    "{axis} {min:?} {turned:?}"
+                );
+                assert!(
+                    (max[axis] - turned.1[axis]).abs() < 1e-6,
+                    "{axis} {max:?} {turned:?}"
+                );
             }
         }
         let legacy: PackResult =

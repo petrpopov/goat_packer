@@ -27,14 +27,21 @@ pub fn model_metadata(xml: &str, name: &str) -> Option<String> {
 /// The generator of a model XML (`project_generator` over `Application` and the Orca tag).
 pub fn model_generator(xml: &str) -> Option<String> {
     let application = model_metadata(xml, APPLICATION)?;
-    Some(project_generator(&application, model_metadata(xml, ORCA_TAG).as_deref()))
+    Some(project_generator(
+        &application,
+        model_metadata(xml, ORCA_TAG).as_deref(),
+    ))
 }
 
 /// The generator of a project 3MF, `None` without a readable `Application`.
 pub fn project_application(project: &Path) -> Option<String> {
     let mut archive = zip::ZipArchive::new(fs::File::open(project).ok()?).ok()?;
     let mut xml = String::new();
-    archive.by_name(MODEL_ENTRY).ok()?.read_to_string(&mut xml).ok()?;
+    archive
+        .by_name(MODEL_ENTRY)
+        .ok()?
+        .read_to_string(&mut xml)
+        .ok()?;
     model_generator(&xml)
 }
 
@@ -57,7 +64,9 @@ pub fn stamped_model(xml: &str, target: Flavour) -> Result<Option<String>, Error
         .into()),
         Family::Orca => Ok(None),
         Family::Bambu => {
-            let application = target.own_application().expect("BambuStudio has its own stamp");
+            let application = target
+                .own_application()
+                .expect("BambuStudio has its own stamp");
             let xml = without_metadata(xml, ORCA_TAG);
             Ok(Some(with_metadata(&xml, APPLICATION, application)?))
         }
@@ -68,7 +77,9 @@ pub fn stamped_model(xml: &str, target: Flavour) -> Result<Option<String>, Error
                 )
                 .into());
             }
-            let application = target.own_application().expect("Snapmaker Orca has its own stamp");
+            let application = target
+                .own_application()
+                .expect("Snapmaker Orca has its own stamp");
             Ok(Some(with_metadata(xml, APPLICATION, application)?))
         }
     }
@@ -94,20 +105,36 @@ pub fn stamp_project(project: &Path, target: Flavour) -> Result<String, Error> {
 
 /// The element `<metadata name="{name}">…</metadata>` with its line (leading indent and the
 /// trailing newline) and the element's own byte range.
-fn metadata_element(xml: &str, name: &str) -> Option<(std::ops::Range<usize>, std::ops::Range<usize>)> {
+fn metadata_element(
+    xml: &str,
+    name: &str,
+) -> Option<(std::ops::Range<usize>, std::ops::Range<usize>)> {
     let open = format!("<metadata name=\"{name}\">");
     let start = xml.find(&open)?;
     let end = xml[start..].find("</metadata>")? + start + "</metadata>".len();
     let line_start = xml[..start].rfind('\n').map_or(0, |at| at + 1);
-    let line_start = if xml[line_start..start].trim().is_empty() { line_start } else { start };
-    let line_end = if xml[end..].starts_with('\n') { end + 1 } else { end };
+    let line_start = if xml[line_start..start].trim().is_empty() {
+        line_start
+    } else {
+        start
+    };
+    let line_end = if xml[end..].starts_with('\n') {
+        end + 1
+    } else {
+        end
+    };
     Some((line_start..line_end, start..end))
 }
 
 fn with_metadata(xml: &str, name: &str, value: &str) -> Result<String, Error> {
-    let (_, element) = metadata_element(xml, name).ok_or_else(|| format!("exported project has no {name} metadata"))?;
+    let (_, element) = metadata_element(xml, name)
+        .ok_or_else(|| format!("exported project has no {name} metadata"))?;
     let escaped = quick_xml::escape::escape(value);
-    Ok(format!("{}<metadata name=\"{name}\">{escaped}</metadata>{}", &xml[..element.start], &xml[element.end..]))
+    Ok(format!(
+        "{}<metadata name=\"{name}\">{escaped}</metadata>{}",
+        &xml[..element.start],
+        &xml[element.end..]
+    ))
 }
 
 fn without_metadata(xml: &str, name: &str) -> String {
@@ -131,8 +158,14 @@ mod tests {
 
     #[test]
     fn an_orca_export_is_read_as_orca() {
-        assert_eq!(model_generator(ORCA_EXPORT).as_deref(), Some("OrcaSlicer-2.4.2"));
-        assert_eq!(model_generator(BAMBU_EXPORT).as_deref(), Some("BambuStudio-02.08.02.61"));
+        assert_eq!(
+            model_generator(ORCA_EXPORT).as_deref(),
+            Some("OrcaSlicer-2.4.2")
+        );
+        assert_eq!(
+            model_generator(BAMBU_EXPORT).as_deref(),
+            Some("BambuStudio-02.08.02.61")
+        );
         assert_eq!(model_generator("<model/>"), None);
     }
 
@@ -144,22 +177,39 @@ mod tests {
 
     #[test]
     fn a_snapmaker_target_gets_snapmakers_application_and_keeps_the_orca_tag() {
-        let stamped = stamped_model(ORCA_EXPORT, Flavour::Snapmaker240).unwrap().unwrap();
-        assert!(stamped.contains(" <metadata name=\"Application\">Snapmaker_Orca-2.4.0</metadata>\n"));
+        let stamped = stamped_model(ORCA_EXPORT, Flavour::Snapmaker240)
+            .unwrap()
+            .unwrap();
+        assert!(
+            stamped.contains(" <metadata name=\"Application\">Snapmaker_Orca-2.4.0</metadata>\n")
+        );
         assert!(stamped.contains("<metadata name=\"OrcaSlicer\">2.4.2</metadata>"));
         let generator = model_generator(&stamped).unwrap();
-        assert_eq!(Flavour::from_application(&generator), Some((Flavour::Snapmaker240, true)));
+        assert_eq!(
+            Flavour::from_application(&generator),
+            Some((Flavour::Snapmaker240, true))
+        );
         assert!(stamped_model(BAMBU_EXPORT, Flavour::Snapmaker240).is_err());
     }
 
     #[test]
     fn a_bambu_target_gets_bambus_application_without_the_orca_tag() {
-        let stamped = stamped_model(ORCA_EXPORT, Flavour::Bambu0208).unwrap().unwrap();
+        let stamped = stamped_model(ORCA_EXPORT, Flavour::Bambu0208)
+            .unwrap()
+            .unwrap();
         assert!(!stamped.contains("OrcaSlicer"));
         assert!(stamped.contains("<metadata name=\"BambuStudio:3mfVersion\">1</metadata>"));
-        assert_eq!(model_generator(&stamped).as_deref(), Some("BambuStudio-02.08.02.61"));
+        assert_eq!(
+            model_generator(&stamped).as_deref(),
+            Some("BambuStudio-02.08.02.61")
+        );
         // BambuStudio's own export is already its own.
-        assert_eq!(stamped_model(BAMBU_EXPORT, Flavour::Bambu0208).unwrap().as_deref(), Some(BAMBU_EXPORT));
+        assert_eq!(
+            stamped_model(BAMBU_EXPORT, Flavour::Bambu0208)
+                .unwrap()
+                .as_deref(),
+            Some(BAMBU_EXPORT)
+        );
     }
 
     #[test]
@@ -172,12 +222,19 @@ mod tests {
             let options = zip::write::SimpleFileOptions::default();
             zip.start_file(MODEL_ENTRY, options).unwrap();
             zip.write_all(ORCA_EXPORT.as_bytes()).unwrap();
-            zip.start_file("Metadata/project_settings.config", options).unwrap();
+            zip.start_file("Metadata/project_settings.config", options)
+                .unwrap();
             zip.write_all(b"{\"printer_model\":\"Acme\"}").unwrap();
             zip.finish().unwrap();
         }
-        assert_eq!(stamp_project(&project, Flavour::Snapmaker240).unwrap(), "Snapmaker_Orca-2.4.0");
-        assert_eq!(project_application(&project).as_deref(), Some("Snapmaker_Orca-2.4.0"));
+        assert_eq!(
+            stamp_project(&project, Flavour::Snapmaker240).unwrap(),
+            "Snapmaker_Orca-2.4.0"
+        );
+        assert_eq!(
+            project_application(&project).as_deref(),
+            Some("Snapmaker_Orca-2.4.0")
+        );
         let settings = crate::orca_project::project_settings(&project).unwrap();
         assert_eq!(settings["printer_model"], "Acme");
     }

@@ -38,15 +38,24 @@ impl BedFacts {
         let text = |key: &str| match machine.get(key) {
             Some(Value::String(s)) => Some(s.trim().to_owned()),
             Some(Value::Number(n)) => Some(n.to_string()),
-            Some(Value::Array(items)) => items.first().and_then(Value::as_str).map(|s| s.trim().to_owned()),
+            Some(Value::Array(items)) => items
+                .first()
+                .and_then(Value::as_str)
+                .map(|s| s.trim().to_owned()),
             _ => None,
         };
         Self {
             printer_model: text("printer_model").unwrap_or_default(),
-            area: machine.get("printable_area").and_then(parse_points).as_deref().and_then(rect_from_points),
+            area: machine
+                .get("printable_area")
+                .and_then(parse_points)
+                .as_deref()
+                .and_then(rect_from_points),
             exclusions: exclusion_rects(machine.get("bed_exclude_area")),
             // "250" and "250.0" are one height.
-            height: text("printable_height").and_then(|h| h.parse::<f64>().ok()).map(|h| format!("{h}")),
+            height: text("printable_height")
+                .and_then(|h| h.parse::<f64>().ok())
+                .map(|h| format!("{h}")),
             extruder_offset: machine.get("extruder_offset").and_then(parse_points),
             start_gcode: start_gcode(machine)
                 .lines()
@@ -66,7 +75,11 @@ pub struct Trees {
 
 impl Trees {
     fn of(&self, kind: &str) -> &PresetIndex {
-        if kind == "bambu" { &self.bambu } else { &self.orca }
+        if kind == "bambu" {
+            &self.bambu
+        } else {
+            &self.orca
+        }
     }
 }
 
@@ -86,7 +99,9 @@ pub fn offered(profile: &Value, trees: &Trees) -> AppResult<Map<String, Value>> 
     let reference = BedFacts::of(&reference);
     for kind in SLICER_KINDS.into_iter().filter(|kind| *kind != own) {
         let tree = trees.of(kind);
-        let Ok(presets) = catalog_presets(tree, vendor, machine) else { continue };
+        let Ok(presets) = catalog_presets(tree, vendor, machine) else {
+            continue;
+        };
         if BedFacts::of(&presets.machine) == reference {
             map.insert(kind.to_owned(), json!(target_gui(kind, vendor)));
         }
@@ -101,7 +116,9 @@ pub fn slicers(raw: Vec<String>) -> AppResult<()> {
     let mut dir = PathBuf::from("profiles");
     let (mut orca, mut bambu) = (None, None);
     while let Some(option) = args.next() {
-        let value = args.next().ok_or_else(|| format!("missing value for {option}"))?;
+        let value = args
+            .next()
+            .ok_or_else(|| format!("missing value for {option}"))?;
         match option.as_str() {
             "--profiles" => dir = PathBuf::from(value),
             "--orca" => orca = Some(PathBuf::from(value)),
@@ -145,7 +162,11 @@ mod tests {
     /// Every `slicers` entry names a GUI flavour that parses.
     fn flavours(map: &Map<String, Value>) -> Vec<String> {
         map.values()
-            .map(|v| GuiFlavour::try_from(v.as_str().unwrap().to_owned()).unwrap().to_string())
+            .map(|v| {
+                GuiFlavour::try_from(v.as_str().unwrap().to_owned())
+                    .unwrap()
+                    .to_string()
+            })
             .collect()
     }
 
@@ -159,7 +180,10 @@ mod tests {
             json!({"type": "process", "name": "0.20mm Standard @Acme", "instantiation": "true",
                    "layer_height": "0.2", "compatible_printers": ["Acme Box 0.4 nozzle"]}),
         );
-        index.insert(vendor, json!({"type": "filament", "name": "Generic PLA", "instantiation": "true"}));
+        index.insert(
+            vendor,
+            json!({"type": "filament", "name": "Generic PLA", "instantiation": "true"}),
+        );
         index
     }
 
@@ -175,33 +199,79 @@ mod tests {
 
     #[test]
     fn another_slicer_is_offered_only_with_the_same_bed_and_start_gcode() {
-        let same = Trees { orca: tree("Acme", machine(START, "250")), bambu: tree("Acme", machine(START, "250.0")) };
+        let same = Trees {
+            orca: tree("Acme", machine(START, "250")),
+            bambu: tree("Acme", machine(START, "250.0")),
+        };
         let map = offered(&profile("Acme", "orca", "orca-2.4"), &same).unwrap();
-        assert_eq!(map, json!({"bambu": "bambu-02.09", "orca": "orca-2.4"}).as_object().unwrap().clone());
+        assert_eq!(
+            map,
+            json!({"bambu": "bambu-02.09", "orca": "orca-2.4"})
+                .as_object()
+                .unwrap()
+                .clone()
+        );
         assert_eq!(flavours(&map), vec!["bambu-02.09", "orca-2.4"]);
 
-        let other_start = Trees { orca: tree("Acme", machine(START, "250")), bambu: tree("Acme", machine("G28\nPRINT_START\n", "250")) };
+        let other_start = Trees {
+            orca: tree("Acme", machine(START, "250")),
+            bambu: tree("Acme", machine("G28\nPRINT_START\n", "250")),
+        };
         let map = offered(&profile("Acme", "orca", "orca-2.4"), &other_start).unwrap();
         assert_eq!(map.keys().collect::<Vec<_>>(), vec!["orca"]);
 
-        let missing = Trees { orca: tree("Acme", machine(START, "250")), bambu: PresetIndex::default() };
-        assert_eq!(offered(&profile("Acme", "orca", "orca-2.4"), &missing).unwrap().len(), 1);
+        let missing = Trees {
+            orca: tree("Acme", machine(START, "250")),
+            bambu: PresetIndex::default(),
+        };
+        assert_eq!(
+            offered(&profile("Acme", "orca", "orca-2.4"), &missing)
+                .unwrap()
+                .len(),
+            1
+        );
     }
 
     #[test]
     fn a_bambu_printer_offers_orca_and_a_snapmaker_one_keeps_its_gui() {
-        let trees = Trees { orca: tree("BBL", machine(START, "250")), bambu: tree("BBL", machine("M970\n", "250")) };
+        let trees = Trees {
+            orca: tree("BBL", machine(START, "250")),
+            bambu: tree("BBL", machine("M970\n", "250")),
+        };
         let map = offered(&profile("BBL", "bambu", "bambu-02.09"), &trees).unwrap();
         // The Bambu tree's own start G-code is irrelevant to its own kind; Orca's BBL preset is
         // the qualified reference, so Orca is offered.
-        assert_eq!(map, json!({"bambu": "bambu-02.09", "orca": "orca-2.4"}).as_object().unwrap().clone());
+        assert_eq!(
+            map,
+            json!({"bambu": "bambu-02.09", "orca": "orca-2.4"})
+                .as_object()
+                .unwrap()
+                .clone()
+        );
         // A printer missing from Orca's tree (A2L) keeps its own slicer only.
-        let only_bambu = Trees { orca: PresetIndex::default(), bambu: tree("BBL", machine(START, "250")) };
-        assert_eq!(offered(&profile("BBL", "bambu", "bambu-02.09"), &only_bambu).unwrap().len(), 1);
+        let only_bambu = Trees {
+            orca: PresetIndex::default(),
+            bambu: tree("BBL", machine(START, "250")),
+        };
+        assert_eq!(
+            offered(&profile("BBL", "bambu", "bambu-02.09"), &only_bambu)
+                .unwrap()
+                .len(),
+            1
+        );
 
-        let snap = Trees { orca: tree("Snapmaker", machine(START, "250")), bambu: PresetIndex::default() };
+        let snap = Trees {
+            orca: tree("Snapmaker", machine(START, "250")),
+            bambu: PresetIndex::default(),
+        };
         let map = offered(&profile("Snapmaker", "orca", "snapmaker-orca-2.4"), &snap).unwrap();
-        assert_eq!(map, json!({"orca": "snapmaker-orca-2.4"}).as_object().unwrap().clone());
+        assert_eq!(
+            map,
+            json!({"orca": "snapmaker-orca-2.4"})
+                .as_object()
+                .unwrap()
+                .clone()
+        );
     }
 
     #[test]
@@ -224,7 +294,8 @@ mod tests {
             fs::create_dir_all(index_dir.join("filament")).unwrap();
             fs::write(
                 index_dir.join("filament").join("f.json"),
-                json!({"type": "filament", "name": "Generic PLA", "instantiation": "true"}).to_string(),
+                json!({"type": "filament", "name": "Generic PLA", "instantiation": "true"})
+                    .to_string(),
             )
             .unwrap();
         }
@@ -238,9 +309,12 @@ mod tests {
         fs::write(profiles.join("hand.json"), hand).unwrap();
         let run = || {
             slicers(vec![
-                "--profiles".into(), profiles.display().to_string(),
-                "--orca".into(), presets.join("orca").display().to_string(),
-                "--bambu".into(), presets.join("bambu").display().to_string(),
+                "--profiles".into(),
+                profiles.display().to_string(),
+                "--orca".into(),
+                presets.join("orca").display().to_string(),
+                "--bambu".into(),
+                presets.join("bambu").display().to_string(),
             ])
             .unwrap()
         };
@@ -248,7 +322,13 @@ mod tests {
         let once = fs::read_to_string(profiles.join("acme.json")).unwrap();
         assert!(once.contains("  \"slicers\": {\n    \"bambu\": \"bambu-02.09\",\n    \"orca\": \"orca-2.4\"\n  },\n  \"source\""));
         run();
-        assert_eq!(fs::read_to_string(profiles.join("acme.json")).unwrap(), once);
-        assert_eq!(fs::read_to_string(profiles.join("hand.json")).unwrap(), hand);
+        assert_eq!(
+            fs::read_to_string(profiles.join("acme.json")).unwrap(),
+            once
+        );
+        assert_eq!(
+            fs::read_to_string(profiles.join("hand.json")).unwrap(),
+            hand
+        );
     }
 }

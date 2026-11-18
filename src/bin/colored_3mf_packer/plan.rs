@@ -2,22 +2,23 @@
 //! behind for `--finish-state`.
 
 use goat_packer::{
-    ForeignGaps, PackOptions, PlateRules, Point, PrintPlacement,
+    ForeignGaps, LayoutRules, PackOptions, PlateRules, Point, PrintPlacement,
+    keepout::clip::check_first_copies,
     object_print::ObjectPrint,
     pack::{LevelReport, PackOutcome, TowerSpec, pack_members, refine_members},
     print_time::TimeSample,
-    keepout::clip::check_first_copies, validate_vector, LayoutRules,
+    validate_vector,
 };
 use serde::{Deserialize, Serialize};
 
 use crate::AppResult;
 use crate::args::Args;
 use crate::gaps::GapVariant;
-use crate::pack_cache;
-use crate::pack_steps::ladder;
 use crate::model::ClassSummary;
 use crate::order::Canonical;
 use crate::orientation::OrientationReport;
+use crate::pack_cache;
+use crate::pack_steps::ladder;
 
 /// The state file format. Version 1 held a slicer-learned `Footprint`; its plan, support rule
 /// and sample slice no longer exist.
@@ -113,7 +114,10 @@ impl PackState {
 impl PackPlan {
     /// The same prints packed against another foreign-gap pair: only the masks change.
     pub fn with_foreign_gaps(&self, foreign_gaps: ForeignGaps) -> PackPlan {
-        PackPlan { foreign_gaps, ..self.clone() }
+        PackPlan {
+            foreign_gaps,
+            ..self.clone()
+        }
     }
 
     /// The packing options of a run. The bed fields belong to the legacy search; the plate
@@ -145,7 +149,13 @@ impl PackPlan {
         let options = self.options(args);
         let members = args.layout.members();
         self.cached(args, || {
-            pack_members(&self.prints, &self.rules, self.tower.as_ref(), &options, members)
+            pack_members(
+                &self.prints,
+                &self.rules,
+                self.tower.as_ref(),
+                &options,
+                members,
+            )
         })
     }
 
@@ -163,7 +173,14 @@ impl PackPlan {
         let options = self.options(args);
         let members = args.layout.members();
         self.cached(args, || {
-            refine_members(&self.prints, &self.rules, self.tower.as_ref(), &options, members, coarse)
+            refine_members(
+                &self.prints,
+                &self.rules,
+                self.tower.as_ref(),
+                &options,
+                members,
+                coarse,
+            )
         })
     }
 
@@ -207,8 +224,10 @@ impl PackPlan {
             rules.zones.extend(spec.zones(anchor));
         }
         validate_vector(&self.prints, placements, &rules)?;
-        let order: Vec<(usize, f64, f64)> =
-            placements.iter().map(|p| (p.print, p.x_mm, p.y_mm)).collect();
+        let order: Vec<(usize, f64, f64)> = placements
+            .iter()
+            .map(|p| (p.print, p.x_mm, p.y_mm))
+            .collect();
         check_first_copies(
             &self.prints,
             &order,
@@ -219,7 +238,10 @@ impl PackPlan {
     }
 
     /// The hard zones' barrier list for the canonical-copy order: the plate and the tower.
-    pub fn zones(&self, anchor: Option<Point>) -> AppResult<Vec<goat_packer::kind_masks::PlateZone>> {
+    pub fn zones(
+        &self,
+        anchor: Option<Point>,
+    ) -> AppResult<Vec<goat_packer::kind_masks::PlateZone>> {
         let mut zones = goat_packer::kind_masks::plate_zones(&self.rules, None)?;
         if let (Some(spec), Some(anchor)) = (&self.tower, anchor) {
             zones.extend(spec.zones(anchor));
@@ -229,7 +251,11 @@ impl PackPlan {
 }
 
 /// The plan of a job's modelled classes and tower.
-pub fn plan_of(job: &crate::job::Job, prints: Vec<ObjectPrint>, tower: Option<TowerSpec>) -> PackPlan {
+pub fn plan_of(
+    job: &crate::job::Job,
+    prints: Vec<ObjectPrint>,
+    tower: Option<TowerSpec>,
+) -> PackPlan {
     PackPlan {
         prints,
         rules: job.rules.clone(),
@@ -245,7 +271,9 @@ mod tests {
 
     #[test]
     fn a_state_of_another_version_is_refused_with_the_way_out() {
-        let error = PackState::from_json(br#"{"plan": {}, "packed": {}}"#).unwrap_err().to_string();
+        let error = PackState::from_json(br#"{"plan": {}, "packed": {}}"#)
+            .unwrap_err()
+            .to_string();
         assert!(error.contains("pack the plate again"), "{error}");
     }
 
@@ -256,7 +284,10 @@ mod tests {
         let mut value = serde_json::to_value(test_state(test_plan(&job, 1))).unwrap();
         let plan = value["plan"].as_object_mut().unwrap();
         plan.remove("foreign_gaps");
-        value["summary"].as_object_mut().unwrap().remove("gap_variants");
+        value["summary"]
+            .as_object_mut()
+            .unwrap()
+            .remove("gap_variants");
         let back = PackState::from_json(&serde_json::to_vec(&value).unwrap()).unwrap();
         assert_eq!(back.plan.foreign_gaps, ForeignGaps::default());
         assert_eq!(back.plan.foreign_gaps.band_mm, 0.5);
@@ -267,7 +298,10 @@ mod tests {
     fn the_foreign_gaps_of_a_plan_reach_the_options_and_the_state_file() {
         let dir = tempfile::tempdir().unwrap();
         let job = test_job(dir.path());
-        let gaps = ForeignGaps { base_mm: 0.25, band_mm: 0.75 };
+        let gaps = ForeignGaps {
+            base_mm: 0.25,
+            band_mm: 0.75,
+        };
         let state = test_state(test_plan(&job, 1).with_foreign_gaps(gaps));
         assert_eq!(state.plan.options(&job.args).foreign_gaps, gaps);
         let back = PackState::from_json(&serde_json::to_vec(&state).unwrap()).unwrap();
@@ -293,9 +327,19 @@ mod tests {
         let plan = test_plan(&job, 2);
         let outcome = plan.pack(&job.args).unwrap();
         // 60 x 60 mm, 10 mm squares with 0.5 mm clearance: at least a 5 x 5 grid.
-        assert!(outcome.placements.len() >= 25, "{}", outcome.placements.len());
-        assert!(outcome.placements.iter().all(|placement| placement.print < 2));
-        plan.validate(&job.args, &outcome.placements, outcome.tower_anchor).unwrap();
+        assert!(
+            outcome.placements.len() >= 25,
+            "{}",
+            outcome.placements.len()
+        );
+        assert!(
+            outcome
+                .placements
+                .iter()
+                .all(|placement| placement.print < 2)
+        );
+        plan.validate(&job.args, &outcome.placements, outcome.tower_anchor)
+            .unwrap();
     }
 
     #[test]

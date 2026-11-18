@@ -10,14 +10,14 @@ use goat_packer::{
 };
 
 use crate::AppResult;
+use crate::args::Orientation;
 use crate::assembly::tower_rect;
 use crate::gaps::{GapVariant, choose, floor_warning, refine_rungs};
-use crate::pack_steps::{PackSteps, ladder, refine_by_level};
 use crate::job::Job;
-use crate::args::Orientation;
 use crate::model::{Modelled, model_plate};
-use crate::orientation::search;
 use crate::order::{BAMBU_OBSTACLE_MM, barriers, canonical_first, centre_out};
+use crate::orientation::search;
+use crate::pack_steps::{PackSteps, ladder, refine_by_level};
 use crate::plan::{MemberResult, PackPlan, PackState, PackSummary, STATE_VERSION};
 use crate::probe::time_probe;
 use goat_packer::keepout::clip::first_copies_exist;
@@ -43,13 +43,21 @@ pub fn prepare_plate(job: &Job) -> AppResult<PackState> {
         }
         Orientation::Auto => {
             let found = search(job)?;
-            (found.modelled, found.outcome, found.variants, Some(found.report))
+            (
+                found.modelled,
+                found.outcome,
+                found.variants,
+                Some(found.report),
+            )
         }
     };
     // Centre-out time-window plate: the kept objects gather around the smallest heat zone's
     // centre (any prefix of a valid layout is valid, so the order is all it takes).
     let centre = if job.args.time.centre_out() {
-        Some(plate_centre(&job.profile.heat_zones, job.profile.usable_bed()?))
+        Some(plate_centre(
+            &job.profile.heat_zones,
+            job.profile.usable_bed()?,
+        ))
     } else {
         None
     };
@@ -87,7 +95,11 @@ pub fn pack_variants(
     let mut variants = Vec::new();
     let mut best: Option<(usize, PackPlan, PackOutcome)> = None;
     let configurations = clip_configurations(&model.plan.rules);
-    let mut steps = PackSteps::new(configurations.len(), job.args.foreign_gaps.len(), ladder(&job.args));
+    let mut steps = PackSteps::new(
+        configurations.len(),
+        job.args.foreign_gaps.len(),
+        ladder(&job.args),
+    );
     for (configuration, sides) in configurations.into_iter().enumerate() {
         let mut plan = model.plan.clone();
         plan.rules.support_clip_sides = sides;
@@ -97,7 +109,9 @@ pub fn pack_variants(
             pack_foreign_pairs(job, &plan, &steps).into_iter().unzip();
         for (variant, outcome) in found.iter_mut().zip(&mut outcomes) {
             variant.clip_edge.clone_from(&label);
-            let usable = outcome.as_ref().is_none_or(|outcome| first_copy_exists(&plan, outcome));
+            let usable = outcome
+                .as_ref()
+                .is_none_or(|outcome| first_copy_exists(&plan, outcome));
             if !usable {
                 *outcome = None;
                 variant.error = Some("no first copy that the bed clip is taken at".to_owned());
@@ -115,7 +129,9 @@ pub fn pack_variants(
     }
     let Some((count, plan, outcome)) = best else {
         let first = variants.iter().find_map(|v| v.error.clone());
-        return Err(first.unwrap_or_else(|| "no gap variant to pack".to_owned()).into());
+        return Err(first
+            .unwrap_or_else(|| "no gap variant to pack".to_owned())
+            .into());
     };
     model.plan = plan;
     println!(
@@ -123,7 +139,9 @@ pub fn pack_variants(
         model.plan.foreign_gaps.base_mm,
         model.plan.foreign_gaps.band_mm,
         count,
-        clip_label(&model.plan.rules).map_or(String::new(), |edge| format!(" (supports may cross edge {edge})")),
+        clip_label(&model.plan.rules).map_or(String::new(), |edge| format!(
+            " (supports may cross edge {edge})"
+        )),
     );
     Ok((model, outcome, variants))
 }
@@ -159,9 +177,17 @@ fn clip_label(rules: &goat_packer::PlateRules) -> Option<String> {
 
 /// Whether `outcome` has a first copy per class that the slicer's bed clip can be taken at.
 fn first_copy_exists(plan: &PackPlan, outcome: &PackOutcome) -> bool {
-    let order: Vec<(usize, f64, f64)> =
-        outcome.placements.iter().map(|p| (p.print, p.x_mm, p.y_mm)).collect();
-    first_copies_exist(&plan.prints, &order, plan.rules.printable_area, plan.rules.support_clip_mm)
+    let order: Vec<(usize, f64, f64)> = outcome
+        .placements
+        .iter()
+        .map(|p| (p.print, p.x_mm, p.y_mm))
+        .collect();
+    first_copies_exist(
+        &plan.prints,
+        &order,
+        plan.rules.printable_area,
+        plan.rules.support_clip_mm,
+    )
 }
 
 /// One pack of `plan` per `--foreign-gaps` pair, in the order given, each with its wall time.
@@ -174,11 +200,15 @@ fn pack_foreign_pairs(
     steps: &PackSteps,
 ) -> Vec<(GapVariant, Option<PackOutcome>)> {
     let mut packed = pack_coarse_pairs(job, plan, steps);
-    let counts: Vec<Option<usize>> =
-        packed.iter().map(|(v, o)| o.as_ref().map(|_| v.count)).collect();
+    let counts: Vec<Option<usize>> = packed
+        .iter()
+        .map(|(v, o)| o.as_ref().map(|_| v.count))
+        .collect();
     for (slot, rung) in refine_rungs(&counts).into_iter().enumerate() {
         let (variant, outcome) = &mut packed[rung];
-        let Some(coarse) = outcome.take() else { continue };
+        let Some(coarse) = outcome.take() else {
+            continue;
+        };
         let started = Instant::now();
         let rung_plan = plan.with_foreign_gaps(variant.foreign());
         let refined = refine_by_level(&job.args, &rung_plan, coarse, |level, resolution_mm| {
@@ -255,7 +285,10 @@ fn pack_coarse_pairs(
                 foreign.band_mm,
                 variant.count,
                 variant.wall_s,
-                variant.error.as_deref().map_or(String::new(), |e| format!(" ({e})")),
+                variant
+                    .error
+                    .as_deref()
+                    .map_or(String::new(), |e| format!(" ({e})")),
             );
             (variant, outcome)
         })
@@ -348,7 +381,9 @@ fn log_outcome(outcome: &PackOutcome) {
         outcome.member,
         outcome.resolution_mm,
         counts.join(", "),
-        outcome.upper_bound.map_or("n/a".to_owned(), |b| b.to_string()),
+        outcome
+            .upper_bound
+            .map_or("n/a".to_owned(), |b| b.to_string()),
         outcome.class_bounds,
         levels_line(&outcome.levels),
         outcome.tower_anchor.map(|anchor| (anchor.x, anchor.y)),
@@ -360,7 +395,12 @@ fn log_outcome(outcome: &PackOutcome) {
 pub fn show_layout(state: &PackState, source: LayoutSource) {
     let plan: &PackPlan = &state.plan;
     let outline = plan.prints.first().map(|print| {
-        print.silhouette.iter().chain(&print.support_base).cloned().collect::<Vec<_>>()
+        print
+            .silhouette
+            .iter()
+            .chain(&print.support_base)
+            .cloned()
+            .collect::<Vec<_>>()
     });
     let placements: Vec<PackedPlacement> = state
         .placements
@@ -384,8 +424,8 @@ pub fn show_layout(state: &PackState, source: LayoutSource) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::{test_job, test_plan, test_state};
     use crate::args::Layout;
+    use crate::test_support::{test_job, test_plan, test_state};
     use goat_packer::ForeignGaps;
 
     #[test]
@@ -399,8 +439,15 @@ mod tests {
         // One canonical copy per class in use, and it stands first among its class.
         for canonical in &state.summary.canonical {
             let class = state.placements[canonical.index].print;
-            assert_eq!(state.plan.prints[class].rotation_deg, canonical.rotation_deg);
-            assert!(state.placements[..canonical.index].iter().all(|p| p.print != class));
+            assert_eq!(
+                state.plan.prints[class].rotation_deg,
+                canonical.rotation_deg
+            );
+            assert!(
+                state.placements[..canonical.index]
+                    .iter()
+                    .all(|p| p.print != class)
+            );
         }
         assert_eq!(state.tower_anchor, None);
     }
@@ -422,52 +469,105 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let mut job = test_job(dir.path());
         job.args.foreign_gaps = vec![
-            ForeignGaps { base_mm: 6.0, band_mm: 1.0 },
-            ForeignGaps { base_mm: 0.0, band_mm: 0.5 },
-            ForeignGaps { base_mm: 0.0, band_mm: 0.25 },
+            ForeignGaps {
+                base_mm: 6.0,
+                band_mm: 1.0,
+            },
+            ForeignGaps {
+                base_mm: 0.0,
+                band_mm: 0.5,
+            },
+            ForeignGaps {
+                base_mm: 0.0,
+                band_mm: 0.25,
+            },
         ];
         let steps = PackSteps::new(1, job.args.foreign_gaps.len(), ladder(&job.args));
         let packed = pack_foreign_pairs(&job, &supported_plan(&job), &steps);
         let counts: Vec<usize> = packed.iter().map(|(variant, _)| variant.count).collect();
-        assert!(counts[0] < counts[1], "a 6 mm base gap costs copies: {counts:?}");
+        assert!(
+            counts[0] < counts[1],
+            "a 6 mm base gap costs copies: {counts:?}"
+        );
         // No band supports here: the band gap does not matter, so the two loose rungs tie and
         // the larger band gap wins.
         assert_eq!(counts[1], counts[2]);
         let variants: Vec<GapVariant> = packed.into_iter().map(|(variant, _)| variant).collect();
         assert_eq!(choose(&variants), Some(1));
-        assert!(variants.iter().all(|v| v.error.is_none() && v.wall_s >= 0.0));
+        assert!(
+            variants
+                .iter()
+                .all(|v| v.error.is_none() && v.wall_s >= 0.0)
+        );
     }
 
     #[test]
     fn climbing_the_ladder_level_by_level_equals_one_pack_over_it() {
         let dir = tempfile::tempdir().unwrap();
         let mut job = test_job(dir.path());
-        job.args.resolutions = vec![job.args.resolution, job.args.resolution * 0.8, job.args.resolution * 0.6];
+        job.args.resolutions = vec![
+            job.args.resolution,
+            job.args.resolution * 0.8,
+            job.args.resolution * 0.6,
+        ];
         let plan = supported_plan(&job);
         let whole = plan.pack(&job.args).unwrap();
         let mut announced = Vec::new();
         let coarse = plan.pack_coarse(&job.args).unwrap();
-        let stepped = refine_by_level(&job.args, &plan, coarse, |level, resolution| announced.push((level, resolution)));
-        let resolutions = |outcome: &PackOutcome| outcome.levels.iter().map(|l| l.resolution_mm).collect::<Vec<_>>();
+        let stepped = refine_by_level(&job.args, &plan, coarse, |level, resolution| {
+            announced.push((level, resolution))
+        });
+        let resolutions = |outcome: &PackOutcome| {
+            outcome
+                .levels
+                .iter()
+                .map(|l| l.resolution_mm)
+                .collect::<Vec<_>>()
+        };
         assert_eq!(resolutions(&stepped), resolutions(&whole));
         assert_eq!(stepped.placements.len(), whole.placements.len());
         assert_eq!(stepped.resolution_mm, whole.resolution_mm);
-        let at = |outcome: &PackOutcome| outcome.placements.iter().map(|p| (p.x_mm, p.y_mm)).collect::<Vec<_>>();
-        assert_eq!(at(&stepped), at(&whole), "the same layout, not just the same count");
+        let at = |outcome: &PackOutcome| {
+            outcome
+                .placements
+                .iter()
+                .map(|p| (p.x_mm, p.y_mm))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            at(&stepped),
+            at(&whole),
+            "the same layout, not just the same count"
+        );
         // A ladder that stops at its bound announces fewer levels; it never announces the coarse one.
-        assert!(announced.len() <= 2 && announced.iter().all(|(level, _)| *level >= 1), "{announced:?}");
+        assert!(
+            announced.len() <= 2 && announced.iter().all(|(level, _)| *level >= 1),
+            "{announced:?}"
+        );
     }
 
     #[test]
     fn the_chosen_variant_is_what_the_plan_remembers() {
         let dir = tempfile::tempdir().unwrap();
         let job = test_job(dir.path());
-        let plan = supported_plan(&job).with_foreign_gaps(ForeignGaps { base_mm: 0.25, band_mm: 0.75 });
+        let plan = supported_plan(&job).with_foreign_gaps(ForeignGaps {
+            base_mm: 0.25,
+            band_mm: 0.75,
+        });
         let mut state = test_state(plan);
         arrange(&job, &mut state).unwrap();
-        assert_eq!(state.plan.foreign_gaps, ForeignGaps { base_mm: 0.25, band_mm: 0.75 });
+        assert_eq!(
+            state.plan.foreign_gaps,
+            ForeignGaps {
+                base_mm: 0.25,
+                band_mm: 0.75
+            }
+        );
         // The layout was packed under those gaps and passes the exact check under them.
-        state.plan.validate(&job.args, &state.placements, state.tower_anchor).unwrap();
+        state
+            .plan
+            .validate(&job.args, &state.placements, state.tower_anchor)
+            .unwrap();
     }
 
     #[test]
@@ -478,8 +578,18 @@ mod tests {
         let mut state = test_state(supported_plan(&job));
         arrange(&job, &mut state).unwrap();
         let regular = ["Rows", "Lattice", "DoubleLattice", "TwoBlock"];
-        assert!(regular.contains(&state.summary.member.as_str()), "{}", state.summary.member);
-        assert!(state.summary.member_counts.iter().all(|m| regular.contains(&m.member.as_str())));
+        assert!(
+            regular.contains(&state.summary.member.as_str()),
+            "{}",
+            state.summary.member
+        );
+        assert!(
+            state
+                .summary
+                .member_counts
+                .iter()
+                .all(|m| regular.contains(&m.member.as_str()))
+        );
     }
 
     #[test]
@@ -493,6 +603,9 @@ mod tests {
         // The first copy of the class is the canonical one and may be swapped in; the rest
         // follow the centre-out order.
         let rest: Vec<f64> = state.placements[1..].iter().map(distance).collect();
-        assert!(rest.windows(2).all(|pair| pair[0] <= pair[1] + 1e-9), "{rest:?}");
+        assert!(
+            rest.windows(2).all(|pair| pair[0] <= pair[1] + 1e-9),
+            "{rest:?}"
+        );
     }
 }

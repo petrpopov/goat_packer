@@ -136,10 +136,22 @@ impl ObjectPrint {
                 .iter()
                 .map(|b| {
                     let corners = [
-                        Point { x: b.min_x, y: b.min_y },
-                        Point { x: b.max_x, y: b.min_y },
-                        Point { x: b.max_x, y: b.max_y },
-                        Point { x: b.min_x, y: b.max_y },
+                        Point {
+                            x: b.min_x,
+                            y: b.min_y,
+                        },
+                        Point {
+                            x: b.max_x,
+                            y: b.min_y,
+                        },
+                        Point {
+                            x: b.max_x,
+                            y: b.max_y,
+                        },
+                        Point {
+                            x: b.min_x,
+                            y: b.max_y,
+                        },
                     ];
                     let turned = rotate_loops(&[corners.to_vec()], angle_deg);
                     Rect::of_points(turned.iter().flatten())
@@ -236,7 +248,13 @@ mod tests {
     #[test]
     fn a_quarter_turn_turns_every_kind_and_rebuilds_the_part_boxes() {
         let p = |x, y| Point { x, y };
-        let strip = vec![vec![p(0.0, 0.0), p(4.0, 0.0), p(4.0, 1.0), p(0.0, 1.0), p(0.0, 0.0)]];
+        let strip = vec![vec![
+            p(0.0, 0.0),
+            p(4.0, 0.0),
+            p(4.0, 1.0),
+            p(0.0, 1.0),
+            p(0.0, 0.0),
+        ]];
         let print = ObjectPrint {
             rotation_deg: 180.0,
             silhouette: strip.clone(),
@@ -252,7 +270,12 @@ mod tests {
         let corner = turned.support[0][0][2];
         assert!(close(corner.x, -1.0) && close(corner.y, 4.0), "{corner:?}");
         let b = turned.part_boxes[0];
-        assert!(close(b.min_x, -1.0) && close(b.max_x, 0.0) && close(b.min_y, 0.0) && close(b.max_y, 4.0));
+        assert!(
+            close(b.min_x, -1.0)
+                && close(b.max_x, 0.0)
+                && close(b.min_y, 0.0)
+                && close(b.max_y, 4.0)
+        );
         let back = turned.turned(-90.0);
         assert!(close(back.silhouette[0][1].x, 4.0) && close(back.silhouette[0][1].y, 0.0));
         assert_eq!(print.turned(0.0).support_base, print.support_base);

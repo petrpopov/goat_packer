@@ -94,7 +94,10 @@ fn setting_mm(settings: &serde_json::Value, key: &str, default: f64) -> AppResul
         return Ok(default);
     };
     // Per-extruder settings are arrays; these two are scalars, but tolerate a one-entry array.
-    let value = value.as_array().and_then(|list| list.first()).unwrap_or(value);
+    let value = value
+        .as_array()
+        .and_then(|list| list.first())
+        .unwrap_or(value);
     let number = match value {
         serde_json::Value::String(text) => text.trim().parse::<f64>().ok(),
         other => other.as_f64(),
@@ -116,10 +119,17 @@ pub fn parse_foreign_pair(option: &str, part: &str) -> AppResult<ForeignGaps> {
             .map_err(|error| format!("invalid gap {part:?} in {option}: {error}").into())
     };
     let pair = match part.split_once(':') {
-        Some((base, band)) => ForeignGaps { base_mm: number(base)?, band_mm: number(band)? },
-        None => ForeignGaps { base_mm: 0.0, band_mm: number(part)? },
+        Some((base, band)) => ForeignGaps {
+            base_mm: number(base)?,
+            band_mm: number(band)?,
+        },
+        None => ForeignGaps {
+            base_mm: 0.0,
+            band_mm: number(part)?,
+        },
     };
-    pair.check().map_err(|error| format!("{option} {part:?}: {error}"))?;
+    pair.check()
+        .map_err(|error| format!("{option} {part:?}: {error}"))?;
     Ok(pair)
 }
 
@@ -139,7 +149,10 @@ pub fn parse_foreign_gaps(text: &str) -> AppResult<Vec<ForeignGaps>> {
 /// The ladder never goes below the floor (default: the former fixed rule, the least the
 /// control slices were checked at). Lowering it is the owner's explicit call.
 pub fn check_ladder(pairs: &[ForeignGaps], floor: ForeignGaps) -> AppResult<()> {
-    match pairs.iter().find(|p| p.base_mm < floor.base_mm || p.band_mm < floor.band_mm) {
+    match pairs
+        .iter()
+        .find(|p| p.base_mm < floor.base_mm || p.band_mm < floor.band_mm)
+    {
         Some(low) => Err(format!(
             "--foreign-gaps {}:{} is below the floor {}:{}; pass --foreign-gap-floor to lower it",
             low.base_mm, low.band_mm, floor.base_mm, floor.band_mm
@@ -168,7 +181,11 @@ pub fn check_output(output: &Path, expected: OwnGap) -> AppResult<()> {
     let settings = serde_json::Value::Object(orca_project::project_settings(output)?);
     let found = OwnGap::of_settings(&settings)?;
     for (key, found, expected) in [
-        (FIRST_LAYER_KEY, found.first_layer_mm, expected.first_layer_mm),
+        (
+            FIRST_LAYER_KEY,
+            found.first_layer_mm,
+            expected.first_layer_mm,
+        ),
         (XY_KEY, found.xy_mm, expected.xy_mm),
     ] {
         if !same_gap(found, expected) {
@@ -205,7 +222,10 @@ pub struct GapVariant {
 
 impl GapVariant {
     pub fn foreign(&self) -> ForeignGaps {
-        ForeignGaps { base_mm: self.foreign_base_mm, band_mm: self.foreign_band_mm }
+        ForeignGaps {
+            base_mm: self.foreign_base_mm,
+            band_mm: self.foreign_band_mm,
+        }
     }
 }
 
@@ -254,14 +274,31 @@ mod tests {
     use super::*;
 
     fn variant(base: f64, band: f64, count: usize) -> GapVariant {
-        GapVariant { foreign_base_mm: base, foreign_band_mm: band, count, wall_s: 0.0, error: None, levels: Vec::new(), clip_edge: None }
+        GapVariant {
+            foreign_base_mm: base,
+            foreign_band_mm: band,
+            count,
+            wall_s: 0.0,
+            error: None,
+            levels: Vec::new(),
+            clip_edge: None,
+        }
     }
 
     #[test]
     fn only_rungs_near_the_best_climb_the_ladder() {
-        assert_eq!(refine_rungs(&[Some(79), Some(77), Some(76), Some(74)]), vec![0]);
-        assert_eq!(refine_rungs(&[Some(55), Some(55), Some(55), Some(53)]), vec![0, 2]);
-        assert_eq!(refine_rungs(&[Some(8), Some(8), Some(8), Some(8)]), vec![0, 3]);
+        assert_eq!(
+            refine_rungs(&[Some(79), Some(77), Some(76), Some(74)]),
+            vec![0]
+        );
+        assert_eq!(
+            refine_rungs(&[Some(55), Some(55), Some(55), Some(53)]),
+            vec![0, 2]
+        );
+        assert_eq!(
+            refine_rungs(&[Some(8), Some(8), Some(8), Some(8)]),
+            vec![0, 3]
+        );
         assert_eq!(refine_rungs(&[None, Some(46), Some(47), None]), vec![1, 2]);
         assert!(refine_rungs(&[None, None]).is_empty());
     }
@@ -278,10 +315,16 @@ mod tests {
         assert_eq!(choose(&variants), Some(2));
         let same_band = [variant(0.0, 0.5, 50), variant(0.25, 0.5, 50)];
         assert_eq!(choose(&same_band), Some(1), "larger base gap");
-        assert_eq!(choose(&[variant(0.0, 0.5, 50), variant(0.0, 0.5, 50)]), Some(0));
+        assert_eq!(
+            choose(&[variant(0.0, 0.5, 50), variant(0.0, 0.5, 50)]),
+            Some(0)
+        );
         assert_eq!(choose(&[]), None);
         // The floor wins alone when stricter rungs lose copies.
-        assert_eq!(choose(&[variant(0.0, 0.5, 50), variant(0.5, 1.0, 49)]), Some(0));
+        assert_eq!(
+            choose(&[variant(0.0, 0.5, 50), variant(0.5, 1.0, 49)]),
+            Some(0)
+        );
     }
 
     #[test]
@@ -298,22 +341,38 @@ mod tests {
         assert_eq!(
             pairs,
             vec![
-                ForeignGaps { base_mm: 0.5, band_mm: 1.0 },
-                ForeignGaps { base_mm: 0.0, band_mm: 0.25 },
-                ForeignGaps { base_mm: 0.0, band_mm: 0.5 },
+                ForeignGaps {
+                    base_mm: 0.5,
+                    band_mm: 1.0
+                },
+                ForeignGaps {
+                    base_mm: 0.0,
+                    band_mm: 0.25
+                },
+                ForeignGaps {
+                    base_mm: 0.0,
+                    band_mm: 0.5
+                },
             ]
         );
         for bad in ["", "x", "-1", "0.5:-1", "0:0.5,0:0.5", "NaN:1", "1:2:3"] {
             assert!(parse_foreign_gaps(bad).is_err(), "{bad:?}");
         }
-        assert_eq!(parse_foreign_gaps(DEFAULT_FOREIGN_GAPS).unwrap(), vec![ForeignGaps::default()]);
+        assert_eq!(
+            parse_foreign_gaps(DEFAULT_FOREIGN_GAPS).unwrap(),
+            vec![ForeignGaps::default()]
+        );
     }
 
     #[test]
     fn the_default_ladder_starts_at_the_floor_and_only_goes_up() {
         let ladder = parse_foreign_gaps(DEFAULT_FOREIGN_GAPS).unwrap();
         assert_eq!(ladder[0], ForeignGaps::default());
-        assert!(ladder.windows(2).all(|w| w[0].base_mm < w[1].base_mm && w[0].band_mm < w[1].band_mm));
+        assert!(
+            ladder
+                .windows(2)
+                .all(|w| w[0].base_mm < w[1].base_mm && w[0].band_mm < w[1].band_mm)
+        );
         check_ladder(&ladder, ForeignGaps::default()).unwrap();
     }
 
@@ -326,12 +385,25 @@ mod tests {
                 .to_string();
             assert!(error.contains("--foreign-gap-floor"), "{error}");
         }
-        let lowered = ForeignGaps { base_mm: 0.0, band_mm: 0.25 };
+        let lowered = ForeignGaps {
+            base_mm: 0.0,
+            band_mm: 0.25,
+        };
         check_ladder(&parse_foreign_gaps("0:0.25,0:0.5").unwrap(), lowered).unwrap();
-        assert!(floor_warning(lowered).unwrap().contains("below the default"));
+        assert!(
+            floor_warning(lowered)
+                .unwrap()
+                .contains("below the default")
+        );
         assert_eq!(floor_warning(floor), None);
         // Raising the floor is fine and silent.
-        assert_eq!(floor_warning(ForeignGaps { base_mm: 0.25, band_mm: 1.0 }), None);
+        assert_eq!(
+            floor_warning(ForeignGaps {
+                base_mm: 0.25,
+                band_mm: 1.0
+            }),
+            None
+        );
     }
 
     #[test]

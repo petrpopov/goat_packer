@@ -100,7 +100,12 @@ fn bounds_of(prints: &[ObjectPrint], rules: &PlateRules) -> UpperBounds {
 }
 
 fn packed(prints: &[ObjectPrint], rules: &PlateRules) -> usize {
-    let members = [Member::Lattice, Member::Sweep, Member::Rows, Member::Improve];
+    let members = [
+        Member::Lattice,
+        Member::Sweep,
+        Member::Rows,
+        Member::Improve,
+    ];
     pack_members(prints, rules, None, &options(rules), &members)
         .expect("pack")
         .placements
@@ -130,10 +135,7 @@ fn squares_that_do_not_divide_the_plate_are_bounded_above_the_count() {
 #[test]
 fn the_bound_never_falls_below_the_members_on_triangles() {
     let rules = plate(60.0, 40.0);
-    for prints in [
-        vec![triangle(false)],
-        vec![triangle(false), triangle(true)],
-    ] {
+    for prints in [vec![triangle(false)], vec![triangle(false), triangle(true)]] {
         let bounds = bounds_of(&prints, &rules);
         let count = packed(&prints, &rules);
         let overall = bounds.overall.expect("bound");

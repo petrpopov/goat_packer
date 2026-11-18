@@ -58,7 +58,11 @@ mod tests {
             "prime_volume_mode": "Saving", "filament_prime_volume": ["45", "45", "30"],
             "filament_colour": ["#FFFFFF", "#000000", "#FF0000"],
         });
-        assert!(force_tower_shape(&mut settings, SlicerBuild::BambuStudio, 20.0));
+        assert!(force_tower_shape(
+            &mut settings,
+            SlicerBuild::BambuStudio,
+            20.0
+        ));
         assert_eq!(settings["prime_tower_width"], "20");
         assert_eq!(settings["prime_tower_rib_wall"], "0");
         assert_eq!(settings["prime_volume_mode"], "Saving");
@@ -68,7 +72,11 @@ mod tests {
             settings["different_settings_to_system"][0],
             "prime_tower_rib_wall;prime_tower_width"
         );
-        assert!(!force_tower_shape(&mut settings, SlicerBuild::BambuStudio, 20.0));
+        assert!(!force_tower_shape(
+            &mut settings,
+            SlicerBuild::BambuStudio,
+            20.0
+        ));
     }
 
     #[test]
@@ -77,11 +85,23 @@ mod tests {
             "prime_tower_width": "20", "prime_tower_rib_wall": "1",
             "prime_volume_mode": "Default", "filament_prime_volume": ["45", "30"],
         });
-        assert!(force_tower_shape(&mut bambu, SlicerBuild::BambuStudio, 20.0));
+        assert!(force_tower_shape(
+            &mut bambu,
+            SlicerBuild::BambuStudio,
+            20.0
+        ));
         assert_eq!(bambu["filament_prime_volume"], json!(["45", "30"]));
         let mut orca = json!({"prime_tower_width": "20", "prime_volume": "20"});
-        assert!(!force_tower_shape(&mut orca, SlicerBuild::SnapmakerOrca, 20.0));
-        assert!(force_tower_shape(&mut orca, SlicerBuild::SnapmakerOrca, 12.5));
+        assert!(!force_tower_shape(
+            &mut orca,
+            SlicerBuild::SnapmakerOrca,
+            20.0
+        ));
+        assert!(force_tower_shape(
+            &mut orca,
+            SlicerBuild::SnapmakerOrca,
+            12.5
+        ));
         assert_eq!(orca["prime_tower_width"], "12.5");
         assert!(orca.get("prime_tower_rib_wall").is_none());
     }

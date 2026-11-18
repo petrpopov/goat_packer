@@ -4,9 +4,9 @@
 
 use super::SupportError;
 use super::clearance::{BedPlacement, Clearance, bed_obstacle};
-use super::memo::StageMemo;
 use super::flavour::Flavour;
 use super::layers::LayerGrid;
+use super::memo::StageMemo;
 use super::overhangs::{Overhangs, PaintInput, detect_overhangs};
 use super::sections::{LayerSections, layer_sections};
 use super::settings::{Derived, SupportSettings, check_supported};

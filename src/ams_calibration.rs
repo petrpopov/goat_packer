@@ -127,7 +127,11 @@ fn round_mm(value: f64) -> f64 {
 /// the first layer of its band. Verified by real slicing (BambuStudio 02.08, 2026-10-26): an
 /// entry at the first layer's own `print_z` silently recolours the first layer instead of
 /// producing a change (`filament_change_times` came out one short).
-pub fn band_plan(first_layer_mm: f64, layer_height_mm: f64, variant: Variant) -> Result<BandPlan, String> {
+pub fn band_plan(
+    first_layer_mm: f64,
+    layer_height_mm: f64,
+    variant: Variant,
+) -> Result<BandPlan, String> {
     if !(first_layer_mm > 0.0 && layer_height_mm > 0.0) {
         return Err(format!(
             "template layer heights must be positive (first layer {first_layer_mm}, layer {layer_height_mm})"
@@ -199,8 +203,8 @@ pub fn parse_template_settings(bytes: &[u8]) -> CalibrationResult<TemplateSettin
     }
     let layer_height_mm =
         setting_number(&settings, "layer_height").ok_or("template has no layer_height")?;
-    let first_layer_mm = setting_number(&settings, "initial_layer_print_height")
-        .unwrap_or(layer_height_mm);
+    let first_layer_mm =
+        setting_number(&settings, "initial_layer_print_height").unwrap_or(layer_height_mm);
     Ok(TemplateSettings {
         layer_height_mm,
         first_layer_mm,
@@ -262,7 +266,11 @@ pub fn place_cube(profile: &PrinterProfile, tower: Option<Rect>) -> CalibrationR
     if let Some(tower) = tower {
         let shift = (tower.max_x - tower.min_x) + 10.0;
         let tower_centre_x = (tower.min_x + tower.max_x) / 2.0;
-        let away = if tower_centre_x >= centre.0 { -shift } else { shift };
+        let away = if tower_centre_x >= centre.0 {
+            -shift
+        } else {
+            shift
+        };
         candidates.push((centre.0 + away, centre.1));
         candidates.push((centre.0 - away, centre.1));
     }
@@ -274,7 +282,9 @@ pub fn place_cube(profile: &PrinterProfile, tower: Option<Rect>) -> CalibrationR
             && cube.max_y <= bed.max_y;
         let padded = grow(cube, PLACEMENT_CLEARANCE_MM);
         inside
-            && !keepouts.iter().any(|keepout| rects_overlap(padded, *keepout))
+            && !keepouts
+                .iter()
+                .any(|keepout| rects_overlap(padded, *keepout))
             && !tower.is_some_and(|tower| rects_overlap(padded, tower))
     };
     candidates
@@ -324,11 +334,19 @@ pub fn cube_mesh(side: f64, height: f64) -> (Vec<[f64; 3]>, Vec<[usize; 3]>) {
 fn fmt_mm(value: f64) -> String {
     let text = format!("{:.4}", round_mm(value));
     let text = text.trim_end_matches('0').trim_end_matches('.');
-    if text == "-0" { "0".to_owned() } else { text.to_owned() }
+    if text == "-0" {
+        "0".to_owned()
+    } else {
+        text.to_owned()
+    }
 }
 
 fn build_transform(centre: (f64, f64)) -> String {
-    format!("1 0 0 0 1 0 0 0 1 {} {} 0", fmt_mm(centre.0), fmt_mm(centre.1))
+    format!(
+        "1 0 0 0 1 0 0 0 1 {} {} 0",
+        fmt_mm(centre.0),
+        fmt_mm(centre.1)
+    )
 }
 
 /// `3D/3dmodel.model`: the cube as an inline mesh (object id 1), one build item at `centre`.
@@ -356,7 +374,9 @@ pub fn model_xml(application: &str, height: f64, centre: (f64, f64)) -> String {
     }
     xml.push_str("    </vertices>\n    <triangles>\n");
     for [a, b, c] in triangles {
-        xml.push_str(&format!("     <triangle v1=\"{a}\" v2=\"{b}\" v3=\"{c}\"/>\n"));
+        xml.push_str(&format!(
+            "     <triangle v1=\"{a}\" v2=\"{b}\" v3=\"{c}\"/>\n"
+        ));
     }
     xml.push_str("    </triangles>\n   </mesh>\n  </object>\n </resources>\n");
     xml.push_str(&format!(
@@ -446,7 +466,8 @@ pub struct Template {
 /// (possibly large) object meshes are never touched.
 pub fn read_template(path: &Path) -> CalibrationResult<Template> {
     let mut archive = ZipArchive::new(
-        File::open(path).map_err(|error| format!("cannot open template {}: {error}", path.display()))?,
+        File::open(path)
+            .map_err(|error| format!("cannot open template {}: {error}", path.display()))?,
     )?;
     let mut project_settings = Vec::new();
     archive
@@ -466,7 +487,8 @@ pub fn read_template(path: &Path) -> CalibrationResult<Template> {
 }
 
 fn application_metadata(model: &str) -> Option<String> {
-    let start = model.find("<metadata name=\"Application\">")? + "<metadata name=\"Application\">".len();
+    let start =
+        model.find("<metadata name=\"Application\">")? + "<metadata name=\"Application\">".len();
     let end = model[start..].find("</metadata>")? + start;
     let value = quick_xml::escape::unescape(model[start..end].trim()).ok()?;
     (!value.is_empty()).then(|| value.into_owned())

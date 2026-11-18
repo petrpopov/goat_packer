@@ -40,7 +40,10 @@ pub fn stl_triangles(bytes: &[u8]) -> Result<Vec<[[f32; 3]; 3]>, Error> {
         if words.next() == Some("vertex") {
             let mut vertex = [0f32; 3];
             for value in &mut vertex {
-                *value = words.next().ok_or("ASCII STL vertex with fewer than 3 numbers")?.parse()?;
+                *value = words
+                    .next()
+                    .ok_or("ASCII STL vertex with fewer than 3 numbers")?
+                    .parse()?;
             }
             vertices.push(vertex);
         }
@@ -80,7 +83,12 @@ impl Mesh {
                 max[axis] = max[axis].max(f64::from(v[axis]));
             }
         }
-        Self { vertices, triangles: indexed, min, max }
+        Self {
+            vertices,
+            triangles: indexed,
+            min,
+            max,
+        }
     }
 
     fn centre(&self) -> [f64; 3] {
@@ -108,23 +116,40 @@ fn g(value: f64, digits: i32) -> String {
     }
     let decimals = (digits - 1 - exponent).max(0) as usize;
     let text = format!("{value:.decimals$}");
-    if text.contains('.') { text.trim_end_matches('0').trim_end_matches('.').to_owned() } else { text }
+    if text.contains('.') {
+        text.trim_end_matches('0').trim_end_matches('.').to_owned()
+    } else {
+        text
+    }
 }
 
 /// The object model with `mesh` (vertices relative to its centre) in place of the template's.
 fn object_model(template: &str, mesh: &Mesh) -> Result<String, Error> {
-    let start = template.find("<mesh>").ok_or("template object model has no <mesh>")? + "<mesh>".len();
-    let end = template.find("</mesh>").ok_or("template object model has no </mesh>")?;
+    let start = template
+        .find("<mesh>")
+        .ok_or("template object model has no <mesh>")?
+        + "<mesh>".len();
+    let end = template
+        .find("</mesh>")
+        .ok_or("template object model has no </mesh>")?;
     let centre = mesh.centre();
     let mut body = String::with_capacity(mesh.vertices.len() * 64 + mesh.triangles.len() * 48);
     body.push_str("\n    <vertices>\n");
     for v in &mesh.vertices {
         let local: [f32; 3] = std::array::from_fn(|axis| v[axis] - centre[axis] as f32);
-        body.push_str(&format!("     <vertex x=\"{}\" y=\"{}\" z=\"{}\"/>\n", g9(local[0]), g9(local[1]), g9(local[2])));
+        body.push_str(&format!(
+            "     <vertex x=\"{}\" y=\"{}\" z=\"{}\"/>\n",
+            g9(local[0]),
+            g9(local[1]),
+            g9(local[2])
+        ));
     }
     body.push_str("    </vertices>\n    <triangles>\n");
     for t in &mesh.triangles {
-        body.push_str(&format!("     <triangle v1=\"{}\" v2=\"{}\" v3=\"{}\"/>\n", t[0], t[1], t[2]));
+        body.push_str(&format!(
+            "     <triangle v1=\"{}\" v2=\"{}\" v3=\"{}\"/>\n",
+            t[0], t[1], t[2]
+        ));
     }
     body.push_str("    </triangles>\n   ");
     Ok(format!("{}{body}{}", &template[..start], &template[end..]))
@@ -165,7 +190,10 @@ fn set_metadata(xml: &str, key: &str, value: &str) -> Result<String, Error> {
     let mut found = false;
     while let Some(at) = rest.find(&marker) {
         let start = at + marker.len();
-        let end = start + rest[start..].find('"').ok_or("unterminated metadata value")?;
+        let end = start
+            + rest[start..]
+                .find('"')
+                .ok_or("unterminated metadata value")?;
         out.push_str(&rest[..start]);
         out.push_str(value);
         rest = &rest[end..];
@@ -179,11 +207,19 @@ fn set_metadata(xml: &str, key: &str, value: &str) -> Result<String, Error> {
 }
 
 fn xml_escape(text: &str) -> String {
-    text.replace('&', "&amp;").replace('"', "&quot;").replace('<', "&lt;").replace('>', "&gt;")
+    text.replace('&', "&amp;")
+        .replace('"', "&quot;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
 }
 
 fn translation(m: [f64; 3]) -> String {
-    format!("1 0 0 {} 0 1 0 {} 0 0 1 {} 0 0 0 1", g(m[0], 17), g(m[1], 17), g(m[2], 17))
+    format!(
+        "1 0 0 {} 0 1 0 {} 0 0 1 {} 0 0 0 1",
+        g(m[0], 17),
+        g(m[1], 17),
+        g(m[2], 17)
+    )
 }
 
 /// The size (x, y, z) of an STL's bounding box.
@@ -193,7 +229,12 @@ pub fn stl_size(bytes: &[u8]) -> Result<[f64; 3], Error> {
 
 /// Writes `output`: `template` with the STL `stl` (file name `name`) in place of its object.
 /// Place it with `orca_project::place_build_item` afterwards, like a slicer export.
-pub fn project_from_template(template: &Path, stl: &[u8], name: &str, output: &Path) -> Result<(), Error> {
+pub fn project_from_template(
+    template: &Path,
+    stl: &[u8],
+    name: &str,
+    output: &Path,
+) -> Result<(), Error> {
     let mesh = Mesh::from_triangles(&stl_triangles(stl)?);
     let centre = mesh.centre();
     let name = xml_escape(name);
@@ -201,29 +242,45 @@ pub fn project_from_template(template: &Path, stl: &[u8], name: &str, output: &P
     fs::copy(template, output)?;
     let mut objects = 0;
     rewrite_entries(output, |entry, bytes| {
-        Ok(if entry.starts_with("3D/Objects/") && entry.ends_with(".model") {
-            objects += 1;
-            object_model(&String::from_utf8(bytes)?, &mesh)?.into_bytes()
-        } else if entry == MODEL_ENTRY {
-            let xml = String::from_utf8(bytes)?;
-            let [x, y, z] = centre.map(|v| g(v, 9));
-            let xml = set_attribute(&xml, "component", "transform", &format!("1 0 0 0 1 0 0 0 1 {x} {y} {z}"))?;
-            // `0.0 - min` keeps a model already on the bed at "0", not "-0".
-            let lift = g(0.0 - mesh.min[2], 9);
-            set_attribute(&xml, "item", "transform", &format!("1 0 0 0 1 0 0 0 1 0 0 {lift}"))?.into_bytes()
-        } else if entry == MODEL_SETTINGS_ENTRY {
-            let mut xml = String::from_utf8(bytes)?;
-            xml = set_metadata(&xml, "name", &name)?;
-            xml = set_metadata(&xml, "source_file", &name)?;
-            xml = set_metadata(&xml, "matrix", &translation(centre))?;
-            for (axis, key) in ["source_offset_x", "source_offset_y", "source_offset_z"].iter().enumerate() {
-                xml = set_metadata(&xml, key, &g(centre[axis], 17))?;
-            }
-            xml = set_attribute(&xml, "metadata", "face_count", &faces)?;
-            set_attribute(&xml, "mesh_stat", "face_count", &faces)?.into_bytes()
-        } else {
-            bytes
-        })
+        Ok(
+            if entry.starts_with("3D/Objects/") && entry.ends_with(".model") {
+                objects += 1;
+                object_model(&String::from_utf8(bytes)?, &mesh)?.into_bytes()
+            } else if entry == MODEL_ENTRY {
+                let xml = String::from_utf8(bytes)?;
+                let [x, y, z] = centre.map(|v| g(v, 9));
+                let xml = set_attribute(
+                    &xml,
+                    "component",
+                    "transform",
+                    &format!("1 0 0 0 1 0 0 0 1 {x} {y} {z}"),
+                )?;
+                // `0.0 - min` keeps a model already on the bed at "0", not "-0".
+                let lift = g(0.0 - mesh.min[2], 9);
+                set_attribute(
+                    &xml,
+                    "item",
+                    "transform",
+                    &format!("1 0 0 0 1 0 0 0 1 0 0 {lift}"),
+                )?
+                .into_bytes()
+            } else if entry == MODEL_SETTINGS_ENTRY {
+                let mut xml = String::from_utf8(bytes)?;
+                xml = set_metadata(&xml, "name", &name)?;
+                xml = set_metadata(&xml, "source_file", &name)?;
+                xml = set_metadata(&xml, "matrix", &translation(centre))?;
+                for (axis, key) in ["source_offset_x", "source_offset_y", "source_offset_z"]
+                    .iter()
+                    .enumerate()
+                {
+                    xml = set_metadata(&xml, key, &g(centre[axis], 17))?;
+                }
+                xml = set_attribute(&xml, "metadata", "face_count", &faces)?;
+                set_attribute(&xml, "mesh_stat", "face_count", &faces)?.into_bytes()
+            } else {
+                bytes
+            },
+        )
     })?;
     if objects != 1 {
         return Err(format!("template holds {objects} object models, expected 1").into());

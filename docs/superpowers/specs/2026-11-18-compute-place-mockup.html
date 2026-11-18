@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Макет: где считать — компьютер или сервер</title>
+<style>
+  :root {
+    --font-ui: 'IBM Plex Sans', -apple-system, system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+    --bg: #f5f4f1; --panel: #ffffff; --panel-2: #eeeeee; --hover: #e5e5e5;
+    --border: #e2e1de; --text: #181818; --muted: #434343; --dim: #5c5c5c;
+    --accent: #9c3d00; --accent-fill: #ff7a1a; --accent-ink: #1a0d00;
+    --ok: #1f6f43; --ok-bg: #1f6f4314;
+    --shadow-ink-near: rgb(24 24 24 / 0.08); --shadow-lift: 0 1px 2px var(--shadow-ink-near);
+    --radius-sm: 4px; --radius: 6px; --radius-lg: 10px;
+    --space-xs: 6px; --space-sm: 10px; --space-md: 12px; --space-lg: 16px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px 32px 48px; background: var(--bg); color: var(--text); font: 14px/1.45 var(--font-ui); }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  .lead { color: var(--muted); margin: 0 0 16px; max-width: 900px; }
+  .states { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 20px; }
+  .states button { height: 28px; padding: 0 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--panel); color: var(--muted); font: 500 12.5px var(--font-ui); cursor: pointer; }
+  .states button[aria-pressed='true'] { background: var(--text); color: #fff; border-color: var(--text); }
+  .layout { display: grid; grid-template-columns: 340px 1fr; gap: 24px; max-width: 1180px; align-items: start; }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: var(--space-lg); }
+  .form-col { display: grid; gap: var(--space-lg); }
+  .field { display: grid; gap: var(--space-xs); }
+  .field-label { font-weight: 600; font-size: 13px; }
+  .field-hint { color: var(--dim); font-size: 12px; }
+  .select { height: 32px; border: 1px solid var(--border); border-radius: var(--radius); padding: 0 var(--space-sm); display: flex; align-items: center; color: var(--muted); }
+  .seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 2px; background: var(--panel-2); border-radius: var(--radius); }
+  .seg button { height: 26px; padding: 0 var(--space-sm); border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--muted); font: 500 12.5px var(--font-ui); }
+  .seg button[aria-pressed='true'] { background: var(--panel); color: var(--text); box-shadow: var(--shadow-lift), 0 0 0 1px var(--border); }
+  .check { display: flex; gap: var(--space-xs); align-items: flex-start; }
+  .check small { display: block; color: var(--dim); font-size: 12px; }
+  .new { outline: 2px dashed var(--accent-fill); outline-offset: 6px; border-radius: var(--radius); }
+  .tag { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 999px; background: #ff7a1a26; color: var(--accent); font: 600 11px var(--font-ui); vertical-align: 1px; }
+  .rec { display: inline-block; padding: 0 6px; border-radius: 999px; background: var(--ok-bg); color: var(--ok); font: 600 11px var(--font-ui); }
+  .place { display: grid; gap: 6px; }
+  .opt { display: grid; grid-template-columns: 18px 1fr; gap: 8px; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius); cursor: pointer; }
+  .opt > span:last-child { display: grid; gap: 2px; }
+  .opt[aria-checked='true'] { border-color: var(--accent-fill); box-shadow: 0 0 0 1px var(--accent-fill); }
+  .opt[aria-disabled='true'] { cursor: not-allowed; background: #fafafa; }
+  .opt[aria-disabled='true'] .opt-title { color: var(--dim); }
+  .radio { width: 14px; height: 14px; margin-top: 2px; border: 1.5px solid #9a9a9a; border-radius: 50%; }
+  .opt[aria-checked='true'] .radio { border: 4px solid var(--accent-fill); }
+  .opt-title { font-weight: 600; font-size: 13px; display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
+  .opt-est { font: 500 12.5px var(--font-mono); color: var(--text); }
+  .opt-est.reason { font: 400 12px var(--font-ui); color: var(--dim); }
+  .opt-note { color: var(--dim); font-size: 12px; }
+  .why { font-size: 12px; color: var(--muted); }
+  .why summary { cursor: pointer; color: var(--accent); }
+  .cmp { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 12px; }
+  .cmp th, .cmp td { padding: 3px 6px 3px 0; text-align: left; vertical-align: top; }
+  .cmp th { color: var(--dim); font-weight: 500; }
+  .cmp td.num { font-family: var(--font-mono); }
+  .measuring { display: flex; gap: 6px; align-items: center; color: var(--dim); font-size: 12px; }
+  .spinner { width: 12px; height: 12px; border: 2px solid #d6d6d6; border-top-color: var(--accent-fill); border-radius: 50%; animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .strip { display: flex; gap: 12px; align-items: center; padding: 12px var(--space-lg); background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+  .strip .grow { flex: 1; min-width: 0; }
+  .fname { font-weight: 600; }
+  .detail { color: var(--dim); font-size: 12.5px; }
+  .btn { height: 36px; padding: 0 16px; border: 0; border-radius: var(--radius); background: var(--accent-fill); color: var(--accent-ink); font: 600 14px var(--font-ui); cursor: pointer; white-space: nowrap; }
+  .btn.ghost { background: var(--panel-2); color: var(--text); }
+  .bar { height: 4px; background: var(--panel-2); border-radius: 2px; overflow: hidden; margin-top: 6px; }
+  .bar > i { display: block; height: 100%; width: 42%; background: var(--accent-fill); }
+  .scene { margin-top: 12px; height: 300px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: repeating-linear-gradient(0deg, #fff 0 19px, #f0efec 19px 20px), repeating-linear-gradient(90deg, transparent 0 19px, #f0efec 19px 20px); display: grid; place-items: center; color: var(--dim); }
+  .banner { margin-top: 12px; padding: 10px var(--space-md); border-radius: var(--radius); background: var(--ok-bg); color: var(--ok); font-size: 13px; }
+  .banner.local { background: #ff7a1a14; color: var(--accent); }
+  .banner a { color: inherit; margin-left: 6px; }
+  .jobs h3 { font-size: 13px; margin: 14px 0 6px; }
+  .job { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); margin-bottom: 6px; font-size: 13px; align-items: center; }
+  .job small { color: var(--dim); }
+  .pill { padding: 0 6px; border-radius: 999px; font: 600 11px var(--font-ui); background: var(--panel-2); color: var(--muted); }
+  .notes { max-width: 1180px; margin-top: 28px; }
+  .notes h2 { font-size: 15px; margin: 0 0 6px; }
+  .notes li { color: var(--muted); margin-bottom: 4px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<h1>Где считать: этот компьютер или сервер</h1>
+<p class="lead">Макет страницы упаковки. Новое обведено пунктиром. Переключайте состояния сверху; в форме можно выбирать вариант. Цифры — пример для P1S «Точно»: компьютер с 8 потоками, задача на сервере — 2 потока.</p>
+
+<div class="states" role="group" aria-label="Состояние">
+  <button data-state="local">Компьютер быстрее</button>
+  <button data-state="server">Сервер быстрее</button>
+  <button data-state="close">Примерно одинаково</button>
+  <button data-state="measure">Первый заход: замер</button>
+  <button data-state="na">Компьютер не подходит</button>
+  <button data-state="window">Включено окно печати</button>
+  <button data-state="running">Идёт расчёт на компьютере</button>
+  <button data-state="done">Готово на компьютере</button>
+  <button data-state="jobs">Мои задачи</button>
+</div>
+
+<div class="layout">
+  <form class="panel form-col" onsubmit="return false">
+    <div class="field">
+      <span class="field-label">Принтер</span>
+      <div class="select">Bambu Lab P1S <span class="field-hint" style="margin-left:auto">определён по файлу</span></div>
+    </div>
+    <div class="field">
+      <span class="field-label">Раскладка</span>
+      <div class="seg"><button type="button" aria-pressed="true">Плотная</button><button type="button" aria-pressed="false">Сетка</button></div>
+    </div>
+    <div class="field">
+      <span class="field-label">Расчёт поддержек</span>
+      <div class="seg"><button type="button" aria-pressed="true">Точно</button><button type="button" aria-pressed="false">Быстро</button></div>
+    </div>
+    <label class="check">
+      <input type="checkbox" id="window" disabled>
+      <span>Уложиться в окно печати<small id="window-hint"></small></span>
+    </label>
+
+    <div class="field new place">
+      <span class="field-label">Где считать <span class="tag">новое</span></span>
+      <div class="opt" role="radio" data-place="local" tabindex="0">
+        <span class="radio"></span>
+        <span>
+          <span class="opt-title">На этом компьютере <span class="rec" data-rec="local">быстрее</span></span>
+          <span class="opt-est" data-est="local"></span>
+          <span class="opt-note" data-note="local">Файл не уходит на сервер, очереди нет. Вкладку не закрывайте до конца расчёта.</span>
+        </span>
+      </div>
+      <div class="opt" role="radio" data-place="server" tabindex="0">
+        <span class="radio"></span>
+        <span>
+          <span class="opt-title">На сервере <span class="rec" data-rec="server">быстрее</span></span>
+          <span class="opt-est" data-est="server"></span>
+          <span class="opt-note" data-note="server">Файл загружается на сервер. Вкладку можно закрыть: задача будет в «Моих задачах» и по ссылке.</span>
+        </span>
+      </div>
+      <div class="measuring" data-measuring hidden><span class="spinner"></span>Меряю скорость этого компьютера… (пара секунд, один раз)</div>
+      <details class="why" data-why>
+        <summary>Откуда эти цифры</summary>
+        <table class="cmp">
+          <tr><th></th><th>Этот компьютер</th><th>Сервер</th></tr>
+          <tr><td>Потоков на расчёт</td><td class="num" data-c="lt"></td><td class="num">2</td></tr>
+          <tr><td>Тестовый расчёт</td><td class="num" data-c="lb"></td><td class="num">2.6 с</td></tr>
+          <tr><td>Очередь сейчас</td><td class="num">—</td><td class="num" data-c="q"></td></tr>
+        </table>
+        <p style="margin:6px 0 0">Число ядер не говорит о скорости: часть расчёта не параллелится, а в браузере тот же код в 1.4–1.7 раза медленнее, чем на сервере. Поэтому оба считают один и тот же короткий тест, и оценка берётся из него. Оценка приблизительная. <a href="#">Перемерить</a></p>
+      </details>
+    </div>
+  </form>
+
+  <section>
+    <div class="strip">
+      <div class="grow">
+        <div class="fname">koza_p1s_single.3mf</div>
+        <div class="detail" data-detail></div>
+        <div class="bar" data-bar hidden><i></i></div>
+      </div>
+      <button class="btn" data-submit></button>
+    </div>
+    <div class="banner" data-banner hidden><span data-banner-text></span><a href="#" data-banner-log>Скачать лог</a></div>
+    <div class="scene" data-scene></div>
+    <div class="jobs" data-jobs hidden>
+      <h3>На сервере</h3>
+      <div class="job"><span>koza_a2l_single.3mf <small>· A2L · 72 модели</small></span><small>вчера, 18:20</small><span class="pill">по ссылке</span></div>
+      <h3>На этом компьютере <span class="field-hint" style="font-weight:400">— хранятся только в этом браузере, ссылкой не поделиться</span></h3>
+      <div class="job"><span>koza_p1s_single.3mf <small>· P1S · 43 модели</small></span><small>сегодня, 14:05</small><span class="pill">скачать 3MF · лог</span></div>
+      <div class="job"><span>koza_aux50_t65.3mf <small>· U1 · 49 моделей</small></span><small>сегодня, 13:40</small><span class="pill">скачать 3MF · лог</span></div>
+    </div>
+  </section>
+</div>
+
+<div class="notes">
+  <h2>Как это работает</h2>
+  <ul>
+    <li><b>Файл не уходит на сервер, пока не нажата «Упаковать на сервере».</b> Принтер по файлу определяется в браузере. Сейчас файл грузится на сервер сразу при выборе — это меняется и для серверного режима.</li>
+    <li><b>Метка «быстрее»</b> — у варианта с меньшей оценкой. При разнице меньше 20 % метки нет, по умолчанию сервер, с подписью «примерно одинаково». Выбор пользователя запоминается.</li>
+    <li><b>Оценка компьютера</b> = время такой же задачи на сервере × (тест здесь / тест на сервере). Тест — кусок настоящего расчёта, 1–3 с, один раз на браузер («Перемерить» — вручную). <b>Оценка сервера</b> = время расчёта + очередь. Потоки и тест сервера — живые данные исполнителя, не из документации.</li>
+    <li><b>Компьютер не предлагается</b>, если: браузер без нужных функций (SharedArrayBuffer), меньше 4 потоков, не хватает памяти (~1.3 ГБ на задачу) или тест слишком медленный (телефоны, старые ноутбуки). Причина — одной строкой.</li>
+    <li><b>Окно печати</b> только на сервере (время меряется нарезкой, слайсер только там): с окном компьютер недоступен, с подписью почему.</li>
+    <li><b>Локальная задача</b>: прогресс как у серверной; результат и лог — в этом браузере (IndexedDB), кнопки «Скачать 3MF» и «Скачать лог». Ссылки нет. Телеметрии нет.</li>
+  </ul>
+</div>
+
+<script>
+  const SERVER = '≈ 1 мин 05 с + очередь ~3 мин';
+  const S = {
+    local:   { local: '≈ 40–55 с', server: SERVER, rec: 'local', pick: 'local' },
+    server:  { local: '≈ 3–4 мин', server: '≈ 1 мин 05 с, очереди нет', rec: 'server', pick: 'server', lt: '4', lb: '6.8 с', q: 'нет' },
+    close:   { local: '≈ 1 мин – 1 мин 20 с', server: '≈ 1 мин 05 с, очереди нет', pick: 'server', lt: '4', lb: '2.9 с', q: 'нет', banner: 'close' },
+    measure: { local: '', server: SERVER, pick: 'server', measuring: true },
+    na:      { local: 'Недоступно: браузеру не хватает памяти для расчёта (нужно ~1.3 ГБ).', server: SERVER, pick: 'server', off: true },
+    window:  { local: 'Недоступно с окном печати: время меряется нарезкой, слайсер есть только на сервере.', server: '≈ 3–5 мин + очередь ~3 мин', pick: 'server', off: true, window: true },
+    running: { local: '≈ 40–55 с', server: SERVER, rec: 'local', pick: 'local', running: true },
+    done:    { local: '≈ 40–55 с', server: SERVER, rec: 'local', pick: 'local', banner: 'done' },
+    jobs:    { local: '≈ 40–55 с', server: SERVER, rec: 'local', pick: 'local', jobs: true },
+  };
+  const BANNERS = {
+    done: 'Посчитано на этом компьютере: файл и результат не отправлялись на сервер. Результат хранится в этом браузере (Мои задачи → На этом компьютере), ссылкой им не поделиться.',
+    close: 'Примерно одинаково: разница меньше 20 %. По умолчанию сервер — вкладку можно закрыть.',
+  };
+  let state = 'local', pick = 'local';
+  const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
+  function render() {
+    const s = S[state];
+    $$('.states button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.state === state)));
+    $$('.opt').forEach((o) => {
+      const p = o.dataset.place, off = p === 'local' && s.off;
+      o.setAttribute('aria-disabled', String(!!off));
+      o.setAttribute('aria-checked', String(!off && p === pick));
+      const est = o.querySelector('[data-est]');
+      est.textContent = s[p];
+      est.className = off ? 'opt-est reason' : 'opt-est';
+      est.hidden = !s[p];
+      o.querySelector('[data-note]').hidden = !!off || (p === 'local' && s.measuring);
+      o.querySelector('[data-rec]').hidden = s.rec !== p;
+    });
+    $('[data-measuring]').hidden = !s.measuring;
+    $('[data-why]').hidden = !!(s.measuring || s.off);
+    $('[data-c="lt"]').textContent = s.lt ?? '8';
+    $('[data-c="lb"]').textContent = s.lb ?? '1.9 с';
+    $('[data-c="q"]').textContent = s.q ?? '2 задачи, ~3 мин';
+    $('#window').checked = !!s.window;
+    $('#window-hint').textContent = s.window ? 'время печати меряется нарезкой стола на сервере — это дольше' : 'без окна стол заполняется максимально';
+    const local = pick === 'local' && !s.off;
+    const submit = $('[data-submit]');
+    submit.textContent = s.running ? 'Остановить' : s.banner === 'done' ? 'Скачать 3MF' : local ? 'Упаковать на компьютере' : 'Упаковать на сервере';
+    submit.className = s.running ? 'btn ghost' : 'btn';
+    $('[data-bar]').hidden = !s.running;
+    $('[data-detail]').textContent = s.running
+      ? 'Считается на этом компьютере · поддержки, поворот 180° · прошло 0:21 из ≈ 0:50 · вкладку не закрывайте'
+      : s.banner === 'done' ? 'Готово на этом компьютере за 0:43 · 43 модели' : 'Bambu Lab P1S · рабочая область 256 × 256 мм';
+    const banner = $('[data-banner]');
+    banner.hidden = !s.banner;
+    banner.className = s.banner === 'done' ? 'banner local' : 'banner';
+    $('[data-banner-text]').textContent = s.banner ? BANNERS[s.banner] : '';
+    $('[data-banner-log]').hidden = s.banner !== 'done';
+    $('[data-scene]').hidden = !!s.jobs;
+    $('[data-jobs]').hidden = !s.jobs;
+    $('[data-scene]').textContent = s.banner === 'done' ? 'стол: 43 модели' : 'превью стола';
+  }
+  $$('.states button').forEach((b) => b.addEventListener('click', () => { state = b.dataset.state; pick = S[state].pick; render(); }));
+  $$('.opt').forEach((o) => o.addEventListener('click', () => { if (o.getAttribute('aria-disabled') !== 'true') { pick = o.dataset.place; render(); } }));
+  render();
+</script>
+</body>
+</html>

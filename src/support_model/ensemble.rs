@@ -19,12 +19,12 @@ use serde::{Deserialize, Serialize};
 
 use super::bands::union_realization;
 use super::clearance::Avoidance;
-use super::flavour::MergeBucket;
 use super::descend::{ClassDescent, descend_classes};
+use super::flavour::MergeBucket;
 use super::graph::BranchGraph;
+use super::merge::{MergeOrder, Overlap, ThreadClass};
 use super::place::place;
 use super::precision::Precision;
-use super::merge::{MergeOrder, Overlap, ThreadClass};
 use super::stage_a::StageA;
 use super::tips::{ArcFamily, Seeds, seed_tips};
 use crate::object_print::Realization;
@@ -79,11 +79,7 @@ pub fn run_members_with(
     let axes: Vec<(&(ArcFamily, Seeds), MergeOrder, Overlap)> = seeded
         .iter()
         .flat_map(|seeds| orders.iter().map(move |&order| (seeds, order)))
-        .flat_map(|(seeds, order)| {
-            overlaps
-                .iter()
-                .map(move |&overlap| (seeds, order, overlap))
-        })
+        .flat_map(|(seeds, order)| overlaps.iter().map(move |&overlap| (seeds, order, overlap)))
         .collect();
     axes.into_par_iter()
         .flat_map(|((family, seeds), order, overlap)| {

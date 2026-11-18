@@ -99,7 +99,11 @@ pub fn draw_union(
     graphs: &[(&[Vec<Node>], &[Vec<IntPoint>])],
     precision: Precision,
 ) -> UnionDrawing {
-    let count = graphs.iter().map(|(layers, _)| layers.len()).max().unwrap_or(0);
+    let count = graphs
+        .iter()
+        .map(|(layers, _)| layers.len())
+        .max()
+        .unwrap_or(0);
     // Fingerprints, not copies, of the rings already taken: the copies doubled the memory.
     let mut seen: Vec<std::collections::HashSet<u128>> = vec![Default::default(); count];
     let mut slices: Vec<Vec<Ring>> = vec![Vec::new(); count];
@@ -419,7 +423,6 @@ fn closed_layer(stage: &StageA, layer: usize, rings: Vec<Ring>) -> Rings {
         &collision,
     )
 }
-
 
 /// `closed_layer` on a raster (`Precision::Fast`): the pieces' pixel cover, closed over the
 /// same notches, grown by `RASTER_SAFETY_PX` and simplified within a pixel, then trimmed by

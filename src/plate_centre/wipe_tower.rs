@@ -37,7 +37,9 @@ pub fn shift_wipe_tower_settings(
 /// Rewrites `project` in place with the wipe tower of plate 1 shifted by `shift` (the rest of
 /// the archive as `edit_project_settings_in_3mf` leaves it).
 pub fn relocate_wipe_tower_in_3mf(project: &Path, shift: (f64, f64)) -> Result<(f64, f64), String> {
-    edit_project_settings_in_3mf(project, |settings| shift_wipe_tower_settings(settings, shift))
+    edit_project_settings_in_3mf(project, |settings| {
+        shift_wipe_tower_settings(settings, shift)
+    })
 }
 
 /// The stored tower position of plate 1 (`wipe_tower_x[0]`, `wipe_tower_y[0]`).

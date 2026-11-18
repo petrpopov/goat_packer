@@ -93,7 +93,10 @@ fn overlap_ends(a0: Point, d: (f64, f64), b0: Point, b1: Point) -> Vec<Point> {
     if off_line(b0) > 1e-7 || off_line(b1) > 1e-7 {
         return Vec::new();
     }
-    let (t0, t1) = (along(b0).min(along(b1)).max(0.0), along(b0).max(along(b1)).min(1.0));
+    let (t0, t1) = (
+        along(b0).min(along(b1)).max(0.0),
+        along(b0).max(along(b1)).min(1.0),
+    );
     if t0 > t1 {
         return Vec::new();
     }

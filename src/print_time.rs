@@ -49,10 +49,10 @@ pub fn slicer_change_seconds(settings: &serde_json::Value) -> f64 {
         _ => None,
     };
     if let Some(suffix) = ams_suffix {
-        let load = setting_number(settings, &format!("ams_filament_load_time_{suffix}"))
-            .unwrap_or(0.0);
-        let unload = setting_number(settings, &format!("ams_filament_unload_time_{suffix}"))
-            .unwrap_or(0.0);
+        let load =
+            setting_number(settings, &format!("ams_filament_load_time_{suffix}")).unwrap_or(0.0);
+        let unload =
+            setting_number(settings, &format!("ams_filament_unload_time_{suffix}")).unwrap_or(0.0);
         if load + unload > 0.0 {
             return load + unload;
         }
@@ -128,7 +128,11 @@ pub fn count_for_window(a: TimeSample, b: TimeSample, window_s: f64) -> WindowFi
     let solved = (window_s - a.corrected_s) / slope + a.count as f64 + SOLVE_EPSILON;
     // b itself is known not to fit, so never hand it back as the answer.
     let upper = b.count.saturating_sub(1).max(1);
-    let n = if solved < 1.0 { 1 } else { solved.floor() as usize };
+    let n = if solved < 1.0 {
+        1
+    } else {
+        solved.floor() as usize
+    };
     WindowFit::Count(n.clamp(1, upper))
 }
 

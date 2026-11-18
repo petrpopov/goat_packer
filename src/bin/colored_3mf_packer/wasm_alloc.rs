@@ -1,9 +1,11 @@
-//! WASM spike allocator. wasi-libc's malloc broke under concurrent allocation from several
-//! threads in the Node runner (out-of-bounds traps, 2026-11-18), so the target's `malloc` runs
-//! behind one spin lock (`Locked`, the worst case). `Cached` puts a per-thread cache of small
-//! blocks in front of it (tcache-like): blocks up to `MAX_CLASS` bytes are taken from and given
-//! back to the calling thread's free lists without the lock; the lock is taken once per batch
-//! refill or flush. A block freed on another thread joins that thread's list: there is one heap.
+//! The WASM build's allocator. wasi-libc's malloc broke under concurrent allocation from several
+//! threads (out-of-bounds traps in Node and the browsers, 2026-11-18), so the target's `malloc`
+//! runs behind one spin lock (`Locked`). That lock alone made 8 threads slower than 2 (U1: 95 vs
+//! 66 s), so `Cached` puts a per-thread cache of small blocks in front of it (tcache-like):
+//! blocks up to `MAX_CLASS` bytes are taken from and given back to the calling thread's free
+//! lists without the lock; the lock is taken once per batch refill or flush. A block freed on
+//! another thread joins that thread's list: there is one heap. Measured with it, `+simd128`:
+//! U1 at 8 threads 22.0 s in Node against 25.5 s with 4 KiB classes and 94.5 s with the lock alone.
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 use std::ptr;
@@ -27,15 +29,19 @@ fn refill(class: usize) -> usize {
     (REFILL_BYTES >> (class as u32 + MIN_SHIFT)).clamp(1, 32)
 }
 
-pub struct Locked(AtomicBool);
+struct Locked(AtomicBool);
 
 impl Locked {
-    pub const fn new() -> Self {
+    const fn new() -> Self {
         Self(AtomicBool::new(false))
     }
 
     fn lock(&self) {
-        while self.0.compare_exchange_weak(false, true, Ordering::Acquire, Ordering::Relaxed).is_err() {
+        while self
+            .0
+            .compare_exchange_weak(false, true, Ordering::Acquire, Ordering::Relaxed)
+            .is_err()
+        {
             std::hint::spin_loop();
         }
     }
@@ -78,7 +84,9 @@ pub struct Cached {
 
 impl Cached {
     pub const fn new() -> Self {
-        Self { global: Locked::new() }
+        Self {
+            global: Locked::new(),
+        }
     }
 
     /// The size class of a layout the cache serves, `None` for large or over-aligned ones.

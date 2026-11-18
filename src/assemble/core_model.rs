@@ -4,10 +4,10 @@ use quick_xml::events::{BytesEnd, BytesStart, Event};
 
 use super::archive::CORE_MODEL_ENTRY;
 use super::format::{clone_object_id, number, stable_uuid};
+use super::frame::ItemFrame;
 use super::xml::{
     attribute_value, child_spans, element_is, parse_events, root_span, set_attribute, write_events,
 };
-use super::frame::ItemFrame;
 use crate::PackedPlacement;
 
 /// Builds the build-item `transform` attribute for one placement.
@@ -26,7 +26,11 @@ pub(super) fn item_transform(
 ) -> String {
     if let Some(frame) = frame {
         let values = frame.clone_transform(placement.angle_deg, (placement.x_mm, placement.y_mm));
-        return values.iter().map(|value| number(*value)).collect::<Vec<_>>().join(" ");
+        return values
+            .iter()
+            .map(|value| number(*value))
+            .collect::<Vec<_>>()
+            .join(" ");
     }
     let angle = placement.angle_deg.to_radians();
     let (s, c) = angle.sin_cos();

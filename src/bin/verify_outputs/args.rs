@@ -166,7 +166,13 @@ mod tests {
             parsed.custom_keepouts,
             vec![Rect::new(10.0, 10.0, 20.0, 20.0)]
         );
-        assert_eq!(parsed.foreign, Foreign { base_mm: 0.25, band_mm: 0.75 });
+        assert_eq!(
+            parsed.foreign,
+            Foreign {
+                base_mm: 0.25,
+                band_mm: 0.75
+            }
+        );
         assert_eq!(parsed.report, Some(PathBuf::from("out.json")));
     }
 }

@@ -80,9 +80,11 @@ pub struct Found {
 pub fn search(job: &Job) -> AppResult<Found> {
     let base = model_plate(job, &job.args.rotations)?;
     if base.source != SupportSource::Model {
-        return Err("--orientation auto screens every turn with the support model, and the \
+        return Err(
+            "--orientation auto screens every turn with the support model, and the \
                     model does not cover this project: pack with a fixed --orientation"
-            .into());
+                .into(),
+        );
     }
     let started = std::time::Instant::now();
     let turns = screen_turns(&job.args.rotations);
@@ -109,13 +111,19 @@ pub fn search(job: &Job) -> AppResult<Found> {
             None => model_plate(job, &turned_rotations(&job.args.rotations, turn)?)?,
         };
         let (modelled, outcome, variants) = pack_variants(job, model)?;
-        eprintln!("orientation: turn {turn}° packs {}", outcome.placements.len());
+        eprintln!(
+            "orientation: turn {turn}° packs {}",
+            outcome.placements.len()
+        );
         packed.push(TurnCount {
             turn_deg: turn,
             count: outcome.placements.len(),
         });
         // Strictly better only: on a tie the earlier turn stays, and turn 0 comes first.
-        if best.as_ref().is_none_or(|(_, _, held, _)| outranks(&outcome, held)) {
+        if best
+            .as_ref()
+            .is_none_or(|(_, _, held, _)| outranks(&outcome, held))
+        {
             best = Some((turn, modelled, outcome, variants));
         }
     }
@@ -181,9 +189,21 @@ fn screen(job: &Job, turns: &[f64]) -> AppResult<Vec<TurnCount>> {
                 ..plan.options(&job.args)
             };
             // Cached like a full pack: a rerun over the same model screens in seconds.
-            let count = cached(job.args.cache_dir.as_deref(), &plan, &options, &SCREEN_MEMBERS, || {
-                pack_members(&plan.prints, &plan.rules, plan.tower.as_ref(), &options, &SCREEN_MEMBERS)
-            })
+            let count = cached(
+                job.args.cache_dir.as_deref(),
+                &plan,
+                &options,
+                &SCREEN_MEMBERS,
+                || {
+                    pack_members(
+                        &plan.prints,
+                        &plan.rules,
+                        plan.tower.as_ref(),
+                        &options,
+                        &SCREEN_MEMBERS,
+                    )
+                },
+            )
             .map_or(0, |outcome| outcome.placements.len());
             Ok(TurnCount {
                 turn_deg: turn,
@@ -230,6 +250,10 @@ mod tests {
             .into_iter()
             .map(|(turn_deg, count)| TurnCount { turn_deg, count })
             .collect();
-        assert_eq!(finalists(&flat), vec![0.0, 5.0], "a worse screen still gets its real pack");
+        assert_eq!(
+            finalists(&flat),
+            vec![0.0, 5.0],
+            "a worse screen still gets its real pack"
+        );
     }
 }

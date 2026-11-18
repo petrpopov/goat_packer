@@ -23,7 +23,3 @@ zip = { version = "4", default-features = false, features = ["deflate"] }
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 # The packer's allocator (colored_3mf_packer), see the note above; a C library, so not in WASM builds.
 mimalloc = { version = "0.1", default-features = false }
-
-[lints.rust]
-# WASM spike: selects the per-thread cached allocator (src/bin/colored_3mf_packer/wasm_alloc.rs).
-unexpected_cfgs = { level = "warn", check-cfg = ['cfg(goat_cached_alloc)'] }

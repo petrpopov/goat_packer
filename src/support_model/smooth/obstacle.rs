@@ -33,7 +33,10 @@ impl SegmentGrid {
         let index = |x: f64, y: f64| ((x / cell).floor() as i64, (y / cell).floor() as i64);
         let (mut low, mut high) = ((i64::MAX, i64::MAX), (i64::MIN, i64::MIN));
         for (a, b) in &segments {
-            let (l, h) = (index(a[0].min(b[0]), a[1].min(b[1])), index(a[0].max(b[0]), a[1].max(b[1])));
+            let (l, h) = (
+                index(a[0].min(b[0]), a[1].min(b[1])),
+                index(a[0].max(b[0]), a[1].max(b[1])),
+            );
             low = (low.0.min(l.0), low.1.min(l.1));
             high = (high.0.max(h.0), high.1.max(h.1));
         }
@@ -70,7 +73,9 @@ impl SegmentGrid {
         );
         for x in low.0..=high.0 {
             for y in low.1..=high.1 {
-                let slot = self.slot(x, y).expect("a segment's cells are inside the grid");
+                let slot = self
+                    .slot(x, y)
+                    .expect("a segment's cells are inside the grid");
                 self.cells[slot].push(id);
             }
         }
@@ -79,7 +84,10 @@ impl SegmentGrid {
     /// `f64::floor` is exact (IEEE 754), so it is the same on every platform as `libm`'s,
     /// which is a software routine and was a sixth of the smoothing pass.
     fn index(&self, x: f64, y: f64) -> (i64, i64) {
-        ((x / self.cell).floor() as i64, (y / self.cell).floor() as i64)
+        (
+            (x / self.cell).floor() as i64,
+            (y / self.cell).floor() as i64,
+        )
     }
 
     fn slot(&self, x: i64, y: i64) -> Option<usize> {

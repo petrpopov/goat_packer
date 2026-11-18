@@ -75,7 +75,8 @@ fn envelope_path(dir: &Path, key: &str) -> PathBuf {
 
 /// The cached envelope under `key`; a missing, unreadable or mislabelled entry is a miss.
 pub fn load_envelope(dir: &Path, key: &str) -> Option<Realization> {
-    let entry: EnvelopeEntry = serde_json::from_slice(&fs::read(envelope_path(dir, key)).ok()?).ok()?;
+    let entry: EnvelopeEntry =
+        serde_json::from_slice(&fs::read(envelope_path(dir, key)).ok()?).ok()?;
     (entry.key == key).then_some(entry.envelope)
 }
 
@@ -207,7 +208,11 @@ mod tests {
         }
         // A file renamed to another key is not taken for it.
         let renamed = envelope_key(&[part(0.7, vec![])]);
-        fs::copy(envelope_path(dir.path(), &key), envelope_path(dir.path(), &renamed)).unwrap();
+        fs::copy(
+            envelope_path(dir.path(), &key),
+            envelope_path(dir.path(), &renamed),
+        )
+        .unwrap();
         assert!(load_envelope(dir.path(), &renamed).is_none());
     }
 }

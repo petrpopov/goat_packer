@@ -6,8 +6,7 @@
 use goat_packer::{
     object_print::Loops,
     polygon_ops::{
-        Grid, Join, Rings, offset, ring_doubled_area, simplify, union_all,
-        area as rings_area,
+        Grid, Join, Rings, area as rings_area, offset, ring_doubled_area, simplify, union_all,
     },
 };
 
@@ -61,8 +60,17 @@ mod tests {
     use goat_packer::Point;
 
     fn square(x: f64, y: f64, side: f64) -> Vec<Point> {
-        let p = |dx: f64, dy: f64| Point { x: x + dx, y: y + dy };
-        vec![p(0.0, 0.0), p(side, 0.0), p(side, side), p(0.0, side), p(0.0, 0.0)]
+        let p = |dx: f64, dy: f64| Point {
+            x: x + dx,
+            y: y + dy,
+        };
+        vec![
+            p(0.0, 0.0),
+            p(side, 0.0),
+            p(side, side),
+            p(0.0, side),
+            p(0.0, 0.0),
+        ]
     }
 
     #[test]
@@ -70,7 +78,11 @@ mod tests {
         let mut clockwise = square(5.0, 0.0, 10.0);
         clockwise.reverse();
         let both = union(&[&vec![square(0.0, 0.0, 10.0)], &vec![clockwise]]);
-        assert!((area_mm2(&both) - 150.0).abs() < 1e-6, "{}", area_mm2(&both));
+        assert!(
+            (area_mm2(&both) - 150.0).abs() < 1e-6,
+            "{}",
+            area_mm2(&both)
+        );
     }
 
     #[test]

@@ -97,7 +97,17 @@ fn walk<T: Send>(
             let (run_twos, step_twos) = (run.clone(), step.clone());
             let (mut fours, twos) = rayon::join(
                 || walk(stage, run, Some(step), low, Some(value), class, leaf),
-                || walk(stage, run_twos, Some(step_twos), value + 1, high, class, leaf),
+                || {
+                    walk(
+                        stage,
+                        run_twos,
+                        Some(step_twos),
+                        value + 1,
+                        high,
+                        class,
+                        leaf,
+                    )
+                },
             );
             fours.extend(twos);
             return fours;

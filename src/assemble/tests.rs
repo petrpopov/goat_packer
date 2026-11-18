@@ -791,7 +791,15 @@ fn only_the_first_plate_gets_the_instances() {
     let text = String::from_utf8(rebuilt).unwrap();
 
     let second_plate = text.find(r#"key="plater_id" value="2""#).unwrap();
-    assert_eq!(text[..second_plate].matches("<model_instance").count(), 3, "{text}");
-    assert_eq!(text[second_plate..].matches("<model_instance").count(), 0, "{text}");
+    assert_eq!(
+        text[..second_plate].matches("<model_instance").count(),
+        3,
+        "{text}"
+    );
+    assert_eq!(
+        text[second_plate..].matches("<model_instance").count(),
+        0,
+        "{text}"
+    );
     assert_eq!(text.matches("</plate>").count(), 2, "{text}");
 }

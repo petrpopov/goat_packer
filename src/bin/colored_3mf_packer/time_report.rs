@@ -5,9 +5,9 @@
 use goat_packer::{
     PrintPlacement, Rect,
     plate_centre::{loops_bounds, smallest_containing_zone, union_rect},
-    progress::{LayoutSource, Stage},
     print_time::TimeSample,
     progress,
+    progress::{LayoutSource, Stage},
 };
 
 use crate::AppResult;
@@ -153,14 +153,21 @@ pub fn heat_zone(run: &PlateRun) -> Option<String> {
     let (state, profile) = (&run.state, &run.job.profile);
     let object_boxes = state.placements.iter().filter_map(|placement| {
         let print = &state.plan.prints[placement.print];
-        let loops: Vec<_> = print.silhouette.iter().chain(&print.support_base).cloned().collect();
+        let loops: Vec<_> = print
+            .silhouette
+            .iter()
+            .chain(&print.support_base)
+            .cloned()
+            .collect();
         let bounds = loops_bounds(&loops)?;
         Some(bounds.translated(placement.x_mm, placement.y_mm))
     });
     let bbox: Rect = object_boxes
         .chain(tower_rect(&state.plan, state.tower_anchor))
         .reduce(union_rect)?;
-    let zone = smallest_containing_zone(&profile.heat_zones, bbox)?.name.clone();
+    let zone = smallest_containing_zone(&profile.heat_zones, bbox)?
+        .name
+        .clone();
     println!(
         "heat zone: {zone} (objects + tower x [{:.1}, {:.1}], y [{:.1}, {:.1}])",
         bbox.min_x, bbox.max_x, bbox.min_y, bbox.max_y
