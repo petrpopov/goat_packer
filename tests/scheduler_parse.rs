@@ -33,6 +33,9 @@ fn parses_mixed_hour_minute_second_duration_text() {
     assert_eq!(parse_duration_text("3h 43m 9s").unwrap(), 13_389);
     assert_eq!(parse_duration_text("42m 5s").unwrap(), 2_525);
     assert_eq!(parse_duration_text("17s").unwrap(), 17);
+    // Orca prints plates over a day as "1d 11h 49m 16s"; dropping the day once let a 36 h
+    // plate pass a 24 h window as 11.8 h.
+    assert_eq!(parse_duration_text("1d 11h 49m 16s").unwrap(), 128_956);
 }
 
 #[test]

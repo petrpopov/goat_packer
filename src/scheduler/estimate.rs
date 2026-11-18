@@ -90,6 +90,7 @@ pub fn parse_duration_text(text: &str) -> SchedulerResult<u64> {
             continue;
         };
         let multiplier = match unit {
+            'd' => 86_400,
             'h' => 3600,
             'm' => 60,
             's' => 1,
