@@ -34,7 +34,7 @@ export default function CalibrationPage({ embedded = false, onClose }: { embedde
 
   const { profiles, loading: profilesLoading } = useProfiles();
 
-  const detection = useProfileDetection(file);
+  const detection = useProfileDetection(file, profiles);
   const detectedProfileId = detection.data?.profileId ?? null;
   // Принтер файла важнее ручного выбора: сервер всё равно примет только совпадающий профиль.
   const profileId = detectedProfileId ?? chosenProfileId;

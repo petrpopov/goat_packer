@@ -1,7 +1,14 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { api, ApiError } from '../src/api/http';
 import { detectProfile, deleteJob } from '../src/api/services';
-import { buildNozzleClean, buildTimeFields, clockSeconds, numberInRange, packTimeFields, validTimeWindow } from '../src/utils/forms';
+import {
+  buildNozzleClean,
+  buildTimeFields,
+  clockSeconds,
+  numberInRange,
+  packTimeFields,
+  validTimeWindow,
+} from '../src/utils/forms';
 import { formatHoursMinutes, packTimeLines } from '../src/utils/format';
 
 const originalFetch = globalThis.fetch;
@@ -94,11 +101,13 @@ describe('HTTP contracts', () => {
       expect(init?.signal).toBe(controller.signal);
       return Response.json({ profileId: 'test_corner_bed', printerModel: 'Test Corner Bed' });
     }) as typeof fetch;
-    expect((await detectProfile(new File(['zip'], 'model.3mf'), controller.signal)).profileId).toBe('test_corner_bed');
+    expect((await detectProfile(new File(['zip'], 'model.3mf'), [], controller.signal)).profileId).toBe(
+      'test_corner_bed'
+    );
   });
   test('old omitted nullable fields cannot become an undefined profile selection', async () => {
     globalThis.fetch = (async () => Response.json({})) as typeof fetch;
-    expect(await detectProfile(new File(['zip'], 'model.3mf'))).toEqual({
+    expect(await detectProfile(new File(['zip'], 'model.3mf'), [])).toEqual({
       profileId: null,
       printerModel: null,
       kind: '3mf',
@@ -110,14 +119,19 @@ describe('HTTP contracts', () => {
       calls += 1;
       return Response.json({});
     }) as typeof fetch;
-    expect(await detectProfile(new File(['solid'], 'cube.STL'))).toEqual({ profileId: null, printerModel: null, kind: 'stl', projectBed: null });
+    expect(await detectProfile(new File(['solid'], 'cube.STL'), [])).toEqual({
+      profileId: null,
+      printerModel: null,
+      kind: 'stl',
+      projectBed: null,
+    });
     expect(calls).toBe(0);
   });
   test('server errors remain errors instead of missing-printer results', async () => {
     globalThis.fetch = (async () =>
       Response.json({ code: 'BAD_REQUEST', message: 'Повреждён ZIP' }, { status: 400 })) as typeof fetch;
     try {
-      await detectProfile(new File(['bad'], 'model.3mf'));
+      await detectProfile(new File(['bad'], 'model.3mf'), []);
       throw new Error('expected rejection');
     } catch (error) {
       expect(error).toBeInstanceOf(ApiError);

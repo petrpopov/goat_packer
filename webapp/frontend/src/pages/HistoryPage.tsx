@@ -4,6 +4,7 @@ import { listJobs, listUploads, removeJob, removeUpload } from '@/api/server';
 import type { JobKind, JobStatusResponse, UploadedFile } from '@/api/types';
 import AmsCalculator from '@/components/AmsCalculator';
 import Icon from '@/components/Icon';
+import LocalJobsTable from './LocalJobsTable';
 import JobCard from '@/components/JobCard';
 import Pager from '@/components/Pager';
 import StatusPill from '@/components/StatusPill';
@@ -38,6 +39,7 @@ export default function HistoryPage() {
     <div className="page">
       <h1 className="page-title">Мои задачи</h1>
       <JobsTable onRemoved={() => setSelected(null)} />
+      <LocalJobsTable />
       <UploadsTable />
       <JobCard
         jobId={selected}

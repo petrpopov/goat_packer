@@ -1,41 +1,43 @@
 import { uploadProof } from '../utils/challenge';
+import {
+  cancelLocalJob,
+  isLocalDownload,
+  isLocalJobId,
+  localDownload,
+  localJobInput,
+  localJobStatus,
+} from '../compute/localJobs';
+import { deleteLocalJob } from '../compute/localStore';
+import type { ServerCompute } from '../compute/estimate';
 import { isStlName } from '../utils/printers';
+import { detectInBrowser } from '../utils/projectDetection';
 import { randomId } from '../utils/randomId';
-import { api, serverApi, serverMode, type UploadProgress } from './http';
-import type { DetectProfileResponse, JobArtifact, JobStatusResponse, PrinterProfile, StartJobResponse } from './types';
+import { ApiError, api, serverApi, serverMode, type UploadProgress } from './http';
+import type {
+  DetectProfileResponse,
+  JobArtifact,
+  JobStatusResponse,
+  PackPrecision,
+  PrinterProfile,
+  StartJobResponse,
+} from './types';
 
 export async function fetchProfiles(): Promise<PrinterProfile[]> {
   return serverMode ? serverApi.get<PrinterProfile[]>('/profiles') : api.get<PrinterProfile[]>('/profiles');
 }
 
-/** Автоопределение профиля принтера по printer_model внутри 3MF. */
+/**
+ * Автоопределение профиля принтера по printer_model внутри 3MF. На сервере — в браузере, без
+ * отправки файла: он уходит на сервер только с задачей (submitServer).
+ */
 export async function detectProfile(
   file: File,
+  profiles: PrinterProfile[],
   signal?: AbortSignal,
   onProgress?: UploadProgress
 ): Promise<DetectProfileResponse> {
-  if (serverMode) {
-    const intent = await serverApi.post<{ fileId: string }>(
-      '/uploads',
-      { name: file.name, sizeBytes: file.size, ...(await uploadProof(signal)) },
-      signal
-    );
-    try {
-      const result = await serverApi.putFile<DetectProfileResponse>(
-        `/uploads/${intent.fileId}/content`,
-        file,
-        signal,
-        onProgress
-      );
-      uploadedFiles.set(file, intent.fileId);
-      return result;
-    } catch (error) {
-      await serverApi.delete(`/uploads/${intent.fileId}`).catch(() => undefined);
-      throw error;
-    }
-  }
+  if (serverMode) return detectInBrowser(file, profiles);
   // Локально STL определять нечего (принтер выбирает пользователь): без лишней отправки файла.
-  // На сервере загрузка нужна — задача ссылается на fileId.
   if (isStlName(file.name)) return { profileId: null, printerModel: null, kind: 'stl', projectBed: null };
   const form = new FormData();
   form.append('file', file);
@@ -46,6 +48,25 @@ export async function detectProfile(
     kind: result?.kind ?? '3mf',
     projectBed: result?.projectBed ?? null,
   };
+}
+
+/** Отправка файла на сервер (намерение с доказательством работы, затем содержимое) → fileId. */
+async function uploadFile(file: File, signal?: AbortSignal, onProgress?: UploadProgress): Promise<string> {
+  const known = uploadedFiles.get(file);
+  if (known) return known;
+  const intent = await serverApi.post<{ fileId: string }>(
+    '/uploads',
+    { name: file.name, sizeBytes: file.size, ...(await uploadProof(signal)) },
+    signal
+  );
+  try {
+    await serverApi.putFile<DetectProfileResponse>(`/uploads/${intent.fileId}/content`, file, signal, onProgress);
+  } catch (error) {
+    await serverApi.delete(`/uploads/${intent.fileId}`).catch(() => undefined);
+    throw error;
+  }
+  uploadedFiles.set(file, intent.fileId);
+  return intent.fileId;
 }
 
 export async function startPackJob(form: FormData): Promise<StartJobResponse> {
@@ -61,6 +82,11 @@ export async function startCalibrationJob(form: FormData): Promise<StartJobRespo
 }
 
 export async function getJob(id: string, signal?: AbortSignal): Promise<JobStatusResponse> {
+  if (isLocalJobId(id)) {
+    const local = await localJobStatus(id);
+    if (!local) throw new ApiError('Задачи нет в этом браузере', 'NOT_FOUND', 404);
+    return local;
+  }
   return serverMode
     ? serverApi.get<JobStatusResponse>(
         `/jobs/${encodeURIComponent(id)}?debug=${new URLSearchParams(location.search).get('debug') === 'true'}`,
@@ -70,6 +96,11 @@ export async function getJob(id: string, signal?: AbortSignal): Promise<JobStatu
 }
 
 export async function deleteJob(id: string): Promise<void> {
+  // Идущую в браузере — остановить; законченная остаётся в «На этом компьютере», пока её не удалят там.
+  if (isLocalJobId(id)) {
+    if (!cancelLocalJob(id)) await deleteLocalJob(id);
+    return;
+  }
   return serverMode
     ? serverApi.delete(`/jobs/${encodeURIComponent(id)}`)
     : api.delete(`/jobs/${encodeURIComponent(id)}`);
@@ -79,8 +110,7 @@ const uploadedFiles = new WeakMap<File, string>();
 const pendingRequests = new WeakMap<FormData, string>();
 async function submitServer(kind: 'PACK' | 'SCHEDULE' | 'CALIBRATION', form: FormData): Promise<StartJobResponse> {
   const file = form.get('file');
-  const fileId = file instanceof File ? uploadedFiles.get(file) : undefined;
-  if (file instanceof File && !fileId) throw new Error('Загрузите файл и дождитесь определения принтера');
+  const fileId = file instanceof File ? await uploadFile(file) : undefined;
   const body: Record<string, unknown> = { kind };
   // Свой стол: в локальном API — поля custom*, в серверном — объект customBed.
   const customBed: Record<string, number> = {};
@@ -135,6 +165,11 @@ export function jobLink(jobId: string): string {
 
 /** Исходный файл задачи (тот же 3MF/STL, что получил пакер): сцена задачи, открытой по ссылке. */
 export async function downloadJobInput(jobId: string, name: string, signal?: AbortSignal): Promise<File> {
+  if (isLocalJobId(jobId)) {
+    const local = await localJobInput(jobId);
+    if (!local) throw new Error('Файла задачи нет в этом браузере');
+    return local;
+  }
   const id = encodeURIComponent(jobId);
   const url = serverMode
     ? (await serverApi.post<{ url: string }>(`/jobs/${id}/input/download`, {}, signal)).url
@@ -146,7 +181,50 @@ export async function downloadJobInput(jobId: string, name: string, signal?: Abo
 
 /** Скачать артефакт: локально — прямая ссылка, на сервере — подписанная ссылка хранилища. */
 export async function downloadArtifact(artifact: JobArtifact): Promise<void> {
+  if (isLocalDownload(artifact.downloadUrl)) {
+    const local = await localDownload(artifact.downloadUrl);
+    if (!local) throw new Error('Файла нет в этом браузере');
+    saveBlob(local.blob, local.name);
+    return;
+  }
   if (!serverMode) return api.download(artifact.downloadUrl, artifact.name);
   const { url } = await serverApi.post<{ url: string }>(artifact.downloadUrl.replace('/api/v2', ''));
   location.href = url;
+}
+
+/** Сохранить файл из памяти браузера (результат задачи, посчитанной на компьютере). */
+function saveBlob(blob: Blob, name: string): void {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  link.click();
+  // Ссылку отпускаем после того, как браузер начал скачивание.
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+/** Серверная сторона оценки «где считать» (живые данные исполнителя и очереди); не на сервере — null. */
+export async function fetchCompute(
+  profileId: string,
+  precision: PackPrecision,
+  signal?: AbortSignal
+): Promise<ServerCompute | null> {
+  if (!serverMode) return null;
+  const query = new URLSearchParams({ profileId, precision });
+  return serverApi.get<ServerCompute>(`/compute?${query}`, signal);
+}
+
+/** JSON профиля для `--profile` пакера в браузере — тот же, что получила бы задача на сервере. */
+export async function fetchPackerProfile(
+  profileId: string,
+  slicer: string | null,
+  signal?: AbortSignal
+): Promise<Uint8Array> {
+  const query = new URLSearchParams({ slicer: slicer ?? '' });
+  const response = await fetch(`/api/v2/profiles/${encodeURIComponent(profileId)}/packer-profile?${query}`, {
+    credentials: 'same-origin',
+    signal,
+  });
+  if (!response.ok) throw new Error('Не удалось получить профиль принтера для расчёта');
+  return new Uint8Array(await response.arrayBuffer());
 }

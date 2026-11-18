@@ -11,6 +11,7 @@
 !deploy/runner/slicer.sh
 !deploy/nginx.conf
 !deploy/gateway-realip.sh
+!deploy/build-wasm.sh
 **/node_modules
 **/build
 **/.gradle

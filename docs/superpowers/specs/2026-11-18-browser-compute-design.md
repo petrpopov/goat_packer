@@ -203,3 +203,12 @@ cached; «Перемерить» reruns).
    the approved mockup (`2026-11-18-compute-place-mockup.html`), local section of «Мои задачи».
 5. STL and custom beds locally: needs the template projects from CI (later); until then they
    are server-only with a one-line reason.
+
+## Status (2026-11-18)
+
+Phases 1-4 done on `wasm-spike`. End-to-end (vite in server mode against a mock `/api/v2`, headless
+Chrome and Firefox via puppeteer): P1S packed in the browser in 36.1 s (43 copies, Chrome estimate
+31-44 s, Firefox 40-55 s: its workload runs slower than its jobs), the file never left the browser
+(no upload requests), progress, result note, download and the local section of «Мои задачи» work.
+Not yet run: the worker benchmark in the runner image and the gateway headers in the real stack.
+Phase 5 (STL and custom beds locally) waits for the CI template projects.

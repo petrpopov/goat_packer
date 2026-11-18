@@ -1,0 +1,58 @@
+/**
+ * Аргументы пакера для задачи в браузере — из тех же полей формы, что получает сервер
+ * (packFormData), и по тем же правилам, что CliCommands.pack на бэкенде: одна задача —
+ * одна команда, где бы она ни считалась.
+ */
+
+/** Пути в файловой системе ядра (имена — как у задачи на сервере, JobArtifacts.kt). */
+export const LOCAL_PATHS = {
+  input: '/job/input.3mf',
+  profile: '/job/profile.json',
+  output: '/job/packed.3mf',
+  report: '/job/packed.verification.json',
+  workDir: '/job/work',
+  cacheDir: '/cache',
+} as const;
+
+/** Дефолты CLI, которые сервер не передаёт (PackDefaults.kt). */
+const DEFAULT_PRECISION = 'precise';
+const DEFAULT_ATTEMPTS = '16000';
+const NOZZLE_CLEAN_OFF = 'off';
+
+/** Поле формы, которое сервер передал бы пакеру, если оно задано и не пусто. */
+function field(form: FormData, name: string): string | null {
+  const value = form.get(name);
+  return typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
+}
+
+export function localPackArgs(form: FormData): string[] {
+  const args = [
+    'colored_3mf_packer',
+    '--source',
+    LOCAL_PATHS.input,
+    '--profile',
+    LOCAL_PATHS.profile,
+    '--output',
+    LOCAL_PATHS.output,
+    '--work-dir',
+    LOCAL_PATHS.workDir,
+    '--clearance',
+    field(form, 'clearance') ?? '',
+    '--attempts',
+    DEFAULT_ATTEMPTS,
+  ];
+  const option = (flag: string, value: string | null) => {
+    if (value !== null) args.push(flag, value);
+  };
+  option('--edge-margin', field(form, 'edgeMargin'));
+  option('--tower-width', field(form, 'towerWidth'));
+  option('--layout', field(form, 'layout'));
+  const precision = field(form, 'precision');
+  if (precision !== null && precision !== DEFAULT_PRECISION) option('--precision', precision);
+  const nozzle = field(form, 'nozzleClean');
+  if (nozzle !== null && nozzle.toLowerCase() !== NOZZLE_CLEAN_OFF) option('--nozzle-clean', nozzle);
+  option('--support-overlap-mm', field(form, 'supportOverlapMm'));
+  option('--slicer', field(form, 'slicer'));
+  option('--cache-dir', LOCAL_PATHS.cacheDir);
+  return args;
+}

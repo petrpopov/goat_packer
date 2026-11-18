@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { startPackJob } from '@/api/services';
+import { fetchPackerProfile, startPackJob } from '@/api/services';
+import type { PrinterProfile } from '@/api/types';
+import { isLocalJobId, localParamsView, startLocalPack } from '@/compute/localJobs';
 import Icon from '@/components/Icon';
 import { useAmsCorrection } from '@/hooks/useAmsCorrection';
 import { useNow } from '@/hooks/useNow';
@@ -18,6 +20,7 @@ import PackInfoPanel from './PackInfoPanel';
 import PackScene from './PackScene';
 import { DraftStatusStrip, JobStatusStrip } from './PackStatusStrip';
 import { useModelPreview } from './useModelPreview';
+import { useComputePlace } from './useComputePlace';
 import { usePackJob } from './usePackJob';
 import { usePrinterSelection } from './usePrinterSelection';
 
@@ -93,8 +96,23 @@ export default function PackPage() {
     ams,
   });
 
+  const computePlace = useComputePlace({
+    profileId: selection.custom ? null : selection.profileId,
+    precision: values.precision,
+    windowOn: values.windowOn,
+    stl: selection.stl,
+    custom: selection.custom,
+  });
+
   const startMutation = useMutation({
-    mutationFn: startPackJob,
+    mutationFn: async (form: FormData) => {
+      if (computePlace.place !== 'local') return startPackJob(form);
+      // На компьютере: профиль для пакера — с сервера (каталог, не данные пользователя), файл остаётся здесь.
+      const profile = selection.selectedProfile as PrinterProfile;
+      const packerProfile = await fetchPackerProfile(profile.id, stlSlicer);
+      const jobId = startLocalPack({ file: file!, form, profile, params: localParamsView(form), packerProfile });
+      return { jobId };
+    },
     onSuccess: (response) => {
       // Строка статуса сама показывает запуск — без тоста; у задачи сразу свой адрес.
       pack.markStartedHere(response.jobId);
@@ -180,6 +198,7 @@ export default function PackPage() {
         ams={ams}
         onCalibrate={() => setCalibOpen(!calibOpen)}
         onSubmit={handleSubmit}
+        computePlace={computePlace}
         repack={
           viewing && job && !isActiveStatus(job.status) ? (
             // Параметры задачи слева только для чтения; поменять их — здесь же, новой упаковкой.
@@ -214,8 +233,22 @@ export default function PackPage() {
             parsing={preview.parsing}
             canSubmit={canSubmit}
             submitting={startMutation.isPending}
+            submitLabel={
+              computePlace.shown
+                ? computePlace.place === 'local'
+                  ? 'Упаковать на компьютере'
+                  : 'Упаковать на сервере'
+                : 'Упаковать'
+            }
           />
         )}
+        {isLocalJobId(jobId) && job ? (
+          <div className="local-note" role="note">
+            {isActiveStatus(job.status)
+              ? 'Считается на этом компьютере: файл не отправлялся на сервер. Вкладку не закрывайте до конца расчёта.'
+              : 'Посчитано на этом компьютере: файл и результат не отправлялись на сервер. Результат хранится в этом браузере (Мои задачи → На этом компьютере), ссылкой им не поделиться.'}
+          </div>
+        ) : null}
         {towerNotice ? (
           <div className="warn-block tower-notice" role="note">
             <Icon name="alert" />

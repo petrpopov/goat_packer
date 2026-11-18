@@ -31,7 +31,8 @@ export default function SchedulePage() {
 
   const [source, setSource] = useState<SourceKind>(packHandoff ? 'pack' : 'file');
   const [file, setFile] = useState<File | null>(null);
-  const detection = useProfileDetection(source === 'file' ? file : null);
+  const { profiles, loading: profilesLoading } = useProfiles(true);
+  const detection = useProfileDetection(source === 'file' ? file : null, profiles);
   const profileId = source === 'pack' ? (packHandoff?.profileId ?? '') : (detection.data?.profileId ?? '');
   useEffect(() => {
     if (packHandoff) setSource('pack');
@@ -42,7 +43,6 @@ export default function SchedulePage() {
   const [benchMode, setBenchMode] = useState<BenchMode>('adaptive');
   const [jobId, setJobId] = useState<string | null>(null);
 
-  const { profiles, loading: profilesLoading } = useProfiles(true);
   const selectedProfile = profiles.find((p) => p.id === profileId) ?? null;
   const ams = useAmsCorrection(selectedProfile);
   let timeFields: [string, string][] = [];

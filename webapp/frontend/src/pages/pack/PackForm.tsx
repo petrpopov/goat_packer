@@ -13,6 +13,8 @@ import CustomBedFields from './CustomBedFields';
 import { DEFAULT_TOWER_WIDTH_MM, towerWidthValid, type PackFormValues, type PackRequestParts } from './packFormValues';
 import { PACK_FORM_ID } from './PackStatusStrip';
 import type { PrinterSelection } from './usePrinterSelection';
+import ComputePlaceField from './ComputePlaceField';
+import type { ComputePlaceState } from './useComputePlace';
 
 type Update = <K extends keyof PackFormValues>(key: K, value: PackFormValues[K]) => void;
 
@@ -40,6 +42,8 @@ interface PackFormProps {
   ams: ReturnType<typeof useAmsCorrection>;
   onCalibrate: () => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  /** «Где считать»: компьютер или сервер (только на сервере и только у черновика). */
+  computePlace: ComputePlaceState;
   /** Слайсер STL: варианты принтера и выбор; null — не STL (3MF режется своим слайсером). */
   slicer: { options: SlicerOption[]; value: string } | null;
   /** «Упаковать заново» под формой у завершённой задачи; null — нет. */
@@ -169,6 +173,7 @@ export default function PackForm(props: PackFormProps) {
             </div>
           )}
         </div>
+        {props.computePlace.shown && !props.viewing && <ComputePlaceField state={props.computePlace} disabled={busy} />}
         <details className="params form-group">
           <summary className="params-summary">Дополнительно</summary>
           <AdvancedFields

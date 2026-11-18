@@ -13,6 +13,7 @@ import { splitJobError } from '@/utils/jobs';
 import { stageClockText, stageElapsed, stripStage } from '@/utils/progress';
 import type { PackJob } from './usePackJob';
 import type { PrinterSelection } from './usePrinterSelection';
+import { isLocalJobId } from '@/compute/localJobs';
 
 /** id формы слева: «Упаковать» в строке статуса отправляет её через атрибут form. */
 export const PACK_FORM_ID = 'pack-form';
@@ -83,9 +84,11 @@ interface DraftStatusProps {
   parsing: boolean;
   canSubmit: boolean;
   submitting: boolean;
+  /** «Упаковать на компьютере» / «Упаковать на сервере» — по выбору «Где считать». */
+  submitLabel: string;
 }
 
-export function DraftStatusStrip({ file, selection, parsing, canSubmit, submitting }: DraftStatusProps) {
+export function DraftStatusStrip({ file, selection, parsing, canSubmit, submitting, submitLabel }: DraftStatusProps) {
   const { upload, detection, selectedProfile, detectionError } = selection;
   let detail: ReactNode;
   if (!file) detail = 'Загрузите слева проект .3mf или модель .stl';
@@ -117,7 +120,7 @@ export function DraftStatusStrip({ file, selection, parsing, canSubmit, submitti
       data-tip-align="end"
     >
       {submitting ? <Spinner /> : null}
-      Упаковать
+      {submitLabel}
     </button>
   );
   return (
@@ -198,7 +201,8 @@ export function JobStatusStrip(props: JobStatusProps) {
       }
       actions={
         <>
-          {pack.gone ? null : <CopyLinkButton jobId={jobId} />}
+          {/* Задача, посчитанная в браузере, есть только здесь: ссылки на неё нет. */}
+          {pack.gone || isLocalJobId(jobId) ? null : <CopyLinkButton jobId={jobId} />}
           {content.actions}
         </>
       }

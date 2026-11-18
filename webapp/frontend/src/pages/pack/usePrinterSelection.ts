@@ -37,7 +37,7 @@ interface SelectionInput {
 
 /** Определение принтера по файлу черновика и выбор пользователя → профиль упаковки. */
 export function usePrinterSelection({ file, picked, profiles, bed, setBed }: SelectionInput) {
-  const detectQuery = useProfileDetection(file);
+  const detectQuery = useProfileDetection(file, profiles);
   const detected = detectQuery.data;
   const stl = file !== null && isStlName(file.name);
   const detectedId = !stl ? (detected?.profileId ?? null) : null;

@@ -3,3 +3,6 @@ dist
 coverage
 *.local
 .DS_Store
+
+# Пакер для браузера: deploy/build-wasm.sh public/wasm (собирается, не хранится)
+public/wasm/
