@@ -126,6 +126,17 @@ class ProfileService(
     fun forLocalJob(profile: ResolvedProfile, directory: Path): Pair<ResolvedProfile, String?> =
         localSlicerCopy(profile)?.let { profile.copy(file = directory.resolve("profile.json")) to it } ?: (profile to null)
 
+    /**
+     * Json каталожного профиля для `--profile` пакера в браузере: ровно то, что получила бы серверная задача
+     * упаковки (снимок при постановке; воркер потом подменяет лишь путь слайсера, пакеру в браузере он не нужен).
+     * [slicer] — выбор слайсера STL-задачи (пусто — 3MF, профиль как есть).
+     */
+    fun packerProfileJson(profileId: String, slicer: String?): String {
+        val profile = require(profileId)
+        val choice = slicer?.takeIf { it.isNotBlank() }?.let { SlicerChoice.resolve(profile.dto, it, isStl = true) }
+        return SlicerChoice.snapshotJson(objectMapper, Files.readString(profile.file), choice)
+    }
+
     fun require(profileId: String): ResolvedProfile =
         loadAll().find { it.dto.id == profileId } ?: throw BadRequestException("Неизвестный профиль принтера: «$profileId»")
 

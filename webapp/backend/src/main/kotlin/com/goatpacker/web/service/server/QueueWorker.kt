@@ -41,6 +41,7 @@ class QueueWorker(
     private val nodes: WorkerNodeService,
     private val processor: WorkerJobProcessor,
     private val launcher: NativeLauncher,
+    private val benchmark: WorkerBenchmark,
     private val app: AppProperties,
     private val props: PlatformProperties,
 ) {
@@ -80,6 +81,8 @@ class QueueWorker(
         launcher.recoverNode() // confirm all old native processes are dead BEFORE releasing their DB slots
         nodes.confirmRecovered(props.workerId, bootId)
         removeLeftoverJobDirectories()
+        // До первого признака жизни с ёмкостью: пока слотов нет, задач нет и калибровку ничто не искажает.
+        benchmark.measure(props.workerId, bootId, runtimeImages)
         registered = true
         log.info(
             "event=worker_ready workerId={} bootId={} capacity={} cpu={} memoryMiB={} runtimes={}",

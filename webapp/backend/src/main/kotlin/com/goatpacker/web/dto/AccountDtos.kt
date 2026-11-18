@@ -67,9 +67,12 @@ data class WorkerNodeDto(
     val lastSeenAt: Instant,
     val mode: String,
     val hostId: String,
+    val benchmarkSeconds: Double?,
+    val benchmarkThreads: Int?,
 )
 
-fun WorkerEntity.toDto() = WorkerNodeDto(id, bootId, cpuLimit, memoryLimitBytes, capacity, activeCount, lastSeenAt, mode, hostId)
+fun WorkerEntity.toDto() =
+    WorkerNodeDto(id, bootId, cpuLimit, memoryLimitBytes, capacity, activeCount, lastSeenAt, mode, hostId, benchmarkSeconds, benchmarkThreads)
 
 /** Состояние платформы для админки. */
 data class SystemStateDto(

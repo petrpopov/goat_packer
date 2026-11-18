@@ -153,15 +153,54 @@ class NativeLauncher(
     private fun createContainerCommand(job: Job, name: String, volume: String, image: String) = listOf(
         "docker", "create", "--platform", PLATFORM, "--name", name,
         "--label", "$WORKER_LABEL=${props.workerId}", "--label", "goat.job=${job.id}", "--label", "goat.fence=${job.runtimeFence}",
+    ) + sandboxLimits() + listOf(
+        "--mount", "type=volume,src=$volume,dst=$WORK_DIR,volume-nocopy",
+        "--workdir", WORK_DIR, "--env", "HOME=$WORK_DIR/home", "--env", "RAYON_NUM_THREADS=${rayonThreads()}",
+        "--env", "GOAT_LOG_FORMAT=json", image, "/usr/bin/sleep", "infinity",
+    )
+
+    /** Ограничения контейнера раннера: общие для задач и калибровки, иначе её секунды не совпали бы с секундами задач. */
+    private fun sandboxLimits() = listOf(
         "--network", "none", "--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
         "--pids-limit", "256", "--cpus", props.workerCpus.toString(),
         "--memory", "${props.workerMemoryMib}m", "--memory-swap", "${props.workerMemoryMib}m",
         "--user", "$RUNNER_UID:$RUNNER_UID", "--init",
         "--tmpfs", "/tmp:rw,noexec,nosuid,nodev,size=64m",
-        "--mount", "type=volume,src=$volume,dst=$WORK_DIR,volume-nocopy",
-        "--workdir", WORK_DIR, "--env", "HOME=$WORK_DIR/home", "--env", "RAYON_NUM_THREADS=${rayonThreads()}",
-        "--env", "GOAT_LOG_FORMAT=json", image, "/usr/bin/sleep", "infinity",
     )
+
+    /**
+     * Запускает `packer --benchmark` один раз с теми же CPU, памятью, RAYON_NUM_THREADS и образом ([image], в
+     * local-режиме null), что у задач, и возвращает stdout. Зависание дольше [BENCHMARK_TIMEOUT_SECONDS] — исключение.
+     */
+    fun benchmark(binary: String, image: String?): String {
+        val process = ProcessBuilder(benchmarkCommand(binary, image))
+            .redirectError(ProcessBuilder.Redirect.DISCARD)
+            .apply { environment()["RAYON_NUM_THREADS"] = rayonThreads() }
+            .start()
+        val output = CompletableFuture.supplyAsync { process.inputStream.readNBytes(MAX_BENCHMARK_OUTPUT_BYTES).toString(Charsets.UTF_8) }
+        try {
+            check(process.waitFor(BENCHMARK_TIMEOUT_SECONDS, TimeUnit.SECONDS)) { "Benchmark timed out" }
+            check(process.exitValue() == 0) { "Benchmark exited with ${process.exitValue()}" }
+            return output.get(BENCHMARK_DRAIN_SECONDS, TimeUnit.SECONDS)
+        } finally {
+            if (process.isAlive) {
+                process.destroyForcibly()
+                // Контейнер переживает убитый docker CLI; метка воркера подберёт его и при перезапуске (recoverNode).
+                if (image != null) runCatching { docker.forceRemove(BENCHMARK_CONTAINER.format(props.workerId)) }
+            }
+        }
+    }
+
+    private fun benchmarkCommand(binary: String, image: String?): List<String> {
+        if (image == null) {
+            check(props.allowLocalRunner && !props.production) { "Local runner forbidden in production" }
+            return listOf(binary, BENCHMARK_FLAG)
+        }
+        return listOf(
+            "docker", "run", "--rm", "--platform", PLATFORM, "--name", BENCHMARK_CONTAINER.format(props.workerId),
+            "--label", "$WORKER_LABEL=${props.workerId}",
+        ) + sandboxLimits() + listOf("--env", "RAYON_NUM_THREADS=${rayonThreads()}", image) + inImage(listOf(binary, BENCHMARK_FLAG))
+    }
 
     /** Вход и профиль едут в контейнер по stdin: на хост ничего не монтируется. */
     private fun copyInputs(job: Job, container: String) {
@@ -265,7 +304,7 @@ class NativeLauncher(
         images[job.id]!!, "/bin/tar", "-C", "/export", "-cf", "-", "--", name,
     )
 
-    private fun rayonThreads(): String = props.workerCpus.toInt().coerceAtLeast(1).toString()
+    private fun rayonThreads(): String = props.rayonThreads.toString()
 
     private fun isRegularFile(path: Path) = Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)
 
@@ -282,6 +321,11 @@ class NativeLauncher(
         const val EXPORT_TIMEOUT_SECONDS = 30L
         const val MAX_CACHE_TAR_ENTRIES = 256
         const val EXPORT_EXIT_TIMEOUT_SECONDS = 15L
+        const val BENCHMARK_FLAG = "--benchmark"
+        const val BENCHMARK_CONTAINER = "goat-bench-%s"
+        const val BENCHMARK_TIMEOUT_SECONDS = 60L
+        const val BENCHMARK_DRAIN_SECONDS = 5L
+        const val MAX_BENCHMARK_OUTPUT_BYTES = 65_536
 
         /** Файлы, которые выгружаются из тома раннера: результаты упаковки, расписания и калибровки (журнал пишет JobRunner). */
         val EXPORTED_FILES = listOf(

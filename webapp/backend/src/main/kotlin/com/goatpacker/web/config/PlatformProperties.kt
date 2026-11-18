@@ -90,6 +90,10 @@ class PlatformProperties {
     val localRunner: Boolean
         get() = runnerMode == RunnerMode.LOCAL
 
+    /** RAYON_NUM_THREADS задачи и калибровки: по числу CPU воркера (docker --cpus), не меньше одного. */
+    val rayonThreads: Int
+        get() = workerCpus.toInt().coerceAtLeast(1)
+
     fun jobsPerDay(kind: PrincipalKind): Int = if (kind == PrincipalKind.GUEST) guestJobsPerDay else userJobsPerDay
 
     fun activeJobsLimit(kind: PrincipalKind): Int = if (kind == PrincipalKind.GUEST) guestActiveJobs else userActiveJobs

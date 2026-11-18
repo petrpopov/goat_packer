@@ -3,6 +3,7 @@ package com.goatpacker.web.repository
 import com.goatpacker.web.entity.QueueStatus
 import com.goatpacker.web.entity.UploadState
 import com.goatpacker.web.model.JobKind
+import com.goatpacker.web.model.PackDefaults
 import org.springframework.context.annotation.Profile
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Repository
@@ -21,16 +22,22 @@ class QueueJobSqlRepository(private val jdbc: JdbcTemplate) {
         id,
     )!!
 
-    /** Длительность последних удачных задач такого же вида на таком же принтере. */
-    fun recentSuccessDurations(kind: JobKind, profileId: String): DurationStats {
+    /**
+     * Длительность последних удачных задач такого же вида на таком же принтере. [precision] (precise|fast, из
+     * params_json; у старых задач ключа нет, это precise) оставляет только такие задачи упаковки; null — любые.
+     */
+    fun recentSuccessDurations(kind: JobKind, profileId: String, precision: String? = null): DurationStats {
         val row = jdbc.queryForMap(
             """select count(*) as n,
                percentile_cont(0.5) within group(order by extract(epoch from finished_at-started_at)) as median
                from (select started_at,finished_at from queue_jobs
                where status='${QueueStatus.SUCCEEDED.name}' and kind=? and profile_id=? and started_at is not null
+               and (?::text is null or coalesce(params_json::jsonb->>'precision','${PackDefaults.PRECISION}')=?)
                order by finished_at desc limit $DURATION_SAMPLE_SIZE) sample""",
             kind.name,
             profileId,
+            precision,
+            precision,
         )
         return DurationStats((row["n"] as Number).toInt(), (row["median"] as Number?)?.toDouble())
     }

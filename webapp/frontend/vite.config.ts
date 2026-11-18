@@ -13,6 +13,15 @@ function gitCommit(): string {
 }
 const build = { version: process.env.GOAT_VERSION || 'dev', commit: process.env.GOAT_COMMIT || gitCommit() };
 
+/**
+ * Cross-origin isolation (SharedArrayBuffer для потоков WASM-пакера в браузере): те же заголовки, что у gateway
+ * (deploy/nginx.conf), иначе локальный расчёт работал бы только на проде.
+ */
+const isolationHeaders = {
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Cross-Origin-Embedder-Policy': 'require-corp',
+};
+
 export default defineConfig({
   plugins: [react()],
   define: { __GOAT_BUILD__: JSON.stringify(build) },
@@ -29,7 +38,9 @@ export default defineConfig({
     // на странице упаковки), главный бандл от него не растёт.
     chunkSizeWarningLimit: 700,
   },
+  preview: { headers: isolationHeaders },
   server: {
+    headers: isolationHeaders,
     port: 3007,
     proxy: {
       '/api': {
