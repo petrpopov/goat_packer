@@ -70,7 +70,7 @@ export default function ComputePlaceField({ state, disabled }: { state: ComputeP
         place="local"
         state={state}
         title="На этом компьютере"
-        estimate={local ? rangeText(local) : null}
+        estimate={state.waiting ? 'оценка — после чтения модели' : local ? rangeText(local) : null}
         note={state.measuring ? null : 'Файл не уходит на сервер, очереди нет. Вкладку не закрывайте до конца расчёта.'}
         disabledReason={state.blocker ?? (state.measureFailed ? 'тест скорости в браузере не удался' : null)}
         disabled={disabled}

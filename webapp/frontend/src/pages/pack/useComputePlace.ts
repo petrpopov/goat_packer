@@ -1,10 +1,10 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { serverMode } from '@/api/http';
 import { fetchCompute } from '@/api/services';
 import type { PackPrecision } from '@/api/types';
 import { cachedBenchmark, measureBenchmark } from '@/compute/benchmark';
-import { localCapability } from '@/compute/capability';
+import { type Capability, localCapability } from '@/compute/capability';
 import { placeEstimate } from '@/compute/estimate';
 
 export type ComputePlace = 'local' | 'server';
@@ -15,6 +15,12 @@ const PLACE_KEY = 'goat.computePlace';
 const COMPUTE_REFRESH_MS = 15_000;
 
 interface PlaceInput {
+  /**
+   * Модель выбрана и разобрана: проверка памяти и тест скорости ждут этого, чтобы не делить память
+   * вкладки с разбором модели (в долго открытом Firefox воркер разбора падал без сообщения, а сцена
+   * теряла WebGL, 2026-11-18; в приватном окне тот же файл читался).
+   */
+  ready: boolean;
   profileId: string | null;
   precision: PackPrecision;
   windowOn: boolean;
@@ -38,12 +44,16 @@ function localBlocker(input: PlaceInput, capabilityReason: string | null): strin
 
 /** «Где считать»: доступность компьютера, тест его скорости, живые данные сервера и оценка. */
 export function useComputePlace(input: PlaceInput) {
-  const capability = useMemo(() => (serverMode ? localCapability() : null), []);
+  const [capability, setCapability] = useState<Capability | null>(null);
+  useEffect(() => {
+    if (serverMode && input.ready && capability === null) setCapability(localCapability());
+  }, [input.ready, capability]);
   const blocker = localBlocker(input, capability && !capability.ok ? capability.reason : null);
+  const checking = serverMode && capability === null;
   const [remeasure, setRemeasure] = useState(0);
   const benchmark = useQuery({
     queryKey: ['local-benchmark', remeasure],
-    enabled: capability?.ok === true,
+    enabled: capability?.ok === true && input.ready,
     queryFn: ({ signal }) => (remeasure === 0 ? cachedBenchmark() : null) ?? measureBenchmark(signal),
     staleTime: Infinity,
     retry: false,
@@ -71,7 +81,9 @@ export function useComputePlace(input: PlaceInput) {
     place,
     choose,
     blocker,
-    measuring: blocker === null && benchmark.isFetching,
+    measuring: blocker === null && (benchmark.isFetching || (checking && input.ready)),
+    /** Модель ещё не выбрана или разбирается: о компьютере пока сказать нечего. */
+    waiting: !input.ready,
     measureFailed: benchmark.isError,
     benchmark: benchmark.data ?? null,
     server: server.data ?? null,

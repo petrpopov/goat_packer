@@ -97,6 +97,7 @@ export default function PackPage() {
   });
 
   const computePlace = useComputePlace({
+    ready: file !== null && !preview.parsing,
     profileId: selection.custom ? null : selection.profileId,
     precision: values.precision,
     windowOn: values.windowOn,
