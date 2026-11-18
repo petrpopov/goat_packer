@@ -36,4 +36,7 @@ class WorkerEntity(
     var lastSeenAt: Instant = Instant.now(),
     var mode: String = "docker",
     var hostId: String = "",
+    /** Секунды калибровочной нагрузки пакера на этом исполнителе и число потоков, с которыми она шла; null — не измерено. */
+    var benchmarkSeconds: Double? = null,
+    var benchmarkThreads: Int? = null,
 )

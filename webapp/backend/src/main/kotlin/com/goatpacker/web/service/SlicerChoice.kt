@@ -1,6 +1,7 @@
 package com.goatpacker.web.service
 
 import com.fasterxml.jackson.databind.JsonNode
+import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.databind.node.ObjectNode
 import com.goatpacker.web.config.SlicerKind
 import com.goatpacker.web.dto.ProfileDto
@@ -54,6 +55,12 @@ object SlicerChoice {
         profile.put("slicer_path", LocalSlicer.runnerSlicerPath(kind))
         profile.path("slicers").path(kind).asText("").takeIf { it.isNotBlank() }?.let { profile.put("gui_flavour", it) }
         return true
+    }
+
+    /** Json снимка профиля под [slicer] (null — как есть): тот же текст, что воркер запишет в profile.json до своих подмен. */
+    fun snapshotJson(mapper: ObjectMapper, json: String, slicer: String?): String {
+        val node = mapper.readTree(json) as ObjectNode
+        return if (slicer != null && apply(node, slicer)) mapper.writeValueAsString(node) else json
     }
 
     private fun label(kind: String) = if (kind == SlicerKind.BAMBU) "Bambu Studio" else "OrcaSlicer"

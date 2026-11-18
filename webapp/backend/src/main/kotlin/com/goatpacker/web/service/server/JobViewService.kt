@@ -11,16 +11,13 @@ import com.goatpacker.web.dto.QueueJobDetailDto
 import com.goatpacker.web.dto.QueueJobPageDto
 import com.goatpacker.web.dto.QueueJobSummaryDto
 import com.goatpacker.web.dto.toPackParamsDto
-import com.goatpacker.web.entity.PlatformEntity
 import com.goatpacker.web.entity.QueueJobEntity
 import com.goatpacker.web.entity.QueueStatus
 import com.goatpacker.web.model.JobKind
 import com.goatpacker.web.model.JobStage
 import com.goatpacker.web.repository.ArtifactRepository
-import com.goatpacker.web.repository.PlatformRepository
 import com.goatpacker.web.repository.QueueJobRepository
 import com.goatpacker.web.repository.QueueJobSqlRepository
-import com.goatpacker.web.repository.WorkerRepository
 import com.goatpacker.web.service.CustomProfile
 import com.goatpacker.web.service.ProfileService
 import com.goatpacker.web.service.runner.CliErrorTranslator
@@ -30,29 +27,13 @@ import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Service
 
-/** Очередь для статуса: место, оценка ожидания (с) и её причина — для статуса задачи. */
-private data class WaitEstimate(val position: Long?, val seconds: Long?, val reason: String) {
-    /** Нижняя граница диапазона для пользователя. */
-    val fromSeconds: Long? get() = seconds?.div(RANGE_LOWER_DIVISOR)
-
-    /** Верхняя граница диапазона для пользователя. */
-    val toSeconds: Long? get() = seconds?.let { it * RANGE_UPPER_MULTIPLIER + RANGE_UPPER_PADDING_SECONDS }
-
-    private companion object {
-        const val RANGE_LOWER_DIVISOR = 2
-        const val RANGE_UPPER_MULTIPLIER = 2
-        const val RANGE_UPPER_PADDING_SECONDS = 10
-    }
-}
-
 /** Статусы задач для API: список, статус одной задачи и оценка ожидания. */
 @Service
 @Profile("server")
 class JobViewService(
     private val jobs: QueueJobRepository,
     private val artifacts: ArtifactRepository,
-    private val platform: PlatformRepository,
-    private val workers: WorkerRepository,
+    private val waits: QueueWaitEstimator,
     private val queueSql: QueueJobSqlRepository,
     private val access: JobAccessService,
     private val profiles: ProfileService,
@@ -114,23 +95,7 @@ class JobViewService(
     /** Место в очереди, оценка ожидания по медиане последних задач и причина оценки (или её отсутствия). */
     private fun waitEstimate(job: QueueJobEntity): WaitEstimate {
         val ahead = if (job.status in QueueStatus.WAITING) queueSql.waitingAhead(job.createdAt, job.id) else null
-        val config = platform.findById(PlatformEntity.PLATFORM_CONFIG_ID).orElseThrow()
-        val configured = if (config.paused) 0 else config.maxParallel
-        val slots = minOf(workers.sumFreshCapacity(WorkerNodeService.FRESH_SECONDS), configured)
-        val durations = queueSql.recentSuccessDurations(job.kind, job.profileId)
-        val running = jobs.countByStatusIn(QueueStatus.OCCUPYING_SLOT)
-        val median = durations.medianSeconds
-        val estimate = if (ahead != null && slots > 0 && durations.samples >= MIN_SAMPLES_FOR_ESTIMATE && median != null) {
-            (((ahead + running).toDouble() / slots) * median).toLong().coerceAtLeast(0)
-        } else {
-            null
-        }
-        val reason = when {
-            slots == 0 -> "Нет доступных исполнителей или очередь на паузе"
-            estimate == null -> "Недостаточно измерений для надёжной оценки"
-            else -> "Приблизительно по медиане последних задач; фактическое время может отличаться"
-        }
-        return WaitEstimate(ahead?.plus(1), estimate, reason)
+        return waits.estimate(waits.load(job.kind, job.profileId), ahead)
     }
 
     private fun errorOf(job: QueueJobEntity, debug: Boolean): String? =
@@ -169,7 +134,6 @@ class JobViewService(
 
     private companion object {
         const val JOBS_PAGE_SIZE = 20
-        const val MIN_SAMPLES_FOR_ESTIMATE = 5
         const val MAX_PUBLIC_ERROR_LENGTH = 500
     }
 }

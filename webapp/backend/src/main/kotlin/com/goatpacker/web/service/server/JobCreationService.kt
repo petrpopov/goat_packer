@@ -190,8 +190,8 @@ class JobCreationService(
         } ?: profiles.require(request.profileId).let { it.dto to Files.readString(it.file) }
         // Слайсер STL-задачи — в снимок: по нему воркер берёт образ, source_project штампует проект.
         val slicer = SlicerChoice.resolve(profile.first, request.slicer, input.isStl)
-        val node = mapper.readTree(profile.second) as ObjectNode
-        val snapshot = if (slicer != null && SlicerChoice.apply(node, slicer)) mapper.writeValueAsString(node) else profile.second
+        val snapshot = SlicerChoice.snapshotJson(mapper, profile.second, slicer)
+        val node = mapper.readTree(snapshot) as ObjectNode
         // Принтер без пресета машины (orca_machine) из STL не собрать — отказ сразу, а не в воркере.
         if (input.isStl) {
             StlInputs.printerArgs(node)

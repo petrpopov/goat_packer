@@ -18,6 +18,7 @@ import com.goatpacker.web.service.runner.NativeLauncher
 import com.goatpacker.web.service.server.JobExecutionService
 import com.goatpacker.web.service.server.ProbeCacheService
 import com.goatpacker.web.service.server.QueueWorker
+import com.goatpacker.web.service.server.WorkerBenchmark
 import com.goatpacker.web.service.server.WorkerJobProcessor
 import com.goatpacker.web.service.server.WorkerNodeService
 import jakarta.servlet.http.Cookie
@@ -225,6 +226,7 @@ abstract class ServerIntegrationTestBase {
         nodeService,
         WorkerJobProcessor(execution, blobs, gc, store, runner, launcher, app, props, json, probeCache),
         launcher,
+        WorkerBenchmark(launcher, nodeService, app, json),
         app,
         props,
     )

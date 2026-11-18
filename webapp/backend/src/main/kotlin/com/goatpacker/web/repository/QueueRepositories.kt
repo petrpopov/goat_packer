@@ -95,13 +95,35 @@ interface WorkerRepository : JpaRepository<WorkerEntity, String> {
 
     fun countByIdAndBootId(id: String, bootId: String): Long
 
+    /** Измеренные калибровочные секунды исполнителей, подавших признак жизни не позже [freshSeconds] секунд назад. */
+    @Query(
+        "select benchmark_seconds from worker_nodes where benchmark_seconds is not null and last_seen_at>now()-(:freshSeconds * interval '1 second')",
+        nativeQuery = true,
+    )
+    fun findFreshBenchmarkSeconds(@Param("freshSeconds") freshSeconds: Int): List<Double>
+
+    /** Записывает калибровку текущей загрузки исполнителя; перезапуск ([register]) её сбрасывает: образ мог смениться. */
+    @Transactional
+    @Modifying
+    @Query(
+        "update worker_nodes set benchmark_seconds=:seconds,benchmark_threads=:threads where id=:id and boot_id=:bootId",
+        nativeQuery = true,
+    )
+    fun storeBenchmark(
+        @Param("id") id: String,
+        @Param("bootId") bootId: String,
+        @Param("seconds") seconds: Double,
+        @Param("threads") threads: Int,
+    ): Int
+
     /** Регистрирует новую загрузку исполнителя: ёмкость 0, пока старые процессы не подтверждены остановленными. */
     @Transactional
     @Modifying
     @Query(
         """insert into worker_nodes(id,boot_id,cpu_limit,memory_limit_bytes,capacity,active_count,last_seen_at,mode,host_id)
            values (:id,:bootId,0,0,0,0,now(),:mode,:hostId)
-           on conflict(id) do update set boot_id=excluded.boot_id,capacity=0,last_seen_at=now(),host_id=excluded.host_id""",
+           on conflict(id) do update set boot_id=excluded.boot_id,capacity=0,last_seen_at=now(),host_id=excluded.host_id,
+           benchmark_seconds=null,benchmark_threads=null""",
         nativeQuery = true,
     )
     fun register(

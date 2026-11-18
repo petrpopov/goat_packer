@@ -62,4 +62,11 @@ class SlicerChoiceTest {
         assertEquals("/opt/slicers/orca/AppRun", node["slicer_path"].asText())
         assertEquals("orca-2.4", node["gui_flavour"].asText())
     }
+
+    @Test
+    fun `снимок профиля без выбора и с выбором умолчания — исходный текст байт в байт`() {
+        assertEquals(bambuPrinter, SlicerChoice.snapshotJson(mapper, bambuPrinter, null))
+        assertEquals(bambuPrinter, SlicerChoice.snapshotJson(mapper, bambuPrinter, "bambu"))
+        assertEquals("orca", mapper.readTree(SlicerChoice.snapshotJson(mapper, bambuPrinter, "orca"))["slicer_kind"].asText())
+    }
 }

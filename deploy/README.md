@@ -207,6 +207,15 @@ Gateway сохраняет внешний порт в X-Forwarded-Port, пере
 хранилищу только на чтение, без изменения Host и пути, поэтому подпись S3 сходится. Отдельное имя
 или порт для файлов не нужны.
 
+Локальный расчёт в браузере (пакер в WASM с потоками) требует cross-origin isolation: gateway отдаёт
+`Cross-Origin-Opener-Policy: same-origin` и `Cross-Origin-Embedder-Policy: require-corp`, а CSP
+`script-src` содержит `'wasm-unsafe-eval'`. `location /goat/` имеет свой `add_header` и потому не
+наследует серверные: там отдельно стоит `Cross-Origin-Resource-Policy: same-origin`. Всё, что грузит
+приложение, должно быть same-origin (чужой ресурс без CORP/CORS при `require-corp` не загрузится).
+Те же COOP/COEP заданы в `server.headers`/`preview.headers` Vite (`webapp/frontend/vite.config.ts`).
+Воркер при старте один раз прогоняет `colored_3mf_packer --benchmark` в тех же образе, CPU и
+`RAYON_NUM_THREADS`, что и задачи (`worker_nodes.benchmark_seconds`); сбой прогона воркер не роняет.
+
 ### Параметры
 
 Основные env: `WORKER_CPUS`, `WORKER_MEMORY_MIB`, `EXECUTION_CPU_BUDGET`,

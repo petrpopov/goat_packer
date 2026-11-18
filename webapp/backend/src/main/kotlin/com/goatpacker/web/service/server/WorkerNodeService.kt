@@ -3,9 +3,11 @@ package com.goatpacker.web.service.server
 import com.goatpacker.web.config.PlatformProperties
 import com.goatpacker.web.entity.QueueStatus
 import com.goatpacker.web.entity.WorkerEntity
+import com.goatpacker.web.model.PackerBenchmark
 import com.goatpacker.web.repository.PlatformRepository
 import com.goatpacker.web.repository.QueueJobRepository
 import com.goatpacker.web.repository.WorkerRepository
+import com.goatpacker.web.util.median
 import org.springframework.context.annotation.Profile
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -50,6 +52,16 @@ class WorkerNodeService(
         platform.lockForUpdate()
         return workers.pulse(node.id, node.bootId, node.cpuLimit, node.memoryLimitBytes, node.capacity, node.activeCount) == 1
     }
+
+    /** Калибровка текущей загрузки исполнителя; живёт до его перезапуска и переживает признаки жизни ([pulse] её не трогает). */
+    @Transactional
+    fun storeBenchmark(workerId: String, bootId: String, benchmark: PackerBenchmark) {
+        workers.storeBenchmark(workerId, bootId, benchmark.seconds, benchmark.threads)
+    }
+
+    /** Медиана калибровки живых исполнителей: оценка «сервер быстрее или этот компьютер»; null — никто не измерен. */
+    @Transactional(readOnly = true)
+    fun medianBenchmarkSeconds(): Double? = workers.findFreshBenchmarkSeconds(FRESH_SECONDS).median()
 
     /** Штатная остановка: ёмкость обнуляется и исполнитель сразу считается пропавшим. */
     @Transactional
