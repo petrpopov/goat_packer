@@ -46,11 +46,7 @@ impl ZoneArea {
                 material_inset_mm,
                 support_clip_mm,
             } => {
-                let clip = if kind.is_support() {
-                    *support_clip_mm
-                } else {
-                    [0.0; 4]
-                };
+                let clip = if kind.is_support() { *support_clip_mm } else { [0.0; 4] };
                 Some(Rect::new(
                     inside.min_x - clip[0] + material_inset_mm,
                     inside.min_y - clip[1] + material_inset_mm,

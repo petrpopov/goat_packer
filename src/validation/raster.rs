@@ -175,12 +175,7 @@ impl<'a> RasterValidator<'a> {
         slots.dedup();
         let checkers = slots
             .par_iter()
-            .map(|&slot| {
-                (
-                    slot,
-                    ZoneChecker::new(&self.cache[slot].masks, zones, &self.grid),
-                )
-            })
+            .map(|&slot| (slot, ZoneChecker::new(&self.cache[slot].masks, zones, &self.grid)))
             .collect();
         ExtraZones { checkers }
     }

@@ -15,13 +15,13 @@ use serde::Serialize;
 use crate::AppResult;
 use crate::args::SupportSource;
 use crate::gaps::{GapVariant, OwnGap, floor_warning};
+use crate::orientation::OrientationReport;
 use crate::job::Job;
 use crate::margins::{DELTA_BAND_MM, DELTA_FIRST_LAYER_MM};
-use crate::model::ClassSummary;
 use crate::order::Canonical;
-use crate::orientation::OrientationReport;
 use crate::pack_cache;
 use crate::plan::{MemberResult, PackState};
+use crate::model::ClassSummary;
 use crate::source::paint_attribute_count;
 
 #[derive(Debug, Serialize)]
@@ -220,10 +220,7 @@ impl ColoredPackReport {
             warnings: crate::job::flavour_warning(args, &job.flavour)
                 .into_iter()
                 .chain(floor_warning(args.foreign_gap_floor))
-                .chain(fallback_warning(
-                    args.support_source,
-                    &summary.support_source,
-                ))
+                .chain(fallback_warning(args.support_source, &summary.support_source))
                 .collect(),
             class_counts,
             member: summary.member.clone(),
@@ -249,10 +246,7 @@ fn tower_report(anchor: Option<Point>, spec: Option<&TowerSpec>) -> Option<Tower
     let (anchor, spec) = (anchor?, spec?);
     Some(TowerReport {
         anchor,
-        size: [
-            spec.body.max_x - spec.body.min_x,
-            spec.body.max_y - spec.body.min_y,
-        ],
+        size: [spec.body.max_x - spec.body.min_x, spec.body.max_y - spec.body.min_y],
         brim_mm: spec.brim_l0_mm,
         chamfer_rings: spec.chamfer.len(),
         source: "probe+model",
@@ -287,19 +281,10 @@ pub fn write_state(job: &Job, state: &PackState) -> AppResult<PathBuf> {
 
 /// Writes the report and tells the operator where everything is.
 pub fn write_report(job: &Job, report: &ColoredPackReport) -> AppResult<()> {
-    progress::stage(
-        Stage::Writing,
-        "writing the verification report...",
-        None,
-        None,
-    );
+    progress::stage(Stage::Writing, "writing the verification report...", None, None);
     let path = report_path(job);
     fs::write(&path, serde_json::to_vec_pretty(report)?)?;
-    let verified = if report.final_sliced {
-        "verified by slicing"
-    } else {
-        "without slicing the plate"
-    };
+    let verified = if report.final_sliced { "verified by slicing" } else { "without slicing the plate" };
     println!(
         "packed {} colored objects {verified}; wrote {}\nreport: {}",
         report.object_count,
@@ -320,16 +305,20 @@ pub fn write_report(job: &Job, report: &ColoredPackReport) -> AppResult<()> {
 
 /// The margins the plan's supports were grown by (the first class's: every class shares them).
 fn margins_of(state: &PackState) -> Margins {
-    state.plan.prints.first().map_or(
-        Margins {
-            first_layer: DELTA_FIRST_LAYER_MM,
-            bands: DELTA_BAND_MM,
-        },
-        |print| Margins {
-            first_layer: print.provenance.margins.first_layer_mm,
-            bands: print.provenance.margins.band_mm,
-        },
-    )
+    state
+        .plan
+        .prints
+        .first()
+        .map_or(
+            Margins {
+                first_layer: DELTA_FIRST_LAYER_MM,
+                bands: DELTA_BAND_MM,
+            },
+            |print| Margins {
+                first_layer: print.provenance.margins.first_layer_mm,
+                bands: print.provenance.margins.band_mm,
+            },
+        )
 }
 
 /// `Auto` that ended in probes: the model refused the project (the log names the setting).

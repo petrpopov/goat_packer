@@ -110,8 +110,8 @@ mod tests {
     use super::*;
     use crate::args::Layout;
     use crate::pack_steps::ladder;
-    use crate::test_support::{test_job, test_plan};
     use goat_packer::pack::DEFAULT_MEMBERS;
+    use crate::test_support::{test_job, test_plan};
 
     fn refuse() -> Result<PackOutcome, String> {
         Err("packed instead of read from the cache".to_owned())
@@ -128,19 +128,9 @@ mod tests {
             resolutions: ladder(&job.args),
             ..plan.options(&job.args)
         };
-        let second = cached(
-            job.args.cache_dir.as_deref(),
-            &plan,
-            &options,
-            &DEFAULT_MEMBERS,
-            refuse,
-        )
-        .unwrap();
+        let second = cached(job.args.cache_dir.as_deref(), &plan, &options, &DEFAULT_MEMBERS, refuse).unwrap();
         assert!(!first.placements.is_empty());
-        assert_eq!(
-            serde_json::to_value(&first).unwrap(),
-            serde_json::to_value(&second).unwrap()
-        );
+        assert_eq!(serde_json::to_value(&first).unwrap(), serde_json::to_value(&second).unwrap());
         assert_eq!(first.levels, second.levels);
     }
 
@@ -164,16 +154,7 @@ mod tests {
             ..options.clone()
         };
         assert!(cached(cache, &plan, &wider, &DEFAULT_MEMBERS, refuse).is_err());
-        assert!(
-            cached(
-                cache,
-                &test_plan(&job, 1),
-                &options,
-                &DEFAULT_MEMBERS,
-                refuse
-            )
-            .is_err()
-        );
+        assert!(cached(cache, &test_plan(&job, 1), &options, &DEFAULT_MEMBERS, refuse).is_err());
     }
 
     #[test]
@@ -182,11 +163,7 @@ mod tests {
         let job = test_job(dir.path());
         let outcome = test_plan(&job, 1).pack(&job.args).unwrap();
         store(dir.path(), "aaaa", &outcome).unwrap();
-        fs::rename(
-            entry_path(dir.path(), "aaaa"),
-            entry_path(dir.path(), "bbbb"),
-        )
-        .unwrap();
+        fs::rename(entry_path(dir.path(), "aaaa"), entry_path(dir.path(), "bbbb")).unwrap();
         assert!(load(dir.path(), "bbbb").is_none());
     }
 }

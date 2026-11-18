@@ -143,8 +143,7 @@ pub fn merge_layer(
     let count = ordered.len();
     let buckets = class.buckets(stage, count);
     let test = pair::PairTest::new(stage, layer, class.overlap.erosion_mm());
-    let merge =
-        |destination: &pair::Keyed, source: &pair::Keyed| test.try_merge(destination, source);
+    let merge = |destination: &pair::Keyed, source: &pair::Keyed| test.try_merge(destination, source);
     let merged = merge_rounds(ordered, buckets, &merge);
     (
         merged.into_iter().map(|keyed| keyed.moved).collect(),

@@ -100,10 +100,7 @@ pub fn assemble_project(
             let footprint = footprint_of(options)?;
             let center = embedded_mesh::stl_xy_center(&options.stl_path)
                 .map_err(|error| format!("cannot read {:?}: {error}", options.stl_path))?;
-            (
-                placed_polygons(&footprint.loops, &options.placements),
-                center,
-            )
+            (placed_polygons(&footprint.loops, &options.placements), center)
         }
     };
     // Contract 3: the source item's z translation becomes the clones' item z offset, keeping

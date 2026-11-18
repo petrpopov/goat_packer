@@ -88,11 +88,7 @@ fn hull_measures(points: &[Point], ball: &Ball) -> Option<(f64, f64)> {
     if let Some(hull) = convex_hull(points) {
         let n = hull.len();
         let edges = (0..n).map(|i| (hull[i], hull[(i + 1) % n]));
-        let area = edges
-            .clone()
-            .map(|(p, q)| p.x * q.y - q.x * p.y)
-            .sum::<f64>()
-            / 2.0;
+        let area = edges.clone().map(|(p, q)| p.x * q.y - q.x * p.y).sum::<f64>() / 2.0;
         let perimeter = edges.map(|(p, q)| ball.norm((q.x - p.x, q.y - p.y))).sum();
         return Some((area.abs(), perimeter));
     }

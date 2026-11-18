@@ -161,10 +161,7 @@ impl Spheres {
     /// The spheres of `tree` renumbered from 0 in its order, and the fingerprint of all an
     /// update reads of them.
     pub fn alone(&self, tree: &[usize]) -> (u128, Vec<Sphere>) {
-        let local = |id: usize| {
-            tree.binary_search(&id)
-                .expect("a linked sphere is in its tree")
-        };
+        let local = |id: usize| tree.binary_search(&id).expect("a linked sphere is in its tree");
         let mut key = Fingerprint::new(TREE_KEY);
         let spheres: Vec<Sphere> = tree
             .iter()

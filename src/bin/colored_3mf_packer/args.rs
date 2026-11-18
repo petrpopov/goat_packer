@@ -13,7 +13,9 @@ use goat_packer::{
 };
 
 use crate::AppResult;
-use crate::gaps::{DEFAULT_FOREIGN_GAPS, check_ladder, parse_foreign_gaps, parse_foreign_pair};
+use crate::gaps::{
+    DEFAULT_FOREIGN_GAPS, check_ladder, parse_foreign_gaps, parse_foreign_pair,
+};
 
 /// Default `--rotations`: every goat prints one realization per rotation class, and the
 /// half-turn class lets neighbours interlock (design §14 Q13).
@@ -91,12 +93,7 @@ impl Layout {
 }
 
 /// The regular members, in the portfolio's run order.
-const GRID_MEMBERS: [Member; 4] = [
-    Member::Rows,
-    Member::Lattice,
-    Member::DoubleLattice,
-    Member::TwoBlock,
-];
+const GRID_MEMBERS: [Member; 4] = [Member::Rows, Member::Lattice, Member::DoubleLattice, Member::TwoBlock];
 
 /// The turn of the whole plate (`--orientation`): every rotation class turned alike.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -255,11 +252,7 @@ fn parse_time_value(
     let parsed: f64 = value
         .parse()
         .map_err(|error| format!("invalid value for {option}: {value} ({error})"))?;
-    let above_min = if min_exclusive {
-        parsed > min
-    } else {
-        parsed >= min
-    };
+    let above_min = if min_exclusive { parsed > min } else { parsed >= min };
     if !parsed.is_finite() || !above_min || parsed > max {
         let low = if min_exclusive { "(" } else { "[" };
         return Err(format!("{option} must be in {low}{min}, {max}]; got {value}").into());
@@ -368,9 +361,7 @@ pub fn parse_args_from(mut args: impl Iterator<Item = String>) -> AppResult<Args
                     // `search`: the name before 2026-11-17, still in saved webapp jobs.
                     "dense" | "search" => Layout::Dense,
                     "grid" => Layout::Grid,
-                    other => {
-                        return Err(format!("--layout must be dense or grid; got {other}").into());
-                    }
+                    other => return Err(format!("--layout must be dense or grid; got {other}").into()),
                 }
             }
             "--rotations" => rotations = parse_rotations(&value)?,
@@ -409,18 +400,12 @@ pub fn parse_args_from(mut args: impl Iterator<Item = String>) -> AppResult<Args
                     Some(parse_time_value(&option, &value, 0.0, f64::INFINITY, true)?);
             }
             "--change-seconds" => {
-                time.change_seconds = Some(parse_time_value(
-                    &option,
-                    &value,
-                    0.0,
-                    MAX_CHANGE_SECONDS,
-                    false,
-                )?);
+                time.change_seconds =
+                    Some(parse_time_value(&option, &value, 0.0, MAX_CHANGE_SECONDS, false)?);
                 time.ams_correction = true;
             }
             "--time-margin-pct" => {
-                time.margin_pct =
-                    parse_time_value(&option, &value, 0.0, MAX_TIME_MARGIN_PCT, false)?;
+                time.margin_pct = parse_time_value(&option, &value, 0.0, MAX_TIME_MARGIN_PCT, false)?;
             }
             "--prep-min" => {
                 time.prep_min = parse_time_value(&option, &value, 0.0, f64::INFINITY, false)?;
@@ -439,13 +424,8 @@ pub fn parse_args_from(mut args: impl Iterator<Item = String>) -> AppResult<Args
                 slicer = Some(value);
             }
             "--support-overlap-mm" => {
-                support_overlap_mm = Some(parse_time_value(
-                    &option,
-                    &value,
-                    0.0,
-                    f64::INFINITY,
-                    false,
-                )?);
+                support_overlap_mm =
+                    Some(parse_time_value(&option, &value, 0.0, f64::INFINITY, false)?);
             }
             _ => return Err(format!("unknown option: {option}").into()),
         }
@@ -578,14 +558,7 @@ mod tests {
         parse_args_from(list.iter().map(|item| (*item).to_owned()))
     }
 
-    const REQUIRED: [&str; 6] = [
-        "--source",
-        "s.3mf",
-        "--profile",
-        "p.json",
-        "--output",
-        "o.3mf",
-    ];
+    const REQUIRED: [&str; 6] = ["--source", "s.3mf", "--profile", "p.json", "--output", "o.3mf"];
 
     fn parse_with(extra: &[&str]) -> AppResult<Args> {
         let mut list = REQUIRED.to_vec();
@@ -596,41 +569,22 @@ mod tests {
     #[test]
     fn slicer_is_optional_and_one_of_the_runner_kinds() {
         assert_eq!(parse(&REQUIRED).unwrap().slicer, None);
-        assert_eq!(
-            parse_with(&["--slicer", "orca"]).unwrap().slicer.as_deref(),
-            Some("orca")
-        );
-        assert_eq!(
-            parse_with(&["--slicer", "bambu"])
-                .unwrap()
-                .slicer
-                .as_deref(),
-            Some("bambu")
-        );
+        assert_eq!(parse_with(&["--slicer", "orca"]).unwrap().slicer.as_deref(), Some("orca"));
+        assert_eq!(parse_with(&["--slicer", "bambu"]).unwrap().slicer.as_deref(), Some("bambu"));
         assert!(parse_with(&["--slicer", "prusa"]).is_err());
     }
 
     #[test]
     fn keep_own_gap_is_a_valueless_switch_off_by_default() {
         assert!(!parse(&REQUIRED).unwrap().keep_own_gap);
-        assert!(
-            parse_with(&["--keep-own-gap", "--attempts", "3"])
-                .unwrap()
-                .keep_own_gap
-        );
+        assert!(parse_with(&["--keep-own-gap", "--attempts", "3"]).unwrap().keep_own_gap);
     }
 
     #[test]
     fn the_tower_is_forced_to_20_mm_unless_kept_or_given() {
         assert_eq!(parse(&REQUIRED).unwrap().tower_width, Some(20.0));
-        assert_eq!(
-            parse_with(&["--tower-width", "12.5"]).unwrap().tower_width,
-            Some(12.5)
-        );
-        assert_eq!(
-            parse_with(&["--tower-width", "keep"]).unwrap().tower_width,
-            None
-        );
+        assert_eq!(parse_with(&["--tower-width", "12.5"]).unwrap().tower_width, Some(12.5));
+        assert_eq!(parse_with(&["--tower-width", "keep"]).unwrap().tower_width, None);
         assert!(parse_with(&["--tower-width", "2"]).is_err());
         assert!(parse_with(&["--tower-width", "wide"]).is_err());
     }
@@ -648,15 +602,8 @@ mod tests {
     #[test]
     fn time_options_parse_including_valueless_ams_flag() {
         let args = parse_with(&[
-            "--time-window-hours",
-            "12",
-            "--ams-correction",
-            "--time-margin-pct",
-            "15",
-            "--prep-min",
-            "5",
-            "--clearance",
-            "0.9",
+            "--time-window-hours", "12", "--ams-correction", "--time-margin-pct", "15",
+            "--prep-min", "5", "--clearance", "0.9",
         ])
         .unwrap();
         assert_eq!(args.time.window_hours, Some(12.0));
@@ -670,15 +617,11 @@ mod tests {
     fn support_overlap_defaults_to_unlimited_and_rejects_negatives() {
         assert_eq!(parse(&REQUIRED).unwrap().support_overlap_mm, None);
         assert_eq!(
-            parse_with(&["--support-overlap-mm", "0"])
-                .unwrap()
-                .support_overlap_mm,
+            parse_with(&["--support-overlap-mm", "0"]).unwrap().support_overlap_mm,
             Some(0.0)
         );
         assert_eq!(
-            parse_with(&["--support-overlap-mm", "1.5"])
-                .unwrap()
-                .support_overlap_mm,
+            parse_with(&["--support-overlap-mm", "1.5"]).unwrap().support_overlap_mm,
             Some(1.5)
         );
         for bad in ["-0.5", "NaN", "inf", "x"] {
@@ -699,8 +642,7 @@ mod tests {
         assert!(parse_with(&["--resolutions", ""]).is_err());
         let fast = parse_with(&["--precision", "fast"]).unwrap();
         assert_eq!(fast.resolutions, vec![0.25]);
-        let fast_ladder =
-            parse_with(&["--precision", "fast", "--resolutions", "0.25,0.2"]).unwrap();
+        let fast_ladder = parse_with(&["--precision", "fast", "--resolutions", "0.25,0.2"]).unwrap();
         assert_eq!(fast_ladder.resolutions, vec![0.25, 0.2]);
     }
 
@@ -714,14 +656,8 @@ mod tests {
         assert_eq!(
             args.foreign_gaps,
             vec![
-                ForeignGaps {
-                    base_mm: 0.0,
-                    band_mm: 0.5
-                },
-                ForeignGaps {
-                    base_mm: 0.1,
-                    band_mm: 0.7
-                }
+                ForeignGaps { base_mm: 0.0, band_mm: 0.5 },
+                ForeignGaps { base_mm: 0.1, band_mm: 0.7 }
             ]
         );
         assert!(parse_with(&["--foreign-gaps", "x"]).is_err());
@@ -732,27 +668,11 @@ mod tests {
     fn a_rung_below_the_floor_needs_the_floor_flag_in_either_order() {
         assert!(parse_with(&["--foreign-gaps", "0:0.25,0:0.5"]).is_err());
         for order in [
-            [
-                "--foreign-gaps",
-                "0:0.25,0:0.5",
-                "--foreign-gap-floor",
-                "0:0.25",
-            ],
-            [
-                "--foreign-gap-floor",
-                "0:0.25",
-                "--foreign-gaps",
-                "0:0.25,0:0.5",
-            ],
+            ["--foreign-gaps", "0:0.25,0:0.5", "--foreign-gap-floor", "0:0.25"],
+            ["--foreign-gap-floor", "0:0.25", "--foreign-gaps", "0:0.25,0:0.5"],
         ] {
             let args = parse_with(&order).unwrap();
-            assert_eq!(
-                args.foreign_gap_floor,
-                ForeignGaps {
-                    base_mm: 0.0,
-                    band_mm: 0.25
-                }
-            );
+            assert_eq!(args.foreign_gap_floor, ForeignGaps { base_mm: 0.0, band_mm: 0.25 });
             assert_eq!(args.foreign_gaps.len(), 2);
         }
         assert!(parse_with(&["--foreign-gap-floor", "-1"]).is_err());
@@ -767,25 +687,14 @@ mod tests {
         assert_eq!(defaults.cache_dir, None);
         assert!(parse_with(&["--verify"]).unwrap().verify);
         // The switches that did nothing are gone.
-        for gone in [
-            &["--no-final-slice"][..],
-            &["--seed", "1"],
-            &["--candidates", "1"],
-            &["--stall", "0"],
-            &["--angle-step", "2"],
-        ] {
+        for gone in [&["--no-final-slice"][..], &["--seed", "1"], &["--candidates", "1"], &["--stall", "0"], &["--angle-step", "2"]] {
             assert!(parse_with(gone).is_err(), "{gone:?}");
         }
         assert_eq!(
-            parse_with(&["--finish-state", "out.state.json"])
-                .unwrap()
-                .finish_state,
+            parse_with(&["--finish-state", "out.state.json"]).unwrap().finish_state,
             Some(PathBuf::from("out.state.json"))
         );
-        assert_eq!(
-            parse_with(&["--rotations", "0, 90,-90"]).unwrap().rotations,
-            vec![0.0, 90.0, 270.0]
-        );
+        assert_eq!(parse_with(&["--rotations", "0, 90,-90"]).unwrap().rotations, vec![0.0, 90.0, 270.0]);
         assert_eq!(
             parse_with(&["--cache-dir", "c"]).unwrap().cache_dir,
             Some(PathBuf::from("c"))
@@ -799,10 +708,7 @@ mod tests {
     #[test]
     fn the_layout_picks_every_method_or_the_regular_ones() {
         assert_eq!(parse(&REQUIRED).unwrap().layout, Layout::Dense);
-        assert_eq!(
-            parse_with(&["--layout", "search"]).unwrap().layout,
-            Layout::Dense
-        );
+        assert_eq!(parse_with(&["--layout", "search"]).unwrap().layout, Layout::Dense);
         let grid = parse_with(&["--layout", "grid"]).unwrap().layout;
         assert_eq!(grid, Layout::Grid);
         assert!(grid.members().iter().all(|m| m.is_regular()));
@@ -820,12 +726,7 @@ mod tests {
         let auto = parse_with(&["--orientation", "auto", "--rotations", "10,190"]).unwrap();
         assert_eq!(auto.orientation, Orientation::Auto);
         assert_eq!(auto.rotations, vec![10.0, 190.0]);
-        assert_eq!(
-            parse_with(&["--prefer-regular", "2"])
-                .unwrap()
-                .prefer_regular,
-            2
-        );
+        assert_eq!(parse_with(&["--prefer-regular", "2"]).unwrap().prefer_regular, 2);
         for bad in ["", "x", "inf"] {
             assert!(parse_with(&["--orientation", bad]).is_err(), "{bad:?}");
         }
@@ -836,12 +737,7 @@ mod tests {
     fn centre_out_only_with_a_window_and_without_no_centre() {
         assert!(!parse(&REQUIRED).unwrap().time.centre_out());
         assert!(!parse_with(&["--no-centre"]).unwrap().time.centre_out());
-        assert!(
-            parse_with(&["--time-window-hours", "12"])
-                .unwrap()
-                .time
-                .centre_out()
-        );
+        assert!(parse_with(&["--time-window-hours", "12"]).unwrap().time.centre_out());
         let opted_out = parse_with(&["--no-centre", "--time-window-hours", "12"]).unwrap();
         assert!(opted_out.time.no_centre);
         assert!(!opted_out.time.centre_out());
@@ -876,9 +772,7 @@ mod tests {
         profile.filament_change_seconds = Some(95.0);
         let off = parse(&REQUIRED).unwrap().time;
         assert_eq!(off.correction(&profile).real_change_s, None);
-        let on = parse_with(&["--ams-correction", "--prep-min", "2"])
-            .unwrap()
-            .time;
+        let on = parse_with(&["--ams-correction", "--prep-min", "2"]).unwrap().time;
         let correction = on.correction(&profile);
         assert_eq!(correction.real_change_s, Some(95.0));
         assert_eq!(correction.prep_s, 120.0);

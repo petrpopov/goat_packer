@@ -55,9 +55,9 @@ pub mod plate_preview;
 pub mod polygon_ops;
 pub mod print_time;
 pub mod process_output;
+pub mod project_settings_edit;
 pub mod progress;
 pub mod project_application;
-pub mod project_settings_edit;
 pub mod purge_detect;
 pub mod scheduler;
 pub mod slicer_cli;
@@ -72,8 +72,7 @@ pub use footprint::{
 };
 pub use gcode_footprint::{
     SlicedObject, all_realizations_from_gcode, first_layer_footprint, first_layer_footprint_of,
-    realization_from_gcode, realizations_from_gcode, support_interface_loops,
-    support_interface_loops_of,
+    realization_from_gcode, realizations_from_gcode, support_interface_loops, support_interface_loops_of,
 };
 pub use geometry::{
     Point, Rect, axis_aligned_line_keepout, grow_beyond, loops_touch_rect, point_in_footprint,

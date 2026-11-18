@@ -2,11 +2,7 @@
 //! depends on, so a hit is the very data the slicer would give again (up to its own run-to-run
 //! variation, which is why the probe is a union of several runs in the first place).
 
-use std::{
-    fs,
-    path::{Path, PathBuf},
-    time::UNIX_EPOCH,
-};
+use std::{fs, path::{Path, PathBuf}, time::UNIX_EPOCH};
 
 use goat_packer::{Point, embedded_mesh::ObjectMesh};
 use sha2::{Digest, Sha256};
@@ -26,12 +22,7 @@ pub fn cache_key(job: &Job, rotation_deg: f64, centre: Point) -> String {
     let mut hash = Sha256::new();
     hash.update(MODEL_VERSION.to_le_bytes());
     hash_mesh(&mut hash, &job.mesh);
-    for value in job
-        .frame
-        .source
-        .iter()
-        .chain(&[job.frame.origin.0, job.frame.origin.1])
-    {
+    for value in job.frame.source.iter().chain(&[job.frame.origin.0, job.frame.origin.1]) {
         hash.update(value.to_le_bytes());
     }
     hash_bytes(&mut hash, &settings_identity(&job.settings_bytes));
@@ -42,10 +33,7 @@ pub fn cache_key(job: &Job, rotation_deg: f64, centre: Point) -> String {
         hash.update(job.own_gap.first_layer_mm.to_le_bytes());
     }
     hash_bytes(&mut hash, job.profile.slicer_path.as_bytes());
-    hash_bytes(
-        &mut hash,
-        slicer_fingerprint(&job.profile.slicer_path).as_bytes(),
-    );
+    hash_bytes(&mut hash, slicer_fingerprint(&job.profile.slicer_path).as_bytes());
     hash.update([u8::from(job.profile.blank_start_gcode_for_cli)]);
     for value in [rotation_deg, centre.x, centre.y] {
         hash.update(value.to_le_bytes());
@@ -158,12 +146,9 @@ mod tests {
 
     #[test]
     fn settings_identity_ignores_key_order_and_the_saving_gui_version() {
-        let saved =
-            br#"{"version":"02.08.02.61","layer_height":"0.28","support_type":"tree(auto)"}"#;
-        let resaved =
-            br#"{"support_type":"tree(auto)","layer_height":"0.28","version":"02.09.00.10"}"#;
-        let changed =
-            br#"{"support_type":"tree(auto)","layer_height":"0.2","version":"02.08.02.61"}"#;
+        let saved = br#"{"version":"02.08.02.61","layer_height":"0.28","support_type":"tree(auto)"}"#;
+        let resaved = br#"{"support_type":"tree(auto)","layer_height":"0.28","version":"02.09.00.10"}"#;
+        let changed = br#"{"support_type":"tree(auto)","layer_height":"0.2","version":"02.08.02.61"}"#;
         assert_eq!(settings_identity(saved), settings_identity(resaved));
         assert_ne!(settings_identity(saved), settings_identity(changed));
         assert_eq!(settings_identity(b"not json"), b"not json".to_vec());
@@ -172,10 +157,7 @@ mod tests {
     #[test]
     fn a_stored_probe_comes_back_and_another_key_misses() {
         let dir = tempfile::tempdir().unwrap();
-        let probe = ClassProbe {
-            runs: 3,
-            ..ClassProbe::default()
-        };
+        let probe = ClassProbe { runs: 3, ..ClassProbe::default() };
         store(dir.path(), "abc", &probe).unwrap();
         assert_eq!(load(dir.path(), "abc").unwrap().runs, 3);
         assert!(load(dir.path(), "abd").is_none());

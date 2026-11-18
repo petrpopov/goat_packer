@@ -108,16 +108,9 @@ mod tests {
 
     #[test]
     fn only_a_refusal_of_the_model_falls_back_to_probes() {
-        let boxed =
-            |error: SupportError| -> Box<dyn std::error::Error + Send + Sync> { Box::new(error) };
-        assert!(refused(&*boxed(SupportError::unsupported(
-            "raft_layers",
-            "2",
-            "rafts"
-        ))));
-        assert!(!refused(&*boxed(SupportError::Invalid(
-            "broken mesh".to_owned()
-        ))));
+        let boxed = |error: SupportError| -> Box<dyn std::error::Error + Send + Sync> { Box::new(error) };
+        assert!(refused(&*boxed(SupportError::unsupported("raft_layers", "2", "rafts"))));
+        assert!(!refused(&*boxed(SupportError::Invalid("broken mesh".to_owned()))));
         let other: Box<dyn std::error::Error + Send + Sync> = "slicer missing".into();
         assert!(!refused(&*other));
     }

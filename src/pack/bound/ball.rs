@@ -205,11 +205,7 @@ mod tests {
         // Offsets |d| <= 9 collide, so the open square (-10, 10)^2 is the largest ball.
         let ball = inscribed_ball(&square_region(9)).expect("ball");
         for corner in [(10.0, 10.0), (-10.0, 10.0), (10.0, -10.0)] {
-            assert!(
-                (ball.norm(corner) - 1.0).abs() < 0.03,
-                "{corner:?} {}",
-                ball.norm(corner)
-            );
+            assert!((ball.norm(corner) - 1.0).abs() < 0.03, "{corner:?} {}", ball.norm(corner));
         }
         assert!((ball.norm((10.0, 0.0)) - 1.0).abs() < 0.03);
         assert!(ball.violations(&square_region(9)).is_empty());

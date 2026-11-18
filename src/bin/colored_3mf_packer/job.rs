@@ -90,10 +90,7 @@ impl Job {
             .tower_width
             .is_some_and(|width| force_tower_shape(&mut settings_value, build, width));
         if tower_forced {
-            eprintln!(
-                "{}",
-                tower_note(build, args.tower_width.unwrap_or_default())
-            );
+            eprintln!("{}", tower_note(build, args.tower_width.unwrap_or_default()));
         }
         let settings = ProjectSettings::from_json(&settings_value);
         // The GUI's own acceptance band (Snapmaker Orca's 3.5 mm) belongs to the target GUI.
@@ -164,14 +161,8 @@ pub fn flavour_warning(args: &Args, flavour: &ResolvedFlavour) -> Option<String>
 
 /// The progress line of a forced tower.
 fn tower_note(build: SlicerBuild, width_mm: f64) -> String {
-    let rib = if build == SlicerBuild::BambuStudio {
-        ", rib wall off"
-    } else {
-        ""
-    };
-    format!(
-        "prime tower forced to {width_mm} mm wide{rib} (--tower-width keep leaves the project's)"
-    )
+    let rib = if build == SlicerBuild::BambuStudio { ", rib wall off" } else { "" };
+    format!("prime tower forced to {width_mm} mm wide{rib} (--tower-width keep leaves the project's)")
 }
 
 /// `--edge-margin` replaces the profile's margin for the model body: the old field and, in a
@@ -203,11 +194,7 @@ fn resolve_flavour(args: &Args, profile: &PrinterProfile) -> AppResult<ResolvedF
     // `--slicer-flavour` names a build and pins the prediction to it; `--slicer` names a
     // family (its GUI from the profile's build).
     if let Some(build) = &args.slicer_flavour {
-        return Ok(Flavour::resolve(
-            Some(build),
-            application.as_deref(),
-            Some(&profile_name),
-        )?);
+        return Ok(Flavour::resolve(Some(build), application.as_deref(), Some(&profile_name))?);
     }
     let explicit = args.slicer.as_ref().map(|_| profile_name.as_str());
     let mut resolved = Flavour::resolve(explicit, application.as_deref(), Some(&profile_name))?;

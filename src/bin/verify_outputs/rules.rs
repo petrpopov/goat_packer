@@ -85,10 +85,7 @@ impl Gap {
 /// material only. The matrix cell stays `Forbidden(Zero)`; the clip is a separate allowance
 /// because the slicer cuts the shared support at the bed, never a body or the tower.
 pub const fn may_cross_bed_edge(kind: Kind) -> bool {
-    matches!(
-        kind,
-        Kind::SupportBase | Kind::SupportBand | Kind::InterfaceBand
-    )
+    matches!(kind, Kind::SupportBase | Kind::SupportBand | Kind::InterfaceBand)
 }
 
 /// How far the named GUI family's slicer is known to cut supports at the bed edge, mm: the
@@ -223,17 +220,10 @@ mod tests {
     #[test]
     fn the_support_clip_copy_agrees_with_the_packer() {
         for (kind, print_kind) in KINDS {
-            assert_eq!(
-                may_cross_bed_edge(kind),
-                print_kind.is_support(),
-                "{kind:?}"
-            );
+            assert_eq!(may_cross_bed_edge(kind), print_kind.is_support(), "{kind:?}");
             // The matrix cell itself is unchanged: the clip is a separate allowance.
             let cell = rule(kind, Zone::Boundary);
-            assert_eq!(
-                cell,
-                rule_of(keepout::permission(print_kind, ZoneClass::Boundary))
-            );
+            assert_eq!(cell, rule_of(keepout::permission(print_kind, ZoneClass::Boundary)));
         }
         let flavours = [
             ("bambu", "bambu-02.08"),
@@ -241,14 +231,8 @@ mod tests {
             ("snapmaker-orca", "snapmaker-orca-2.4"),
         ];
         for (family, text) in flavours {
-            let flavour =
-                goat_packer::colored_packer::bed_rules::GuiFlavour::try_from(text.to_owned())
-                    .unwrap();
-            assert_eq!(
-                support_clip_cap_mm(family),
-                flavour.support_clip_cap_mm(),
-                "{family}"
-            );
+            let flavour = goat_packer::colored_packer::bed_rules::GuiFlavour::try_from(text.to_owned()).unwrap();
+            assert_eq!(support_clip_cap_mm(family), flavour.support_clip_cap_mm(), "{family}");
         }
     }
 
@@ -257,19 +241,10 @@ mod tests {
         assert_eq!(SUPPORT_GAP_MM, goat_packer::SUPPORT_BODY_GAP_MM);
         assert_eq!(SUPPORT_BASE_GAP_MM, keepout::SUPPORT_BASE_GAP_MM);
         let packer = keepout::ForeignGaps::default();
-        assert_eq!(
-            (Foreign::default().base_mm, Foreign::default().band_mm),
-            (packer.base_mm, packer.band_mm)
-        );
+        assert_eq!((Foreign::default().base_mm, Foreign::default().band_mm), (packer.base_mm, packer.band_mm));
         // The same non-default values mean the same millimetres in both tables.
-        let ours = Foreign {
-            base_mm: 0.13,
-            band_mm: 0.37,
-        };
-        let theirs = keepout::ForeignGaps {
-            base_mm: 0.13,
-            band_mm: 0.37,
-        };
+        let ours = Foreign { base_mm: 0.13, band_mm: 0.37 };
+        let theirs = keepout::ForeignGaps { base_mm: 0.13, band_mm: 0.37 };
         for gap in [Gap::Zero, Gap::Clearance, Gap::Support, Gap::SupportBase] {
             let packer_gap = match gap {
                 Gap::Zero => keepout::Gap::Zero,

@@ -34,10 +34,7 @@ pub(super) fn cover(rings: &[Ring], pixel: i64) -> Runs {
         let row0 = (low / p).floor() as i64;
         let row1 = (high / p).floor() as i64;
         extents.clear();
-        extents.resize(
-            (row1 - row0 + 1) as usize,
-            (f64::INFINITY, f64::NEG_INFINITY),
-        );
+        extents.resize((row1 - row0 + 1) as usize, (f64::INFINITY, f64::NEG_INFINITY));
         for (index, &a) in ring.iter().enumerate() {
             let b = ring[(index + 1) % ring.len()];
             let (a, b) = (
@@ -116,11 +113,7 @@ impl Runs {
     pub(super) fn dilated(&self, radius: f64) -> Runs {
         let reach = radius.floor() as i64;
         let widths: Vec<i64> = (-reach..=reach)
-            .map(|dy| {
-                ((radius * radius - (dy * dy) as f64).max(0.0))
-                    .sqrt()
-                    .floor() as i64
-            })
+            .map(|dy| ((radius * radius - (dy * dy) as f64).max(0.0)).sqrt().floor() as i64)
             .collect();
         let mut rows: Vec<Vec<(i64, i64)>> = vec![Vec::new(); self.rows.len() + 2 * reach as usize];
         for (index, spans) in self.rows.iter().enumerate() {
@@ -170,11 +163,9 @@ impl Runs {
                 continue;
             };
             let row = self.first + index as i64;
-            found = Some(
-                found.map_or((first.0, row, last.1, row + 1), |(x0, y0, x1, _)| {
-                    (x0.min(first.0), y0, x1.max(last.1), row + 1)
-                }),
-            );
+            found = Some(found.map_or((first.0, row, last.1, row + 1), |(x0, y0, x1, _)| {
+                (x0.min(first.0), y0, x1.max(last.1), row + 1)
+            }));
         }
         found
     }
@@ -193,10 +184,7 @@ impl Runs {
         let frame = (x0 - margin, y0 - margin, x1 + margin, y1 + margin);
         let outside = grown.complement_in(frame).dilated(radius);
         let mut closed = outside.complement_in(frame);
-        closed
-            .rows
-            .iter_mut()
-            .for_each(|spans| spans.retain(|&(a, b)| a < b));
+        closed.rows.iter_mut().for_each(|spans| spans.retain(|&(a, b)| a < b));
         closed
     }
 
@@ -314,7 +302,7 @@ fn without_collinear(ring: Vec<(i64, i64)>) -> Vec<(i64, i64)> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::polygon_ops::{Join, area, difference as vector_difference, offset, union_many};
+    use crate::polygon_ops::{area, difference as vector_difference, offset, Join, union_many};
 
     fn square(x: i32, y: i32, size: i32) -> Ring {
         vec![
@@ -374,16 +362,11 @@ mod tests {
             base.rows
                 .iter()
                 .enumerate()
-                .flat_map(|(i, spans)| {
-                    spans
-                        .iter()
-                        .map(move |&(a, b)| (base.first + i as i64, a, b))
-                })
+                .flat_map(|(i, spans)| spans.iter().map(move |&(a, b)| (base.first + i as i64, a, b)))
                 .chain((0..3).map(|row| (row, 0, 23)))
                 .collect(),
         );
-        let inside =
-            |runs: &Runs, x: i64, y: i64| runs.row(y).iter().any(|&(a, b)| a <= x && x < b);
+        let inside = |runs: &Runs, x: i64, y: i64| runs.row(y).iter().any(|&(a, b)| a <= x && x < b);
         // A disc wider than half the gap fills it below the top edge (a closing leaves a dent
         // where the notch opens, as the vector closing does); a smaller one keeps it.
         let filled = joined.closed(2.5);

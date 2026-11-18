@@ -8,13 +8,13 @@ use goat_packer::{
     object_print::{Margins, ObjectPrint, Realization},
     progress::{self, Stage, StageDetail},
     support_model::{
-        SupportError,
         cache::{EnvelopePart, envelope_key, load_envelope, store_envelope},
         envelope::{envelope, envelope_banded},
         flavour::Flavour,
         precision::Precision,
         predict::{PredictInput, Prediction, predict},
         settings::{ProjectConfig, SupportSettings},
+        SupportError,
     },
 };
 
@@ -65,12 +65,7 @@ pub fn modelled_plate_at(
         .par_iter()
         .enumerate()
         .map(|(index, &rotation)| {
-            let class = Class {
-                rotation,
-                index,
-                count,
-                precision,
-            };
+            let class = Class { rotation, index, count, precision };
             model_class(job, &settings, &builds, margins, class)
         })
         .collect::<AppResult<_>>()?;
@@ -104,12 +99,7 @@ fn model_class(
     margins: Margins,
     class: Class,
 ) -> AppResult<(ObjectPrint, ClassSummary)> {
-    let Class {
-        rotation,
-        index,
-        count,
-        precision,
-    } = class;
+    let Class { rotation, index, count, precision } = class;
     progress::stage_step(
         Stage::Modelling,
         &format!("predicting supports (rotation {rotation}°)..."),

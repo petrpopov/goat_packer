@@ -31,19 +31,12 @@ impl OwnGap {
             return Ok(project);
         }
         if keep {
-            return Ok(OwnGap {
-                source: GapSource::Kept,
-                ..project
-            });
+            return Ok(OwnGap { source: GapSource::Kept, ..project });
         }
         // Rounded to the three decimals a project stores, so the file and the job agree.
         let scaled = FORCED_FIRST_LAYER_MM * max_nozzle_mm(settings)? / REFERENCE_NOZZLE_MM;
         let first_layer_mm = (scaled * 1000.0).round() / 1000.0;
-        Ok(OwnGap {
-            first_layer_mm,
-            source: GapSource::Forced,
-            ..project
-        })
+        Ok(OwnGap { first_layer_mm, source: GapSource::Forced, ..project })
     }
 
     /// The one progress line when a value is changed from the project's.
@@ -77,10 +70,7 @@ fn max_nozzle_mm(settings: &serde_json::Value) -> AppResult<f64> {
     let value = settings.get("nozzle_diameter").ok_or(
         "project has no nozzle_diameter to scale the own support gap by; pass --keep-own-gap",
     )?;
-    let entries = value
-        .as_array()
-        .cloned()
-        .unwrap_or_else(|| vec![value.clone()]);
+    let entries = value.as_array().cloned().unwrap_or_else(|| vec![value.clone()]);
     entries
         .iter()
         .filter_map(|entry| match entry {
@@ -134,23 +124,15 @@ mod tests {
     #[test]
     fn only_the_print_slot_counts_and_names_match_whole() {
         let mut settings = untouched();
-        settings["different_settings_to_system"] = json!([
-            "support_object_first_layer_gap_x",
-            "support_object_first_layer_gap"
-        ]);
-        assert_eq!(
-            OwnGap::decide(&settings, false).unwrap().source,
-            GapSource::Forced
-        );
+        settings["different_settings_to_system"] =
+            json!(["support_object_first_layer_gap_x", "support_object_first_layer_gap"]);
+        assert_eq!(OwnGap::decide(&settings, false).unwrap().source, GapSource::Forced);
     }
 
     #[test]
     fn an_untouched_key_is_forced_scaled_by_the_widest_nozzle() {
         let gap = OwnGap::decide(&untouched(), false).unwrap();
-        assert_eq!(
-            (gap.source, gap.first_layer_mm, gap.project_first_layer_mm),
-            (GapSource::Forced, 0.75, 0.2)
-        );
+        assert_eq!((gap.source, gap.first_layer_mm, gap.project_first_layer_mm), (GapSource::Forced, 0.75, 0.2));
         assert_eq!(gap.xy_mm, 0.35);
         assert!(gap.forced_note().unwrap().contains("forced to 0.75"));
         let mut wide = untouched();

@@ -5,8 +5,8 @@
 
 use goat_packer::{
     PrintPlacement, Rect,
-    gcode_collisions::gui_checks::{GuiRules, TowerLines, check_plate},
     gcode_collisions::{PlateAnalysis, SupportCollision, TowerLayer, analyze_plate, tower_layers},
+    gcode_collisions::gui_checks::{GuiRules, TowerLines, check_plate},
     keepout::KeepoutShape,
     progress::{
         self, LayoutSource, RepackReason, Stage, expected_reslice_seconds, expected_slice_seconds,
@@ -78,10 +78,7 @@ impl Findings {
         let mut lines = self.off_plate.clone();
         lines.extend(self.gui.clone());
         if !self.collisions.is_empty() {
-            lines.push(format!(
-                "{} support/body collision(s)",
-                self.collisions.len()
-            ));
+            lines.push(format!("{} support/body collision(s)", self.collisions.len()));
         }
         if self.outgrown_tower.is_some() {
             lines.push("the prime tower reaches past the reserved box".to_owned());
@@ -149,9 +146,7 @@ impl<'a> PlateRun<'a> {
     /// validated before any artifact is written.
     pub fn build_plate(&self, placements: &[PrintPlacement]) -> AppResult<()> {
         let state = &self.state;
-        state
-            .plan
-            .validate(&self.job.args, placements, state.tower_anchor)?;
+        state.plan.validate(&self.job.args, placements, state.tower_anchor)?;
         build_colored_project(self.job, &state.plan, placements, state.tower_anchor)
     }
 
@@ -178,20 +173,10 @@ impl<'a> PlateRun<'a> {
             Some(self.expected_slice_seconds(count)),
             Some(count),
         );
-        let label = if self.repacked {
-            "final_repacked"
-        } else {
-            "final_first"
-        };
+        let label = if self.repacked { "final_repacked" } else { "final_first" };
         let started = std::time::Instant::now();
         let job = self.job;
-        let slice = slice_project(
-            &job.profile,
-            &job.args.output,
-            count,
-            &job.args.work_dir,
-            label,
-        )?;
+        let slice = slice_project(&job.profile, &job.args.output, count, &job.args.work_dir, label)?;
         self.measured_slice = Some((started.elapsed().as_secs_f64(), count));
         Ok(slice)
     }
@@ -238,11 +223,9 @@ impl<'a> PlateRun<'a> {
             let analysis = analyze_plate(gcode);
             learn_supports(&mut state.plan, gcode, &state.placements, &analysis)?;
         }
-        if let (Some(layers), Some(spec), Some(anchor)) = (
-            findings.outgrown_tower,
-            &state.plan.tower,
-            state.tower_anchor,
-        ) {
+        if let (Some(layers), Some(spec), Some(anchor)) =
+            (findings.outgrown_tower, &state.plan.tower, state.tower_anchor)
+        {
             state.plan.tower = Some(widened(spec, &layers, anchor));
         }
         progress::repack(
@@ -287,9 +270,7 @@ fn off_plate(analysis: &PlateAnalysis, printable: Rect) -> Vec<String> {
 fn outgrown(layers: &[TowerLayer], reserved: Option<Rect>) -> Option<Vec<TowerLayer>> {
     let reserved = reserved?.grown(TOWER_SLACK_MM);
     let printed = outer_box(layers)?;
-    printed
-        .sticks_out_of(reserved, 0.0)
-        .then(|| layers.to_vec())
+    printed.sticks_out_of(reserved, 0.0).then(|| layers.to_vec())
 }
 
 fn outer_box(layers: &[TowerLayer]) -> Option<Rect> {
@@ -304,14 +285,9 @@ pub fn gui_rules(
     tower_lines: TowerLines,
 ) -> GuiRules {
     let ring = |rect: Rect| {
-        [
-            (rect.min_x, rect.min_y),
-            (rect.max_x, rect.min_y),
-            (rect.max_x, rect.max_y),
-            (rect.min_x, rect.max_y),
-        ]
-        .map(|(x, y)| goat_packer::Point { x, y })
-        .to_vec()
+        [(rect.min_x, rect.min_y), (rect.max_x, rect.min_y), (rect.max_x, rect.max_y), (rect.min_x, rect.max_y)]
+            .map(|(x, y)| goat_packer::Point { x, y })
+            .to_vec()
     };
     let exclusions = rules
         .keepouts
@@ -343,11 +319,7 @@ mod tests {
         let mut plan = test_plan(job, 2);
         plan.tower = tower;
         let mut state = test_state(plan);
-        state.placements = vec![PrintPlacement {
-            print: 0,
-            x_mm: 5.0,
-            y_mm: 5.0,
-        }];
+        state.placements = vec![PrintPlacement { print: 0, x_mm: 5.0, y_mm: 5.0 }];
         PlateRun::new(job, state)
     }
 
@@ -396,10 +368,7 @@ mod tests {
         };
         let mut plate = run(&job, Some(spec));
         plate.state.tower_anchor = Some(Point { x: 20.0, y: 20.0 });
-        let error = plate
-            .check(COLLISION.as_bytes(), 2)
-            .unwrap_err()
-            .to_string();
+        let error = plate.check(COLLISION.as_bytes(), 2).unwrap_err().to_string();
         assert!(error.contains("no prime tower"), "{error}");
     }
 
@@ -410,18 +379,12 @@ mod tests {
         let mut plate = run(&job, None);
         arrange(&job, &mut plate.state).unwrap();
         // One copy at the body's position, so the second object of the slice matches it.
-        plate.state.placements = vec![PrintPlacement {
-            print: 0,
-            x_mm: 5.5,
-            y_mm: 5.1,
-        }];
+        plate.state.placements = vec![PrintPlacement { print: 0, x_mm: 5.5, y_mm: 5.1 }];
         let before = plate.state.plan.prints[0].support_base.clone();
         let findings = plate.check(COLLISION.as_bytes(), 2).unwrap();
         // The support object has no first-layer body: only the body object is matched, so
         // there is nothing to learn from the support's own lines, and the repack still runs.
-        plate
-            .learn_and_repack(COLLISION.as_bytes(), findings)
-            .unwrap();
+        plate.learn_and_repack(COLLISION.as_bytes(), findings).unwrap();
         assert!(plate.repacked);
         assert!(plate.state.placements.len() > 1);
         assert_eq!(plate.state.plan.prints[0].support_base, before);

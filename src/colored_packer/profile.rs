@@ -216,21 +216,12 @@ pub fn load_printer_profile(path: &Path) -> ColoredPackerResult<PrinterProfile> 
                 )
                 .into());
             }
-            Some(flavour)
-                if profile
-                    .gui_flavour
-                    .as_ref()
-                    .is_some_and(|own| own != flavour) =>
-            {
+            Some(flavour) if profile.gui_flavour.as_ref().is_some_and(|own| own != flavour) => {
                 return Err(format!(
                     "printer profile {}: slicers.{} targets {flavour}, gui_flavour says {}",
                     path.display(),
                     profile.slicer_kind,
-                    profile
-                        .gui_flavour
-                        .as_ref()
-                        .map(ToString::to_string)
-                        .unwrap_or_default()
+                    profile.gui_flavour.as_ref().map(ToString::to_string).unwrap_or_default()
                 )
                 .into());
             }
@@ -278,19 +269,10 @@ mod tests {
         let mut profile = corner_bed_profile();
         profile.printable_area = [0.5, 1.0, 270.5, 271.0];
         profile.edge_margin_mm = 4.0;
-        assert_eq!(
-            profile.support_bed().unwrap(),
-            profile.usable_bed().unwrap()
-        );
+        assert_eq!(profile.support_bed().unwrap(), profile.usable_bed().unwrap());
         profile.support_edge_margin_mm = Some(0.7);
-        assert_eq!(
-            profile.support_bed().unwrap(),
-            profile.printable_bed().inset(0.7).unwrap()
-        );
-        assert_eq!(
-            profile.usable_bed().unwrap(),
-            Rect::new(4.5, 5.0, 266.5, 267.0)
-        );
+        assert_eq!(profile.support_bed().unwrap(), profile.printable_bed().inset(0.7).unwrap());
+        assert_eq!(profile.usable_bed().unwrap(), Rect::new(4.5, 5.0, 266.5, 267.0));
     }
 
     /// A bed whose purge line hugs the front edge (y=1.0..1.5, x 18..240) with one exclusion
@@ -329,14 +311,8 @@ mod tests {
         profile.slicer_path = "/opt/slicers/bambu/AppRun".to_owned();
         profile.gui_flavour = Some(GuiFlavour::try_from("bambu-02.08".to_owned()).unwrap());
         profile.slicers = BTreeMap::from([
-            (
-                "bambu".to_owned(),
-                GuiFlavour::try_from("bambu-02.08".to_owned()).unwrap(),
-            ),
-            (
-                "orca".to_owned(),
-                GuiFlavour::try_from("orca-2.4".to_owned()).unwrap(),
-            ),
+            ("bambu".to_owned(), GuiFlavour::try_from("bambu-02.08".to_owned()).unwrap()),
+            ("orca".to_owned(), GuiFlavour::try_from("orca-2.4".to_owned()).unwrap()),
         ]);
         profile
     }
@@ -346,16 +322,8 @@ mod tests {
         let profile = corner_bed_profile();
         assert_eq!(profile.offered_slicers(), vec!["bambu"]);
         let same = profile.for_slicer("bambu").unwrap();
-        assert_eq!(
-            (same.slicer_kind.as_str(), same.slicer_path.as_str()),
-            ("bambu", "")
-        );
-        assert!(
-            profile
-                .for_slicer("orca")
-                .unwrap_err()
-                .contains("offers bambu")
-        );
+        assert_eq!((same.slicer_kind.as_str(), same.slicer_path.as_str()), ("bambu", ""));
+        assert!(profile.for_slicer("orca").unwrap_err().contains("offers bambu"));
     }
 
     #[test]
@@ -368,22 +336,14 @@ mod tests {
         assert_eq!(orca.gui_flavour.as_ref().unwrap().to_string(), "orca-2.4");
         // Idempotent: the webapp's job profile already carries the choice.
         let again = orca.for_slicer("orca").unwrap();
-        assert_eq!(
-            (again.slicer_path, again.gui_flavour),
-            (orca.slicer_path, orca.gui_flavour)
-        );
+        assert_eq!((again.slicer_path, again.gui_flavour), (orca.slicer_path, orca.gui_flavour));
     }
 
     #[test]
     fn a_local_slicer_path_cannot_be_switched_to_another_kind() {
         let mut profile = two_slicer_profile();
         profile.slicer_path = "/Applications/BambuStudio.app/Contents/MacOS/BambuStudio".to_owned();
-        assert!(
-            profile
-                .for_slicer("orca")
-                .unwrap_err()
-                .contains("not a runner-image path")
-        );
+        assert!(profile.for_slicer("orca").unwrap_err().contains("not a runner-image path"));
         assert!(profile.for_slicer("bambu").is_ok());
     }
 
@@ -400,31 +360,13 @@ mod tests {
         assert!(write(&profile).is_ok());
         let mut missing = profile.clone();
         missing.slicers.remove("bambu");
-        assert!(
-            write(&missing)
-                .unwrap_err()
-                .to_string()
-                .contains("default slicer_kind")
-        );
+        assert!(write(&missing).unwrap_err().to_string().contains("default slicer_kind"));
         let mut wrong = profile.clone();
         wrong.gui_flavour = Some(GuiFlavour::try_from("orca-2.4".to_owned()).unwrap());
-        assert!(
-            write(&wrong)
-                .unwrap_err()
-                .to_string()
-                .contains("gui_flavour says")
-        );
+        assert!(write(&wrong).unwrap_err().to_string().contains("gui_flavour says"));
         let mut unknown = profile;
-        unknown.slicers.insert(
-            "prusa".to_owned(),
-            GuiFlavour::try_from("orca-2.4".to_owned()).unwrap(),
-        );
-        assert!(
-            write(&unknown)
-                .unwrap_err()
-                .to_string()
-                .contains("unsupported slicer kind: prusa")
-        );
+        unknown.slicers.insert("prusa".to_owned(), GuiFlavour::try_from("orca-2.4".to_owned()).unwrap());
+        assert!(write(&unknown).unwrap_err().to_string().contains("unsupported slicer kind: prusa"));
     }
 
     /// Regression (goat3_v4 P1S, 2026-09-14): the bottom-row goats' silhouettes cleared the

@@ -47,8 +47,7 @@ fn all_sides() -> [bool; 4] {
 impl PlateRules {
     /// The clip per edge (min x, min y, max x, max y): `support_clip_mm` where the edge is open.
     pub fn support_clip_per_side(&self) -> [f64; 4] {
-        self.support_clip_sides
-            .map(|open| if open { self.support_clip_mm } else { 0.0 })
+        self.support_clip_sides.map(|open| if open { self.support_clip_mm } else { 0.0 })
     }
 
     /// Today's `PackOptions` bed fields as rules, so the new core can run on a legacy job.

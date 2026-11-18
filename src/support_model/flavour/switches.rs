@@ -198,10 +198,7 @@ impl Flavour {
 
     /// The no-brim set is closed by one brim spacing in B and S (spec 03 §5.3).
     pub fn closes_no_brim_set(self) -> bool {
-        matches!(
-            self,
-            Flavour::Bambu0208 | Flavour::Bambu0209 | Flavour::Snapmaker240
-        )
+        matches!(self, Flavour::Bambu0208 | Flavour::Bambu0209 | Flavour::Snapmaker240)
     }
 
     /// Arc thresholds of the support-base connector are process-static in B/O/S (S9) and

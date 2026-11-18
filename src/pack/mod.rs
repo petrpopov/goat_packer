@@ -19,8 +19,8 @@ pub mod free_map;
 pub mod improve;
 pub mod ladder;
 pub mod lattice;
-pub(crate) mod legacy;
 mod members;
+pub(crate) mod legacy;
 pub mod no_fit;
 pub mod robustness;
 pub(crate) mod rows;
@@ -31,8 +31,8 @@ pub mod tower_scan;
 
 pub use bound::UpperBounds;
 pub use context::{Ctx, TowerLayer};
-pub use free_map::{FreeCounts, FreeMap};
 pub use ladder::LevelReport;
+pub use free_map::{FreeCounts, FreeMap};
 pub use select::{CheckFailure, Member, RankKey, TieKey, ValidationReport};
 pub use tower::{TowerSpec, anchor_candidates};
 pub use tower_scan::scan_anchors;
@@ -166,18 +166,13 @@ pub fn refine_members(
     coarse: PackOutcome,
 ) -> Result<PackOutcome, String> {
     check_run(prints, options, members)?;
-    ladder::run(
-        options,
-        members,
-        Some(coarse),
-        |resolution, level_members| {
-            let level = PackOptions {
-                resolution,
-                ..options.clone()
-            };
-            pack_level(prints, rules, tower, &level, level_members)
-        },
-    )
+    ladder::run(options, members, Some(coarse), |resolution, level_members| {
+        let level = PackOptions {
+            resolution,
+            ..options.clone()
+        };
+        pack_level(prints, rules, tower, &level, level_members)
+    })
 }
 
 /// `refine_members` with every default member.

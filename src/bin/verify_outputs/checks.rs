@@ -481,8 +481,7 @@ fn enters_hard_zone(
         Rule::Allowed => false,
         Rule::PartHull | Rule::PartBox => overlaps(),
         Rule::Forbidden(gap) => {
-            overlaps()
-                || Euclidean.distance(outline, zone) + GAP_TOLERANCE_MM < gap.mm(clearance, foreign)
+            overlaps() || Euclidean.distance(outline, zone) + GAP_TOLERANCE_MM < gap.mm(clearance, foreign)
         }
     }
 }

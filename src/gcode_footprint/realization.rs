@@ -64,12 +64,7 @@ pub fn all_realizations_from_gcode(gcode: &[u8], member: MemberId) -> Vec<(Strin
     labels
         .iter()
         .enumerate()
-        .map(|(index, label)| {
-            (
-                label.clone(),
-                realization_of(&lines, index, (0.0, 0.0), member),
-            )
-        })
+        .map(|(index, label)| (label.clone(), realization_of(&lines, index, (0.0, 0.0), member)))
         .collect()
 }
 

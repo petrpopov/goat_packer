@@ -66,10 +66,7 @@ fn the_closest_support_gap_above_layer_one_is_a_statistic_never_a_failure() {
     let touching = analyze_plate(bambu_plate(0.3).as_bytes());
     assert!((touching.min_support_gap_mm.unwrap() + 0.125).abs() < 1e-9);
     // Nothing within 3 mm: no figure.
-    assert_eq!(
-        analyze_plate(bambu_plate(10.0).as_bytes()).min_support_gap_mm,
-        None
-    );
+    assert_eq!(analyze_plate(bambu_plate(10.0).as_bytes()).min_support_gap_mm, None);
 }
 
 #[test]
@@ -200,11 +197,7 @@ fn a_support_base_touching_a_foreign_first_layer_is_allowed() {
     // Half widths 0.25 + 0.25: centre lines 0.412 apart overlap by 0.088, as on the owner's
     // printed A2L plate.
     let analysis = analyze_plate(first_layer_plate(0.412).as_bytes());
-    assert!(
-        analysis.collisions.is_empty(),
-        "{:?}",
-        analysis.collisions.len()
-    );
+    assert!(analysis.collisions.is_empty(), "{:?}", analysis.collisions.len());
 }
 
 #[test]

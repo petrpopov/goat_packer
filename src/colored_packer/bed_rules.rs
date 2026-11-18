@@ -90,9 +90,7 @@ pub fn plate_rules(profile: &PrinterProfile, project: &ProjectBed) -> Result<Pla
         printable_area: profile.printable_bed(),
         body_edge_band_mm: declared.body_edge_band_mm.max(gui_band),
         print_edge_reserve_mm: declared.print_edge_reserve_mm,
-        support_clip_mm: declared
-            .max_support_clip_mm
-            .map_or(0.0, |own| own.min(clip_cap)),
+        support_clip_mm: declared.max_support_clip_mm.map_or(0.0, |own| own.min(clip_cap)),
         support_clip_sides: [true; 4],
         keepouts: declared
             .keepouts

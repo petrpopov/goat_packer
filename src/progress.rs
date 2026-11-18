@@ -121,11 +121,7 @@ pub struct StageDetail {
 
 impl StageDetail {
     pub fn new(step: usize, steps: usize) -> StageDetail {
-        StageDetail {
-            step: step.min(steps),
-            steps,
-            fields: serde_json::Map::new(),
-        }
+        StageDetail { step: step.min(steps), steps, fields: serde_json::Map::new() }
     }
 
     /// Adds a field (`with("rotation_deg", 180.0)`).
@@ -152,10 +148,7 @@ pub fn stage_event_with_detail(
 pub fn stage_step(stage: Stage, message: &str, objects: Option<usize>, detail: &StageDetail) {
     eprintln!("{message}");
     if structured() {
-        eprintln!(
-            "{}",
-            stage_event_with_detail(stage, message, None, objects, detail)
-        );
+        eprintln!("{}", stage_event_with_detail(stage, message, None, objects, detail));
     }
 }
 
@@ -189,6 +182,7 @@ pub fn expected_slice_seconds(probe_seconds: f64, objects: usize) -> f64 {
 pub fn expected_reslice_seconds(seconds: f64, measured_objects: usize, objects: usize) -> f64 {
     seconds * objects as f64 / measured_objects.max(1) as f64
 }
+
 
 /// Size the packer aims for with one `layout` line. The webapp polls job status every second and
 /// the backend reads packer output with a 64 KiB line cap, so the footprint is simplified until
@@ -225,12 +219,7 @@ fn round_to(value: f64, decimals: i32) -> f64 {
 }
 
 fn rect_json(rect: &crate::Rect) -> serde_json::Value {
-    json!([
-        round_to(rect.min_x, 1),
-        round_to(rect.min_y, 1),
-        round_to(rect.max_x, 1),
-        round_to(rect.max_y, 1)
-    ])
+    json!([round_to(rect.min_x, 1), round_to(rect.min_y, 1), round_to(rect.max_x, 1), round_to(rect.max_y, 1)])
 }
 
 /// Footprint rings simplified with Ramer–Douglas–Peucker at `epsilon_mm`, rounded to 0.01 mm.
@@ -241,11 +230,7 @@ fn simplified_loops(loops: &[Vec<crate::Point>], epsilon_mm: f64) -> Vec<Vec<[f6
         .filter_map(|ring| {
             let line: LineString<f64> = ring.iter().map(|p| Coord { x: p.x, y: p.y }).collect();
             let simple = line.simplify(epsilon_mm);
-            let points: Vec<[f64; 2]> = simple
-                .0
-                .iter()
-                .map(|c| [round_to(c.x, 2), round_to(c.y, 2)])
-                .collect();
+            let points: Vec<[f64; 2]> = simple.0.iter().map(|c| [round_to(c.x, 2), round_to(c.y, 2)]).collect();
             (points.len() >= 4).then_some(points)
         })
         .collect()
@@ -264,13 +249,7 @@ pub fn layout_event(
 ) -> serde_json::Value {
     let placements_json: Vec<serde_json::Value> = placements
         .iter()
-        .map(|p| {
-            json!([
-                round_to(p.x_mm, 2),
-                round_to(p.y_mm, 2),
-                round_to(p.angle_deg, 1)
-            ])
-        })
+        .map(|p| json!([round_to(p.x_mm, 2), round_to(p.y_mm, 2), round_to(p.angle_deg, 1)]))
         .collect();
     let mut epsilon_mm = 0.1;
     loop {
@@ -305,10 +284,7 @@ pub fn layout(
     tower: Option<crate::Rect>,
 ) {
     if structured() {
-        eprintln!(
-            "{}",
-            layout_event(source, loops, placements, bed, keepouts, tower)
-        );
+        eprintln!("{}", layout_event(source, loops, placements, bed, keepouts, tower));
     }
 }
 
@@ -318,12 +294,7 @@ mod tests {
 
     #[test]
     fn stage_event_carries_id_message_and_rounded_expectation() {
-        let event = stage_event(
-            Stage::FinalSlice,
-            "slicing final plate (37 objects)...",
-            Some(317.04),
-            Some(37),
-        );
+        let event = stage_event(Stage::FinalSlice, "slicing final plate (37 objects)...", Some(317.04), Some(37));
         assert_eq!(event["event"], "stage");
         assert_eq!(event["stage"], "final_slice");
         assert_eq!(event["expected_s"], 317.0);
@@ -334,10 +305,7 @@ mod tests {
 
     #[test]
     fn a_stage_step_carries_its_detail_flat_beside_step_and_steps() {
-        let detail = StageDetail::new(3, 16)
-            .with("rotation_deg", 180.0)
-            .with("run", 4)
-            .with("cached", false);
+        let detail = StageDetail::new(3, 16).with("rotation_deg", 180.0).with("run", 4).with("cached", false);
         let event = stage_event_with_detail(Stage::ProbeSlice, "probe", None, Some(1), &detail);
         assert_eq!(event["stage"], "probe_slice");
         assert_eq!(event["objects"], 1);
@@ -345,21 +313,12 @@ mod tests {
             event["detail"],
             json!({"step": 3, "steps": 16, "rotation_deg": 180.0, "run": 4, "cached": false})
         );
-        assert_eq!(
-            StageDetail::new(9, 4).step,
-            4,
-            "a step never passes the total"
-        );
+        assert_eq!(StageDetail::new(9, 4).step, 4, "a step never passes the total");
     }
 
     #[test]
     fn the_plan_event_lists_stage_ids_in_order() {
-        let event = plan_event(&[
-            Stage::ProbeSlice,
-            Stage::Packing,
-            Stage::Assembling,
-            Stage::Writing,
-        ]);
+        let event = plan_event(&[Stage::ProbeSlice, Stage::Packing, Stage::Assembling, Stage::Writing]);
         assert_eq!(
             event,
             json!({"event": "plan", "stages": ["probe_slice", "packing", "assembling", "writing"]})
@@ -388,8 +347,7 @@ mod tests {
         struct Loops {
             loops: Vec<Vec<crate::Point>>,
         }
-        let fixture: Loops =
-            serde_json::from_str(include_str!("../tests/fixtures/goat4.json")).unwrap();
+        let fixture: Loops = serde_json::from_str(include_str!("../tests/fixtures/goat4.json")).unwrap();
         let placements: Vec<crate::PackedPlacement> = (0..60)
             .map(|i| crate::PackedPlacement {
                 x_mm: 20.0 + (i % 6) as f64 * 37.5,
@@ -397,64 +355,27 @@ mod tests {
                 angle_deg: if i % 2 == 0 { 0.0 } else { 180.0 },
             })
             .collect();
-        let bed = crate::Rect {
-            min_x: 0.0,
-            min_y: 0.0,
-            max_x: 256.0,
-            max_y: 256.0,
-        };
-        let corner = crate::Rect {
-            min_x: 0.0,
-            min_y: 0.0,
-            max_x: 22.0,
-            max_y: 32.0,
-        };
-        let event = layout_event(
-            LayoutSource::Pack,
-            &fixture.loops,
-            &placements,
-            bed,
-            &[corner],
-            None,
-        );
+        let bed = crate::Rect { min_x: 0.0, min_y: 0.0, max_x: 256.0, max_y: 256.0 };
+        let corner = crate::Rect { min_x: 0.0, min_y: 0.0, max_x: 22.0, max_y: 32.0 };
+        let event = layout_event(LayoutSource::Pack, &fixture.loops, &placements, bed, &[corner], None);
 
-        assert!(
-            event.to_string().len() <= LAYOUT_EVENT_MAX_BYTES,
-            "{} bytes",
-            event.to_string().len()
-        );
+        assert!(event.to_string().len() <= LAYOUT_EVENT_MAX_BYTES, "{} bytes", event.to_string().len());
         assert_eq!(event["event"], "layout");
         assert_eq!(event["source"], "pack");
         assert_eq!(event["objects"], 60);
         assert_eq!(event["placements"].as_array().unwrap().len(), 60);
-        assert_eq!(
-            event["placements"][1],
-            serde_json::json!([57.5, 20.0, 180.0])
-        );
+        assert_eq!(event["placements"][1], serde_json::json!([57.5, 20.0, 180.0]));
         assert_eq!(event["bed"], serde_json::json!([0.0, 0.0, 256.0, 256.0]));
         assert!(event["tower"].is_null());
         let ring = event["footprint"][0].as_array().unwrap();
-        assert!(
-            ring.len() >= 4 && ring.len() < fixture.loops[0].len(),
-            "simplified: {} points",
-            ring.len()
-        );
+        assert!(ring.len() >= 4 && ring.len() < fixture.loops[0].len(), "simplified: {} points", ring.len());
         assert_eq!(ring.first(), ring.last(), "rings stay closed");
     }
 
     #[test]
     fn layout_event_numbers_serialise_without_float_noise() {
-        let placements = [crate::PackedPlacement {
-            x_mm: 143.67,
-            y_mm: 20.0 + 0.1 + 0.2,
-            angle_deg: 90.0,
-        }];
-        let bed = crate::Rect {
-            min_x: 0.0,
-            min_y: 0.0,
-            max_x: 256.0,
-            max_y: 256.0,
-        };
+        let placements = [crate::PackedPlacement { x_mm: 143.67, y_mm: 20.0 + 0.1 + 0.2, angle_deg: 90.0 }];
+        let bed = crate::Rect { min_x: 0.0, min_y: 0.0, max_x: 256.0, max_y: 256.0 };
         let event = layout_event(LayoutSource::Pack, &[], &placements, bed, &[], None);
         let x = event["placements"][0][0].to_string();
         assert!(x.contains("143.67") && !x.contains("143.670000"), "{x}");

@@ -67,10 +67,7 @@ pub fn mark_changed_from_system(settings: &mut serde_json::Value, slot: PresetSl
         PresetSlot::Printer => slots.len() - 1,
     };
     let current = slots[index].as_str().unwrap_or_default();
-    let mut keys: Vec<&str> = current
-        .split(';')
-        .filter(|k| !k.trim().is_empty())
-        .collect();
+    let mut keys: Vec<&str> = current.split(';').filter(|k| !k.trim().is_empty()).collect();
     keys.push(key);
     keys.sort_unstable();
     keys.dedup();

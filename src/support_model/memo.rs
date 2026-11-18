@@ -188,7 +188,14 @@ impl Fingerprint {
             None => self.int(0),
         };
         let flags = [
-            to_bed, graceful, tight_xy, under_roof, past_holes, keep_round, deleted, marked,
+            to_bed,
+            graceful,
+            tight_xy,
+            under_roof,
+            past_holes,
+            keep_round,
+            deleted,
+            marked,
         ];
         let bits = flags
             .iter()

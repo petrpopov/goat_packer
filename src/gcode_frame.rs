@@ -53,11 +53,7 @@ pub fn extruder_offset(settings: &serde_json::Value) -> Result<(f64, f64), Strin
 fn format_coordinate(value: f64) -> String {
     let text = format!("{value:.4}");
     let text = text.trim_end_matches('0').trim_end_matches('.');
-    if text == "-0" {
-        "0".to_owned()
-    } else {
-        text.to_owned()
-    }
+    if text == "-0" { "0".to_owned() } else { text.to_owned() }
 }
 
 /// Rewrites the absolute X/Y words of `G0`–`G3` and `G92` by `offset`, turning G-code

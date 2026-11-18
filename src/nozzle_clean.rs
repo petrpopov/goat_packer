@@ -109,7 +109,11 @@ fn format_mm(value: f64) -> String {
 /// Composes the new `layer_change_gcode`: the conditioned wipe block followed by the project's
 /// existing content, so printer-native lines (`M73`, `M991`, A2L's `M201`/`M1007`) survive —
 /// the native tail differs per machine and must come from the project, not from code.
-pub fn compose_layer_change_gcode(existing: &str, spec: &NozzleCleanSpec, body: &str) -> String {
+pub fn compose_layer_change_gcode(
+    existing: &str,
+    spec: &NozzleCleanSpec,
+    body: &str,
+) -> String {
     let mut conditions = 0usize;
     let mut block = String::from(";### START: NOZZLE CLEAN ###\n");
     // Never on the very first layer: the machine start gcode has just wiped the nozzle.
@@ -123,7 +127,10 @@ pub fn compose_layer_change_gcode(existing: &str, spec: &NozzleCleanSpec, body: 
         // `layer_z` is accumulated float math (layer_height * n, e.g. 6.6000001), so compare a
         // hair below the requested height; the stock Bambu firmware snippets use the same
         // epsilon trick around `initial_layer_print_height`.
-        block.push_str(&format!("{{if layer_z >= {}}}\n", format_mm(z_mm - 0.01)));
+        block.push_str(&format!(
+            "{{if layer_z >= {}}}\n",
+            format_mm(z_mm - 0.01)
+        ));
         conditions += 1;
     }
     for line in body.lines() {
@@ -166,25 +173,21 @@ pub fn inject_nozzle_clean(
         .map_err(|error| format!("cannot read 3MF {}: {error}", project.display()))?;
     let mut entries: Vec<(String, Vec<u8>)> = Vec::with_capacity(archive.len());
     for index in 0..archive.len() {
-        let mut entry = archive.by_index(index).map_err(|error| {
-            format!(
-                "cannot read entry {index} of {}: {error}",
-                project.display()
-            )
-        })?;
+        let mut entry = archive
+            .by_index(index)
+            .map_err(|error| format!("cannot read entry {index} of {}: {error}", project.display()))?;
         let name = entry.name().to_owned();
         let mut bytes = Vec::new();
         entry
             .read_to_end(&mut bytes)
             .map_err(|error| format!("cannot read {name} from {}: {error}", project.display()))?;
         if name == PROJECT_SETTINGS_ENTRY {
-            let mut settings: serde_json::Value =
-                serde_json::from_slice(&bytes).map_err(|error| {
-                    format!(
-                        "cannot parse {PROJECT_SETTINGS_ENTRY} inside {}: {error}",
-                        project.display()
-                    )
-                })?;
+            let mut settings: serde_json::Value = serde_json::from_slice(&bytes).map_err(|error| {
+                format!(
+                    "cannot parse {PROJECT_SETTINGS_ENTRY} inside {}: {error}",
+                    project.display()
+                )
+            })?;
             let existing = settings
                 .get(LAYER_CHANGE_KEY)
                 .and_then(serde_json::Value::as_str)
@@ -203,10 +206,7 @@ pub fn inject_nozzle_clean(
         }
         entries.push((name, bytes));
     }
-    if !entries
-        .iter()
-        .any(|(name, _)| name == PROJECT_SETTINGS_ENTRY)
-    {
+    if !entries.iter().any(|(name, _)| name == PROJECT_SETTINGS_ENTRY) {
         return Err(format!(
             "{project} has no {PROJECT_SETTINGS_ENTRY} entry; it does not look like a \
              BambuStudio/Orca project 3MF",
@@ -222,16 +222,12 @@ pub fn inject_nozzle_clean(
     for (name, bytes) in entries {
         if name.ends_with('/') {
             zip.add_directory(name.trim_end_matches('/'), options)
-                .map_err(|error| {
-                    format!("cannot write {name} into {}: {error}", output.display())
-                })?;
+                .map_err(|error| format!("cannot write {name} into {}: {error}", output.display()))?;
         } else {
-            zip.start_file(&name, options).map_err(|error| {
-                format!("cannot write {name} into {}: {error}", output.display())
-            })?;
-            zip.write_all(&bytes).map_err(|error| {
-                format!("cannot write {name} into {}: {error}", output.display())
-            })?;
+            zip.start_file(&name, options)
+                .map_err(|error| format!("cannot write {name} into {}: {error}", output.display()))?;
+            zip.write_all(&bytes)
+                .map_err(|error| format!("cannot write {name} into {}: {error}", output.display()))?;
         }
     }
     zip.finish()

@@ -34,18 +34,10 @@ impl ItemFrame {
         let (dx, dy) = (v[9] - self.origin.0, v[10] - self.origin.1);
         let (x, y) = (at.0 + cos * dx - sin * dy, at.1 + sin * dx + cos * dy);
         [
-            turned[0][0],
-            turned[1][0],
-            turned[2][0],
-            turned[0][1],
-            turned[1][1],
-            turned[2][1],
-            turned[0][2],
-            turned[1][2],
-            turned[2][2],
-            x,
-            y,
-            v[11],
+            turned[0][0], turned[1][0], turned[2][0],
+            turned[0][1], turned[1][1], turned[2][1],
+            turned[0][2], turned[1][2], turned[2][2],
+            x, y, v[11],
         ]
     }
 }
@@ -70,19 +62,10 @@ mod tests {
         let (s, c) = (0.5_f64, 3.0_f64.sqrt() / 2.0);
         let source = [c, s, 0.0, -s, c, 0.0, 0.0, 0.0, 1.0, 100.0, 50.0, 0.4];
         let centre = apply(&source, [4.0, 1.0, 0.0]);
-        let frame = ItemFrame {
-            source,
-            origin: (centre[0], centre[1]),
-        };
+        let frame = ItemFrame { source, origin: (centre[0], centre[1]) };
         for rotation in [0.0, 90.0, 180.0, 37.0] {
-            let moved = apply(
-                &frame.clone_transform(rotation, (10.0, 20.0)),
-                [4.0, 1.0, 0.0],
-            );
-            assert!(
-                (moved[0] - 10.0).abs() < 1e-9 && (moved[1] - 20.0).abs() < 1e-9,
-                "{moved:?}"
-            );
+            let moved = apply(&frame.clone_transform(rotation, (10.0, 20.0)), [4.0, 1.0, 0.0]);
+            assert!((moved[0] - 10.0).abs() < 1e-9 && (moved[1] - 20.0).abs() < 1e-9, "{moved:?}");
             assert!((moved[2] - 0.4).abs() < 1e-12);
         }
     }
@@ -90,10 +73,7 @@ mod tests {
     #[test]
     fn a_half_turn_mirrors_every_point_through_the_origin() {
         let source = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 5.0, 6.0, 0.0];
-        let frame = ItemFrame {
-            source,
-            origin: (7.0, 8.0),
-        };
+        let frame = ItemFrame { source, origin: (7.0, 8.0) };
         let moved = apply(&frame.clone_transform(180.0, (0.0, 0.0)), [3.0, 2.0, 1.0]);
         // The source puts local (3, 2) at (8, 8); half a turn about (7, 8) sends it to (6, 8).
         assert_eq!(moved, [-1.0, 0.0, 1.0]);

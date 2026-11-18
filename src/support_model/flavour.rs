@@ -14,8 +14,8 @@ mod switches;
 use serde::{Deserialize, Serialize};
 
 use crate::object_print::Margins;
-use crate::polygon_ops::Grid;
 use crate::support_model::merge::{MergeOrder, Overlap};
+use crate::polygon_ops::Grid;
 
 pub use switches::{
     AnchorClamp, CriticalOnly, ExclusionEncoding, FirstLayerExpansion, GuiExclusionCheck,
@@ -485,19 +485,12 @@ mod tests {
 
     #[test]
     fn an_orca_tagged_project_on_a_bambu_profile_targets_bambu_studio() {
-        let resolved =
-            Flavour::resolve(None, Some("OrcaSlicer-2.5.0-dev"), Some("bambu-02.08")).unwrap();
+        let resolved = Flavour::resolve(None, Some("OrcaSlicer-2.5.0-dev"), Some("bambu-02.08")).unwrap();
         assert_eq!(resolved.flavour, Flavour::Bambu0208);
         assert_eq!(resolved.source, FlavourSource::Profile);
-        let orca_profile =
-            Flavour::resolve(None, Some("OrcaSlicer-2.4.2"), Some("orca-2.4")).unwrap();
+        let orca_profile = Flavour::resolve(None, Some("OrcaSlicer-2.4.2"), Some("orca-2.4")).unwrap();
         assert_eq!(orca_profile.flavour.family(), Family::Orca);
-        let explicit = Flavour::resolve(
-            Some("orca-2.4"),
-            Some("OrcaSlicer-2.5.0-dev"),
-            Some("bambu-02.08"),
-        )
-        .unwrap();
+        let explicit = Flavour::resolve(Some("orca-2.4"), Some("OrcaSlicer-2.5.0-dev"), Some("bambu-02.08")).unwrap();
         assert_eq!(explicit.flavour, Flavour::Orca242);
     }
     use super::*;
@@ -559,38 +552,20 @@ mod tests {
     fn an_orca_export_reads_as_orca_not_as_its_bambu_compatibility_string() {
         let orca = project_generator("BambuStudio-02.06.00.51", Some("2.4.2"));
         assert_eq!(orca, "OrcaSlicer-2.4.2");
-        assert_eq!(
-            Flavour::from_application(&orca),
-            Some((Flavour::Orca242, true))
-        );
+        assert_eq!(Flavour::from_application(&orca), Some((Flavour::Orca242, true)));
         let local = project_generator("BambuStudio-02.08.01.55", Some("2.5.0-rc"));
-        assert_eq!(
-            Flavour::from_application(&local),
-            Some((Flavour::Orca250, true))
-        );
+        assert_eq!(Flavour::from_application(&local), Some((Flavour::Orca250, true)));
         // BambuStudio's own project and Snapmaker's stamp are not rewritten.
-        assert_eq!(
-            project_generator("BambuStudio-02.08.02.61", None),
-            "BambuStudio-02.08.02.61"
-        );
-        assert_eq!(
-            project_generator("Snapmaker_Orca-2.4.0", Some("2.4.2")),
-            "Snapmaker_Orca-2.4.0"
-        );
-        assert_eq!(
-            project_generator("BambuStudio-02.08.02.61", Some(" ")),
-            "BambuStudio-02.08.02.61"
-        );
+        assert_eq!(project_generator("BambuStudio-02.08.02.61", None), "BambuStudio-02.08.02.61");
+        assert_eq!(project_generator("Snapmaker_Orca-2.4.0", Some("2.4.2")), "Snapmaker_Orca-2.4.0");
+        assert_eq!(project_generator("BambuStudio-02.08.02.61", Some(" ")), "BambuStudio-02.08.02.61");
     }
 
     #[test]
     fn own_applications_resolve_to_their_flavour() {
         for flavour in Flavour::ALL {
             if let Some(application) = flavour.own_application() {
-                assert_eq!(
-                    Flavour::from_application(application),
-                    Some((flavour, true))
-                );
+                assert_eq!(Flavour::from_application(application), Some((flavour, true)));
             }
         }
     }
@@ -598,8 +573,7 @@ mod tests {
     #[test]
     fn an_older_bambu_project_is_sliced_in_the_profiles_newer_build() {
         // The owner's goat projects say 02.08.02.61 and are sliced in 02.09.01.70.
-        let older =
-            Flavour::resolve(None, Some("BambuStudio-02.08.02.61"), Some("bambu-02.09")).unwrap();
+        let older = Flavour::resolve(None, Some("BambuStudio-02.08.02.61"), Some("bambu-02.09")).unwrap();
         assert_eq!(
             (older.flavour, older.source, older.approximated),
             (Flavour::Bambu0209, FlavourSource::Profile, false)
@@ -609,47 +583,36 @@ mod tests {
         assert_eq!(uncalibrated_older.flavour, Flavour::Bambu0209);
         assert!(!uncalibrated_older.approximated);
         // A project of a newer build than the profile's is the project's.
-        let newer =
-            Flavour::resolve(None, Some("BambuStudio-02.09.01.70"), Some("bambu-02.08")).unwrap();
+        let newer = Flavour::resolve(None, Some("BambuStudio-02.09.01.70"), Some("bambu-02.08")).unwrap();
         assert_eq!(
             (newer.flavour, newer.source, newer.approximated),
             (Flavour::Bambu0209, FlavourSource::Application, false)
         );
-        let unknown =
-            Flavour::resolve(None, Some("BambuStudio-02.10.00.12"), Some("bambu-02.09")).unwrap();
+        let unknown = Flavour::resolve(None, Some("BambuStudio-02.10.00.12"), Some("bambu-02.09")).unwrap();
         assert_eq!(
             (unknown.flavour, unknown.source, unknown.approximated),
             (Flavour::NEWEST_BAMBU, FlavourSource::Application, true)
         );
         // Without a Bambu profile the project decides.
         let alone = Flavour::resolve(None, Some("BambuStudio-02.08.02.61"), None).unwrap();
-        assert_eq!(
-            (alone.flavour, alone.approximated),
-            (Flavour::Bambu0208, false)
-        );
+        assert_eq!((alone.flavour, alone.approximated), (Flavour::Bambu0208, false));
     }
 
     #[test]
     fn a_bambu_target_predicts_the_resolved_build_alone() {
-        let resolved =
-            Flavour::resolve(None, Some("BambuStudio-02.08.02.61"), Some("bambu-02.09")).unwrap();
+        let resolved = Flavour::resolve(None, Some("BambuStudio-02.08.02.61"), Some("bambu-02.09")).unwrap();
         assert_eq!(resolved.support_builds(), vec![Flavour::Bambu0209]);
-        let unknown =
-            Flavour::resolve(None, Some("BambuStudio-02.10.00.12"), Some("bambu-02.09")).unwrap();
+        let unknown = Flavour::resolve(None, Some("BambuStudio-02.10.00.12"), Some("bambu-02.09")).unwrap();
         assert!(unknown.approximated);
         assert_eq!(unknown.support_builds(), vec![Flavour::NEWEST_BAMBU]);
-        let pinned =
-            Flavour::resolve(Some("bambu-02.08"), Some("BambuStudio-02.08.02.61"), None).unwrap();
+        let pinned = Flavour::resolve(Some("bambu-02.08"), Some("BambuStudio-02.08.02.61"), None).unwrap();
         assert_eq!(pinned.support_builds(), vec![Flavour::Bambu0208]);
         // Other families: the build itself, the family only when approximated.
         let snapmaker = Flavour::resolve(None, Some("Snapmaker_Orca-2.4.0"), None).unwrap();
         assert_eq!(snapmaker.support_builds(), vec![Flavour::Snapmaker240]);
         let orca = Flavour::resolve(None, Some("OrcaSlicer-2.3.0"), None).unwrap();
         assert!(orca.approximated);
-        assert_eq!(
-            orca.support_builds(),
-            vec![Flavour::Orca242, Flavour::Orca250]
-        );
+        assert_eq!(orca.support_builds(), vec![Flavour::Orca242, Flavour::Orca250]);
         assert_eq!(
             resolved.margins().first_layer_mm,
             Flavour::Bambu0209.first_layer_margin_mm()
@@ -658,15 +621,8 @@ mod tests {
 
     #[test]
     fn snapmaker_runs_without_the_lone_reading_and_bambu_with_it() {
-        assert!(
-            !Flavour::Snapmaker240
-                .overlap_readings()
-                .contains(&Overlap::Lone)
-        );
-        assert_eq!(
-            Flavour::Orca242.overlap_readings(),
-            Flavour::Snapmaker240.overlap_readings()
-        );
+        assert!(!Flavour::Snapmaker240.overlap_readings().contains(&Overlap::Lone));
+        assert_eq!(Flavour::Orca242.overlap_readings(), Flavour::Snapmaker240.overlap_readings());
         for bambu in [Flavour::Bambu0208, Flavour::Bambu0209] {
             assert_eq!(bambu.overlap_readings(), &Overlap::ALL);
         }

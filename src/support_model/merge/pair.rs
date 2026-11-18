@@ -254,9 +254,7 @@ struct Reach<'m> {
 }
 
 fn capped_reach(derived: &Derived, delta: i64, bigger_radius: i64) -> i64 {
-    let budget = derived
-        .move_fast
-        .min(derived.grid.length(MOVE_BUDGET_CAP_MM));
+    let budget = derived.move_fast.min(derived.grid.length(MOVE_BUDGET_CAP_MM));
     let mut reach = (2 * budget).min((REACH_RADIUS_SHARE * bigger_radius as f64) as i64);
     reach = reach.max(derived.line_width / 2);
     reach = reach.max(delta - 2 * MERGE_DELAY_LAYERS * budget);

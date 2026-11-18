@@ -10,9 +10,7 @@
 use geo::{Area, BooleanOps, BoundingRect, Distance, Euclidean, MultiPolygon, Polygon};
 
 use crate::geometry::{Point, Rect, polygon_from_loop, strip_polygon};
-use crate::keepout::{
-    ForeignGaps, Keepout, KeepoutShape, Permission, PlateRules, ZoneClass, permission,
-};
+use crate::keepout::{ForeignGaps, Keepout, KeepoutShape, Permission, PlateRules, ZoneClass, permission};
 use crate::object_print::{ObjectPrint, PrintKind};
 
 /// Overlap below this area is touching, which every profile-zone rule allows.
@@ -258,11 +256,7 @@ impl Zone<'_> {
             }
             // Profile-zone cells forbid with `Gap::Zero` only (keepout tests pin the matrix);
             // the clearance and support gaps belong to the tower columns.
-            Permission::Forbidden { gap } => self.covers(
-                kind.kind,
-                &kind.material,
-                gap.mm(0.0, ForeignGaps::default()),
-            ),
+            Permission::Forbidden { gap } => self.covers(kind.kind, &kind.material, gap.mm(0.0, ForeignGaps::default())),
         }
     }
 
@@ -288,11 +282,7 @@ impl Zone<'_> {
                 support_clip,
                 ..
             } => {
-                let reach = if kind.is_support() {
-                    *support_clip
-                } else {
-                    [0.0; 4]
-                };
+                let reach = if kind.is_support() { *support_clip } else { [0.0; 4] };
                 match inside.inset(reserve + gap) {
                     Ok(kept) => rect_of(bounds).sticks_out_of(
                         Rect::new(

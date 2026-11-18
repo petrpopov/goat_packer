@@ -71,10 +71,10 @@ pub fn outline_from_stl(stl: &[u8], printable: [f64; 4]) -> Option<Vec<[f64; 2]>
 /// the horizontal level with the largest total area, not the topmost one.
 fn plate_level(tris: &[Triangle]) -> Option<f64> {
     let mut level_area: Vec<(f64, f64)> = Vec::new();
-    for t in tris.iter().filter(|t| {
-        t.iter()
-            .all(|v| (v[2] - t[0][2]).abs() < LEVEL_TOLERANCE_MM)
-    }) {
+    for t in tris
+        .iter()
+        .filter(|t| t.iter().all(|v| (v[2] - t[0][2]).abs() < LEVEL_TOLERANCE_MM))
+    {
         let area = ((t[1][0] - t[0][0]) * (t[2][1] - t[0][1])
             - (t[2][0] - t[0][0]) * (t[1][1] - t[0][1]))
             .abs()
@@ -109,9 +109,7 @@ fn boundary_adjacency(tris: &[Triangle], z_top: f64) -> BTreeMap<Key, Vec<Key>> 
     {
         for i in 0..3 {
             let (a, b) = (key(&t[i]), key(&t[(i + 1) % 3]));
-            *edges
-                .entry(if a < b { (a, b) } else { (b, a) })
-                .or_default() += 1;
+            *edges.entry(if a < b { (a, b) } else { (b, a) }).or_default() += 1;
         }
     }
     let mut adjacency: BTreeMap<Key, Vec<Key>> = BTreeMap::new();
@@ -168,12 +166,7 @@ fn largest_ring(adjacency: &BTreeMap<Key, Vec<Key>>) -> Option<Vec<Key>> {
 fn simplified_points(ring: &[Key]) -> Vec<[f64; 2]> {
     let mut line = ring_line(ring);
     line.close();
-    let mut points: Vec<[f64; 2]> = line
-        .simplify(SIMPLIFY_MM)
-        .0
-        .iter()
-        .map(|c| [c.x, c.y])
-        .collect();
+    let mut points: Vec<[f64; 2]> = line.simplify(SIMPLIFY_MM).0.iter().map(|c| [c.x, c.y]).collect();
     points.pop(); // drop the closing duplicate
     points
 }
@@ -183,14 +176,10 @@ fn simplified_points(ring: &[Key]) -> Vec<[f64; 2]> {
 fn fit_to_printable(points: &[[f64; 2]], printable: [f64; 4]) -> Option<Vec<[f64; 2]>> {
     let (min_x, max_x) = points
         .iter()
-        .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), p| {
-            (a.min(p[0]), b.max(p[0]))
-        });
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), p| (a.min(p[0]), b.max(p[0])));
     let (min_y, max_y) = points
         .iter()
-        .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), p| {
-            (a.min(p[1]), b.max(p[1]))
-        });
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), p| (a.min(p[1]), b.max(p[1])));
     let [ax0, ay0, ax1, ay1] = printable;
     let contains = min_x <= ax0 + BOUNDS_SLACK_MM
         && min_y <= ay0 + BOUNDS_SLACK_MM
@@ -204,18 +193,13 @@ fn fit_to_printable(points: &[[f64; 2]], printable: [f64; 4]) -> Option<Vec<[f64
             (ay0 + ay1) / 2.0 - (min_y + max_y) / 2.0,
         )
     };
-    if max_x - min_x < ax1 - ax0 - COVER_TOLERANCE_MM
-        || max_y - min_y < ay1 - ay0 - COVER_TOLERANCE_MM
-    {
+    if max_x - min_x < ax1 - ax0 - COVER_TOLERANCE_MM || max_y - min_y < ay1 - ay0 - COVER_TOLERANCE_MM {
         return None;
     }
     let round = |v: f64| (v * OUTLINE_STEPS_PER_MM).round() / OUTLINE_STEPS_PER_MM;
-    (3..=MAX_OUTLINE_POINTS).contains(&points.len()).then(|| {
-        points
-            .iter()
-            .map(|p| [round(p[0] + dx), round(p[1] + dy)])
-            .collect()
-    })
+    (3..=MAX_OUTLINE_POINTS)
+        .contains(&points.len())
+        .then(|| points.iter().map(|p| [round(p[0] + dx), round(p[1] + dy)]).collect())
 }
 
 #[cfg(test)]
@@ -225,41 +209,14 @@ mod tests {
     /// Binary STL of an axis-aligned slab [x0,x1]×[y0,y1]×[-1,0] (12 triangles).
     fn slab(x0: f32, y0: f32, x1: f32, y1: f32) -> Vec<u8> {
         let p = |x: f32, y: f32, z: f32| [x, y, z];
-        let (a, b, c, d) = (
-            p(x0, y0, 0.0),
-            p(x1, y0, 0.0),
-            p(x1, y1, 0.0),
-            p(x0, y1, 0.0),
-        );
-        let (e, f, g, h) = (
-            p(x0, y0, -1.0),
-            p(x1, y0, -1.0),
-            p(x1, y1, -1.0),
-            p(x0, y1, -1.0),
-        );
-        let tris = [
-            [a, b, c],
-            [a, c, d],
-            [e, g, f],
-            [e, h, g],
-            [a, e, f],
-            [a, f, b],
-            [b, f, g],
-            [b, g, c],
-            [c, g, h],
-            [c, h, d],
-            [d, h, e],
-            [d, e, a],
-        ];
+        let (a, b, c, d) = (p(x0, y0, 0.0), p(x1, y0, 0.0), p(x1, y1, 0.0), p(x0, y1, 0.0));
+        let (e, f, g, h) = (p(x0, y0, -1.0), p(x1, y0, -1.0), p(x1, y1, -1.0), p(x0, y1, -1.0));
+        let tris = [[a, b, c], [a, c, d], [e, g, f], [e, h, g], [a, e, f], [a, f, b], [b, f, g], [b, g, c], [c, g, h], [c, h, d], [d, h, e], [d, e, a]];
         let mut out = vec![0u8; 80];
         out.extend((tris.len() as u32).to_le_bytes());
         for t in tris {
             out.extend([0u8; 12]);
-            for v in t {
-                for c in v {
-                    out.extend(c.to_le_bytes());
-                }
-            }
+            for v in t { for c in v { out.extend(c.to_le_bytes()); } }
             out.extend([0u8; 2]);
         }
         out
@@ -267,8 +224,7 @@ mod tests {
 
     #[test]
     fn slab_top_face_is_the_outline() {
-        let outline =
-            outline_from_stl(&slab(-2.0, -5.0, 258.0, 260.0), [0.0, 0.0, 256.0, 256.0]).unwrap();
+        let outline = outline_from_stl(&slab(-2.0, -5.0, 258.0, 260.0), [0.0, 0.0, 256.0, 256.0]).unwrap();
         let xs: Vec<f64> = outline.iter().map(|p| p[0]).collect();
         let ys: Vec<f64> = outline.iter().map(|p| p[1]).collect();
         assert_eq!(outline.len(), 4);
@@ -278,17 +234,8 @@ mod tests {
 
     #[test]
     fn centred_bed_model_is_moved_onto_the_printable_area() {
-        let outline = outline_from_stl(
-            &slab(-140.0, -146.5, 140.0, 146.5),
-            [0.5, 1.0, 270.5, 271.0],
-        )
-        .unwrap();
-        let cx = (outline.iter().map(|p| p[0]).fold(f64::INFINITY, f64::min)
-            + outline
-                .iter()
-                .map(|p| p[0])
-                .fold(f64::NEG_INFINITY, f64::max))
-            / 2.0;
+        let outline = outline_from_stl(&slab(-140.0, -146.5, 140.0, 146.5), [0.5, 1.0, 270.5, 271.0]).unwrap();
+        let cx = (outline.iter().map(|p| p[0]).fold(f64::INFINITY, f64::min) + outline.iter().map(|p| p[0]).fold(f64::NEG_INFINITY, f64::max)) / 2.0;
         assert!((cx - 135.5).abs() < 0.11);
     }
 
@@ -297,25 +244,14 @@ mod tests {
         let stl = slab(-2.0, -5.0, 258.0, 260.0);
         let first = outline_from_stl(&stl, [0.0, 0.0, 256.0, 256.0]).unwrap();
         for _ in 0..16 {
-            assert_eq!(
-                outline_from_stl(&stl, [0.0, 0.0, 256.0, 256.0]).unwrap(),
-                first
-            );
+            assert_eq!(outline_from_stl(&stl, [0.0, 0.0, 256.0, 256.0]).unwrap(), first);
         }
     }
 
     #[test]
     fn trace_smaller_than_the_printable_area_is_not_the_plate() {
-        assert!(
-            outline_from_stl(&slab(200.0, 191.0, 610.0, 614.0), [0.0, 0.0, 810.0, 805.0]).is_none()
-        );
-        assert!(
-            outline_from_stl(
-                &slab(-60.0, -15.0, 60.0, 15.0),
-                [-150.0, -165.0, 150.0, 165.0]
-            )
-            .is_none()
-        );
+        assert!(outline_from_stl(&slab(200.0, 191.0, 610.0, 614.0), [0.0, 0.0, 810.0, 805.0]).is_none());
+        assert!(outline_from_stl(&slab(-60.0, -15.0, 60.0, 15.0), [-150.0, -165.0, 150.0, 165.0]).is_none());
     }
 
     #[test]

@@ -92,3 +92,4 @@ pub fn smallest_containing_zone(zones: &[HeatZone], bbox: Rect) -> Option<&HeatZ
         })
         .min_by(|a, b| rect_area(a.as_rect()).total_cmp(&rect_area(b.as_rect())))
 }
+
