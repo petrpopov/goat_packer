@@ -54,7 +54,7 @@ use std::time::Instant;
 /// Bumped on any change that can make `pack` or `refine` return another outcome for the same
 /// prints, rules, tower and options (a member, the ranking, the checks, the ladder): cached
 /// packing results (`colored_3mf_packer`'s `pack-<key>.json`) then miss.
-pub const PACK_VERSION: u32 = 1;
+pub const PACK_VERSION: u32 = 2;
 
 /// The members `pack` runs on fixed rotation classes. `Mixed` needs a footprint that may
 /// turn freely, so only the legacy search runs it.
