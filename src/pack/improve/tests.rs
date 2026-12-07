@@ -224,7 +224,7 @@ fn sources_take_each_member_in_turn_and_skip_layouts_far_below_the_best() {
         of(Member::Sweep, 9, 0),
         of(Member::Rows, 5, 0),
     ];
-    let taken = top_sources(&candidates);
+    let taken = top_sources(&candidates, 64, 0);
     let order: Vec<(Member, i64)> = taken
         .iter()
         .map(|c| (c.key.tie.member, c.key.tie.detail[0]))
@@ -236,4 +236,46 @@ fn sources_take_each_member_in_turn_and_skip_layouts_far_below_the_best() {
         (Member::Lattice, 2),
     ];
     assert_eq!(order, expected, "Rows is 5 below the best and is skipped");
+}
+
+#[test]
+fn a_crowded_lead_keeps_its_starts_and_admits_different_runners_up() {
+    let zones = zones(80.0, 10.0);
+    let ctx = context(&zones);
+    let candidate =
+        |xs: &[i32], detail| ctx.candidate(Member::TwoBlock, None, vec![detail], &row(xs, 10));
+    // Many higher-ranked phases of the same size, then three phases one copy behind.
+    let mut candidates: Vec<_> = (0..24)
+        .map(|s| candidate(&[10 + s, 32 + s, 54 + s, 76 + s, 98 + s], i64::from(s)))
+        .collect();
+    candidates.extend([
+        candidate(&[10, 32, 54, 98], 24), // three in the left half
+        candidate(&[11, 33, 55, 99], 25), // the same arrangement one pixel to the right
+        candidate(&[10, 32, 76, 98], 26), // two in each half: a different gap
+        candidate(&[10, 54, 98], 27),     // two behind: not in the extra budget
+    ]);
+    let ids = |effort, cap| {
+        top_sources(&candidates, effort, cap)
+            .iter()
+            .map(|c| c.key.tie.detail[0])
+            .collect::<Vec<_>>()
+    };
+    let baseline: Vec<i64> = (0..20).collect();
+    assert_eq!(ids(1, 0), baseline);
+    assert_eq!(
+        ids(64, 5),
+        baseline,
+        "at the cap no extra start can win on count"
+    );
+    let mut expected = baseline;
+    expected.extend([24, 26]);
+    assert_eq!(
+        ids(64, 0),
+        expected,
+        "keep both arrangements, not the shifted duplicate"
+    );
+    assert!(
+        expected.starts_with(&ids(16, 0)),
+        "a smaller budget keeps its first runner-up"
+    );
 }
