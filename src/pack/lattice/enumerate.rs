@@ -8,7 +8,7 @@
 //! ones sets the cut-off, and the lattices within `DET_SLACK` of it are kept (a slightly
 //! looser lattice often has a phase that fills the plate better).
 
-use super::hnf::{Hnf, PixelBox};
+use super::hnf::{Hnf, PixelBox, Walker};
 use crate::span_raster::SpanRaster;
 use rayon::prelude::*;
 use std::sync::atomic::{AtomicI64, Ordering};
@@ -79,13 +79,17 @@ impl NoFitBits {
     /// No nonzero vector of `lattice` is in N. Every vector that could be in N is inside its
     /// bounding box, so the lattice points of that box are all there is to test.
     pub fn admits(&self, lattice: &Hnf) -> bool {
+        self.admits_walker(&lattice.walker())
+    }
+
+    pub(super) fn admits_walker(&self, walker: &Walker) -> bool {
         let Some(bounds) = self.bounds() else {
             return true;
         };
-        let origin = lattice.coset_of(0, 0);
-        lattice
-            .points_in(origin, bounds)
-            .into_iter()
+        // This is a veto, not a layout: walk the zero coset until the first hit. Only
+        // callers that publish points in placement order need to collect and sort them.
+        walker
+            .points(0, bounds)
             .all(|(x, y)| (x, y) == (0, 0) || !self.hit(i64::from(x), i64::from(y)))
     }
 
@@ -114,10 +118,10 @@ impl NoFitBits {
     }
 }
 
-/// Every admissible lattice within `DET_SLACK` of the densest one, at most `MAX_LATTICES`,
+/// Every admissible lattice within `DET_SLACK` of the densest one, at most `limit`,
 /// ordered by determinant then HNF tuple. Empty when N is empty (nothing to keep apart: the
 /// caller falls back to the other members) or no lattice is admissible.
-pub(crate) fn enumerate(no_fit: &SpanRaster) -> Vec<Hnf> {
+pub(crate) fn enumerate(no_fit: &SpanRaster, limit: usize) -> Vec<Hnf> {
     let bits = NoFitBits::new(no_fit);
     let boundary = bits.boundary();
     let Some(min_det) = min_admissible_det(&bits, &boundary) else {
@@ -130,9 +134,12 @@ pub(crate) fn enumerate(no_fit: &SpanRaster) -> Vec<Hnf> {
         .collect();
     found.sort_by_key(|l| (l.det(), *l));
     found.dedup();
-    found.retain(|l| bits.admits(l));
-    found.truncate(MAX_LATTICES);
+    // The limit counts admissible lattices, not the candidates tested to find them.
     found
+        .into_iter()
+        .filter(|l| bits.admits(l))
+        .take(limit)
+        .collect()
 }
 
 /// The pairs `(v1, v2)` with `0 < det <= cap` that could generate an admissible lattice:
@@ -184,12 +191,18 @@ mod tests {
 
     #[test]
     fn a_box_packs_in_its_own_size_cells_with_every_shear() {
-        let lattices = enumerate(&box_no_fit(6, 4));
+        let lattices = enumerate(&box_no_fit(6, 4), MAX_LATTICES);
         assert_eq!(lattices[0].det(), 24);
         assert!(lattices.iter().all(|l| l.det() <= 30));
         // The plain grid is among them, and so is the half-brick shift.
         assert!(lattices.contains(&Hnf::from_basis((6, 0), (0, 4)).unwrap()));
         assert!(lattices.contains(&Hnf::from_basis((6, 0), (3, 4)).unwrap()));
+        for limit in [0, 1, 3, 16, MAX_LATTICES] {
+            assert_eq!(
+                enumerate(&box_no_fit(6, 4), limit),
+                lattices[..limit.min(lattices.len())]
+            );
+        }
         let mut sorted = lattices.clone();
         sorted.sort_by_key(|l| (l.det(), *l));
         assert_eq!(sorted, lattices, "deterministic order, no duplicates");
@@ -203,7 +216,7 @@ mod tests {
         let mut n = box_no_fit(7, 3);
         n = n.union(&SpanRaster::rect(-2, -6, 2, 6));
         let bits = NoFitBits::new(&n);
-        let lattices = enumerate(&n);
+        let lattices = enumerate(&n, MAX_LATTICES);
         assert!(lattices.iter().all(|l| bits.admits(l)));
         let mut best = i64::MAX;
         for a in -14..=14i64 {
@@ -223,6 +236,6 @@ mod tests {
 
     #[test]
     fn nothing_to_keep_apart_gives_no_lattice() {
-        assert!(enumerate(&SpanRaster::default()).is_empty());
+        assert!(enumerate(&SpanRaster::default(), MAX_LATTICES).is_empty());
     }
 }

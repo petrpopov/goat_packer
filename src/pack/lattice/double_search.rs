@@ -9,7 +9,7 @@
 //! +-`REFINE` pixels around each, at full resolution, recovers the odd vectors.
 
 use super::enumerate::{NoFitBits, enumerate};
-use super::hnf::Hnf;
+use super::hnf::{Hnf, Walker};
 use super::span_ops::{negate, subsample2, translate};
 use crate::span_raster::SpanRaster;
 use rayon::prelude::*;
@@ -67,9 +67,10 @@ fn coarse_pairs(sets: &PairSets) -> Vec<(Hnf, Vector)> {
         .map(|&w| {
             let shifted = translate(&ab, -(w.0 as i32), -(w.1 as i32));
             let forbidden = fixed.union(&shifted).union(&negate(&shifted));
-            let mut found = enumerate(&forbidden);
-            found.truncate(PER_W);
-            found.into_iter().map(|l| (l, w)).collect()
+            enumerate(&forbidden, PER_W)
+                .into_iter()
+                .map(|l| (l, w))
+                .collect()
         })
         .collect();
     let mut all: Vec<(Hnf, Vector)> = per_w.into_iter().flatten().collect();
@@ -127,10 +128,17 @@ fn refine(bits: &FineBits, lattice: &Hnf, w: Vector) -> Vec<Hnf> {
             let Some(fine) = Hnf::from_basis(basis.0, basis.1) else {
                 continue;
             };
-            if fine.det() > limit || !bits.aa.admits(&fine) || !bits.bb.admits(&fine) {
+            if fine.det() > limit {
                 continue;
             }
-            if window().any(|dw| coset_clear(&bits.ab, &fine, (w.0 + dw.0, w.1 + dw.1))) {
+            let walker = fine.walker();
+            if !bits.aa.admits_walker(&walker) || !bits.bb.admits_walker(&walker) {
+                continue;
+            }
+            if window().any(|dw| {
+                let coset = fine.coset_of((w.0 + dw.0) as i32, (w.1 + dw.1) as i32);
+                coset_clear(&bits.ab, &walker, coset)
+            }) {
                 found.push(fine);
             }
         }
@@ -143,13 +151,11 @@ fn window() -> impl Iterator<Item = Vector> + Clone {
 }
 
 /// No vector of the coset of `w` (every `w + l`) is in N.
-pub(crate) fn coset_clear(n: &NoFitBits, lattice: &Hnf, w: Vector) -> bool {
+fn coset_clear(n: &NoFitBits, walker: &Walker, coset: usize) -> bool {
     let Some(bounds) = n.bounds() else {
         return true;
     };
-    let coset = lattice.coset_of(w.0 as i32, w.1 as i32);
-    lattice
-        .points_in(coset, bounds)
-        .into_iter()
+    walker
+        .points(coset, bounds)
         .all(|(x, y)| !n.hit(i64::from(x), i64::from(y)))
 }

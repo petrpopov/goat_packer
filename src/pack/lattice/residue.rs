@@ -23,22 +23,39 @@ pub(crate) fn histogram(free: &SpanRaster, lattice: &Hnf) -> Vec<u32> {
         let shear = i64::from(row) * t;
         for &(start, end) in spans {
             let first = (i64::from(start) - shear).rem_euclid(s as i64) as usize;
-            add_cyclic(line, first, (end - start) as usize);
+            mark_cyclic(line, first, (end - start) as usize);
+        }
+    }
+    for line in counts.chunks_exact_mut(s) {
+        let mut count = 0u32;
+        for delta in line {
+            count = count.wrapping_add(*delta);
+            *delta = count;
         }
     }
     counts
 }
 
-/// Adds one to `len` consecutive cells of `line` from `first`, wrapping around.
-fn add_cyclic(line: &mut [u32], first: usize, len: usize) {
+/// Record a cyclic span in the row's difference array. Whole turns raise the whole row;
+/// the tail has at most two endpoints and, if it wraps, also raises the row at zero. One
+/// prefix sum after *all* spans gives the same counts without touching every covered coset
+/// per span. Deltas can be negative, so additions are explicitly modulo 2^32; the prefix
+/// represents the original u32 count, not a saturated or approximate count.
+fn mark_cyclic(line: &mut [u32], first: usize, len: usize) {
     let s = line.len();
     let (turns, rest) = ((len / s) as u32, len % s);
-    if turns > 0 {
-        line.iter_mut().for_each(|c| *c += turns);
+    line[0] = line[0].wrapping_add(turns);
+    if rest == 0 {
+        return;
     }
-    let head = rest.min(s - first);
-    line[first..first + head].iter_mut().for_each(|c| *c += 1);
-    line[..rest - head].iter_mut().for_each(|c| *c += 1);
+    line[first] = line[first].wrapping_add(1);
+    let end = first + rest;
+    if end < s {
+        line[end] = line[end].wrapping_sub(1);
+    } else if end > s {
+        line[0] = line[0].wrapping_add(1);
+        line[end - s] = line[end - s].wrapping_sub(1);
+    }
 }
 
 /// The origins an anchor's tower takes out of a class, with the box around them.
@@ -96,9 +113,22 @@ pub fn best_phases(
     towers: &[TowerOrigins<'_>],
     limit: usize,
 ) -> Vec<Phase> {
+    phases_at_least(lattice, counts, towers, limit, 1)
+}
+
+/// The same ranking with a known minimum competitive score. The tower only removes
+/// points: a lower plain count need not be sorted or checked at any anchor.
+pub(super) fn phases_at_least(
+    lattice: &Hnf,
+    counts: &[u32],
+    towers: &[TowerOrigins<'_>],
+    limit: usize,
+    floor: u32,
+) -> Vec<Phase> {
+    debug_assert!(floor > 0);
     let walker = lattice.walker();
     let mut order: Vec<u32> = (0..counts.len() as u32)
-        .filter(|&c| counts[c as usize] > 0)
+        .filter(|&c| counts[c as usize] >= floor)
         .collect();
     order.sort_unstable_by_key(|&c| (std::cmp::Reverse(counts[c as usize]), c));
     let mut top: Vec<Phase> = Vec::new();
@@ -110,7 +140,7 @@ pub fn best_phases(
         // Only a loss below this keeps the coset in the top `limit`.
         let bound = match top.last() {
             Some(last) if top.len() == limit => plain - last.score - 1,
-            _ => plain - 1,
+            _ => plain - floor,
         };
         let Some((loss, anchor)) = smallest_loss(&walker, coset, towers, bound) else {
             continue;
@@ -191,6 +221,7 @@ mod tests {
     #[test]
     fn the_folded_histogram_equals_a_brute_force_count() {
         for basis in [
+            ((1, 0), (0, 3)), // only whole turns
             ((7, 2), (-3, 6)),
             ((5, 0), (2, 9)),
             ((90, 0), (0, 1)),
@@ -247,6 +278,51 @@ mod tests {
             let min = *losses.iter().min().unwrap();
             assert_eq!(p.score, counts[p.coset] - min);
             assert_eq!(p.anchor, losses.iter().position(|&l| l == min));
+        }
+    }
+
+    #[test]
+    fn a_competitive_floor_keeps_the_same_phases_and_anchors() {
+        let free = free();
+        let lattice = Hnf::from_basis((7, 2), (-3, 6)).unwrap();
+        let counts = histogram(&free, &lattice);
+        let sets = [
+            tower_set(SpanRaster::rect(0, 0, 20, 14)),
+            tower_set(SpanRaster::rect(30, 10, 55, 40)),
+        ];
+        let towers = sets.each_ref().map(TowerOrigins::new);
+        // Independent score of every phase and anchor after taking out the tower.
+        let exact = sets
+            .each_ref()
+            .map(|t| histogram(&free.difference(&t.spans), &lattice));
+        let mut phases: Vec<_> = (0..counts.len())
+            .map(|coset| {
+                let anchor = usize::from(exact[1][coset] > exact[0][coset]);
+                Phase {
+                    coset,
+                    score: exact[anchor][coset],
+                    anchor: Some(anchor),
+                }
+            })
+            .collect();
+        phases.sort_by_key(|p| {
+            (
+                std::cmp::Reverse(p.score),
+                std::cmp::Reverse(counts[p.coset]),
+                p.coset,
+            )
+        });
+        for floor in 1..=*counts.iter().max().unwrap() + 1 {
+            let expected: Vec<_> = phases
+                .iter()
+                .copied()
+                .filter(|p| p.score >= floor)
+                .take(4)
+                .collect();
+            assert_eq!(
+                phases_at_least(&lattice, &counts, &towers, 4, floor),
+                expected
+            );
         }
     }
 

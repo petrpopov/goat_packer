@@ -7,9 +7,9 @@
 //! effort only reads further down both lists. A candidate found at a low effort is therefore
 //! among the candidates of every higher one, and the best candidate never gets worse.
 
-use super::enumerate::enumerate;
+use super::enumerate::{MAX_LATTICES, enumerate};
 use super::hnf::Hnf;
-use super::residue::{Phase, TowerOrigins, best_phases, histogram};
+use super::residue::{Phase, TowerOrigins, best_phases, histogram, phases_at_least};
 use crate::layout::PixelPlacement;
 use crate::pack::context::Ctx;
 use crate::pack::edge_fill::edge_fill;
@@ -92,56 +92,83 @@ const SCORING_CHUNK: usize = 16;
 /// first (ties: enumeration order).
 ///
 /// Two passes keep the tower rescoring cheap. First every lattice gets its best score alone
-/// (the scan stops at the first coset that cannot be beaten); a lattice scores at most its
+/// (no winning coset or anchor needed); a lattice scores at most its
 /// plain best count, so lattices are taken in falling order of that count and the pass stops
 /// once the next one cannot reach the current top. Then only the top lattices pay for their
 /// full phase list. The histograms fold in parallel and are collected in enumeration order,
 /// so the ranking is the sequential one for any thread count.
 fn ranked_lattices(ctx: &Ctx, class: usize, budget: Budget) -> Vec<Scored> {
-    let lattices = enumerate(ctx.no_fit(class, class));
+    let lattices = enumerate(ctx.no_fit(class, class), MAX_LATTICES);
     let base = &ctx.origins(class).allowed;
     let towers: Vec<TowerOrigins> = ctx
         .towers()
         .iter()
         .map(|tower| TowerOrigins::new(tower.forbidden(class)))
         .collect();
-    let phases_of = |index: usize, limit: usize| {
-        let counts = histogram(base, &lattices[index]);
-        best_phases(&lattices[index], &counts, &towers, limit)
-    };
     let plain_best: Vec<u32> = lattices
         .par_iter()
         .map(|lattice| histogram(base, lattice).into_iter().max().unwrap_or(0))
         .collect();
-    let mut order: Vec<usize> = (0..lattices.len()).filter(|&i| plain_best[i] > 0).collect();
-    order.sort_by_key(|&i| (Reverse(plain_best[i]), i));
-    let mut scores: Vec<(usize, u32)> = Vec::new();
-    for chunk in order.chunks(SCORING_CHUNK) {
-        if kth_score(&scores, budget.lattices).is_some_and(|kth| plain_best[chunk[0]] < kth) {
-            break;
+    let scores = top_lattices(&plain_best, budget.lattices, |i, floor| {
+        if towers.is_empty() {
+            return Some(plain_best[i]);
         }
-        let batch: Vec<(usize, u32)> = chunk
-            .par_iter()
-            .filter_map(|&index| Some((index, phases_of(index, 1).first()?.score)))
-            .collect();
-        scores.extend(batch);
-    }
-    scores.sort_by_key(|&(index, score)| (Reverse(score), index));
-    scores.truncate(budget.lattices);
+        let counts = histogram(base, &lattices[i]);
+        phases_at_least(&lattices[i], &counts, &towers, 1, floor)
+            .first()
+            .map(|p| p.score)
+    });
     scores
         .par_iter()
-        .map(|&(index, _)| Scored {
-            lattice: lattices[index],
-            phases: phases_of(index, budget.phases),
+        .map(|&(i, _)| {
+            let lattice = lattices[i];
+            let counts = histogram(base, &lattice);
+            Scored {
+                lattice,
+                phases: best_phases(&lattice, &counts, &towers, budget.phases),
+            }
         })
         .collect()
 }
 
-/// The score of the `k`-th best lattice so far.
-fn kth_score(scores: &[(usize, u32)], k: usize) -> Option<u32> {
-    let mut sorted: Vec<u32> = scores.iter().map(|&(_, score)| score).collect();
-    sorted.sort_unstable_by_key(|&score| Reverse(score));
-    sorted.get(k.checked_sub(1)?).copied()
+/// The top `limit` by exact score, then enumeration index. `plain_best` bounds the score
+/// before the tower is taken out; `score(i, floor)` is exact at or above `floor`, else None.
+fn top_lattices(
+    plain_best: &[u32],
+    limit: usize,
+    score: impl Fn(usize, u32) -> Option<u32> + Sync,
+) -> Vec<(usize, u32)> {
+    if limit == 0 {
+        return Vec::new();
+    }
+    let mut order: Vec<usize> = (0..plain_best.len())
+        .filter(|&i| plain_best[i] > 0)
+        .collect();
+    order.sort_by_key(|&i| (Reverse(plain_best[i]), i));
+    let mut scores: Vec<(usize, u32)> = Vec::new();
+    let key = |(index, score)| (Reverse(score), index);
+    for chunk in order.chunks(SCORING_CHUNK) {
+        // A tower can only lower a plain score. Even a tie cannot enter the top K if it
+        // comes later in enumeration order. The remaining chunks have no better plain key.
+        let cutoff = scores.get(limit - 1).copied();
+        let contenders = chunk
+            .partition_point(|&i| cutoff.is_none_or(|last| key((i, plain_best[i])) < key(last)));
+        if contenders == 0 {
+            break;
+        }
+        let batch: Vec<(usize, u32)> = chunk[..contenders]
+            .par_iter()
+            .filter_map(|&i| {
+                // A later index needs one more copy; its plain key already passed the cutoff.
+                let floor = cutoff.map_or(1, |(j, n)| n + u32::from(i > j));
+                Some((i, score(i, floor)?))
+            })
+            .collect();
+        scores.extend(batch);
+        scores.sort_unstable_by_key(|&entry| key(entry));
+        scores.truncate(limit);
+    }
+    scores
 }
 
 /// The layout of one lattice phase at its anchor, completed from the corners.
@@ -208,6 +235,29 @@ pub(crate) fn best_anchors(candidates: &[Candidate]) -> Vec<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bounded_ranking_matches_exhaustive_scoring_including_ties() {
+        // The high indices are scored first (better before the tower), but many drop to
+        // 10. A later *chunk* can still beat that cutoff on enumeration index alone.
+        let plain: Vec<u32> = (0..80).map(|i| if i < 32 { 10 } else { 12 }).collect();
+        let score = |i: usize| match i % 7 {
+            0 => None,
+            1 => Some(plain[i]),
+            2 => Some(8),
+            _ => Some(10),
+        };
+        let mut all: Vec<_> = (0..plain.len())
+            .filter_map(|i| Some((i, score(i)?)))
+            .collect();
+        all.sort_by_key(|&(i, n)| (Reverse(n), i));
+        for limit in [0, 1, 8, 16, 24, 80] {
+            assert_eq!(
+                top_lattices(&plain, limit, |i, floor| score(i).filter(|&n| n >= floor)),
+                all[..limit.min(all.len())]
+            );
+        }
+    }
 
     #[test]
     fn the_budget_only_grows_with_effort() {

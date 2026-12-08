@@ -6,8 +6,9 @@
 //! cargo run --release --example core_bench -- <print.json>... --rules <rules.json> \
 //!   [--tower <tower.json>] [--members lattice,sweep,rows] [--threads N] [--out <layout.json>] \
 //!   [--resolution 0.25] [--resolutions 0.25,0.2,0.15] [--clearance 0.7] [--attempts 64] [--max-objects 0] \
-//!   [--support-overlap <mm>]
+//!   [--support-overlap <mm>] [--portfolio-only]
 //! ```
+//! `--portfolio-only` skips the separate runs of each member (useful for repeated timings).
 //! Each `<print.json>` is an `ObjectPrint` (one per rotation class, already in the
 //! plate-aligned frame of its rotation); `--rules` is a `PlateRules`. `--tower` takes a
 //! `TowerSpec`, or a measured tower in the goat bench format (a `measured` block), converted
@@ -33,6 +34,7 @@ struct Args {
     rules: PathBuf,
     tower: Option<PathBuf>,
     members: Vec<Member>,
+    portfolio_only: bool,
     threads: Option<usize>,
     out: Option<PathBuf>,
     options: PackOptions,
@@ -68,15 +70,17 @@ fn run() -> Result<(), String> {
             pool.install(|| pack_members(&prints, &rules, tower.as_ref(), &options, members));
         (outcome, started.elapsed().as_secs_f64())
     };
-    for &member in &args.members {
-        let (outcome, seconds) = pack(&[member]);
-        match outcome {
-            Ok(outcome) => println!(
-                "member {member:?}: {} objects, {}",
-                outcome.placements.len(),
-                times(&outcome, seconds)
-            ),
-            Err(error) => println!("member {member:?}: error: {error}"),
+    if !args.portfolio_only {
+        for &member in &args.members {
+            let (outcome, seconds) = pack(&[member]);
+            match outcome {
+                Ok(outcome) => println!(
+                    "member {member:?}: {} objects, {}",
+                    outcome.placements.len(),
+                    times(&outcome, seconds)
+                ),
+                Err(error) => println!("member {member:?}: error: {error}"),
+            }
         }
     }
     let (outcome, seconds) = pack(&args.members);
@@ -94,11 +98,16 @@ fn parse_args() -> Result<Args, String> {
     let mut rules = None;
     let mut tower = None;
     let mut members = vec![Member::Lattice, Member::Sweep, Member::Rows];
+    let mut portfolio_only = false;
     let mut threads = None;
     let mut out = None;
     let mut options = default_options();
     let mut args = std::env::args().skip(1);
     while let Some(option) = args.next() {
+        if option == "--portfolio-only" {
+            portfolio_only = true;
+            continue;
+        }
         if !option.starts_with("--") {
             prints.push(PathBuf::from(option));
             continue;
@@ -137,6 +146,7 @@ fn parse_args() -> Result<Args, String> {
         rules: rules.ok_or("--rules is required")?,
         tower,
         members,
+        portfolio_only,
         threads,
         out,
         options,
