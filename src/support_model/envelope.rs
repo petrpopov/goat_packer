@@ -31,19 +31,34 @@ pub fn envelope_banded(
         .max()
         .unwrap_or(0);
     // Bands are independent: in parallel (4 s per class on one thread for a P1S goat).
-    let band_union = |pick: &(dyn Fn(&Realization) -> &[Loops] + Sync)| -> Vec<Loops> {
-        (0..bands)
-            .into_par_iter()
-            .map(|band| {
-                let parts: Vec<Rings> = members
-                    .iter()
-                    .filter_map(|member| pick(member).get(band))
-                    .map(rings_of)
-                    .collect();
-                loops_of(&grown(union_all(parts.iter()), band_margin_mm(band)))
-            })
-            .collect()
+    type Kind = fn(&Realization) -> &[Loops];
+    let band_union = |pick: Kind, band: usize| {
+        let parts: Vec<Rings> = members
+            .iter()
+            .filter_map(|member| pick(member).get(band))
+            .map(rings_of)
+            .collect();
+        loops_of(&grown(union_all(parts.iter()), band_margin_mm(band)))
     };
+    let support: Vec<_> = (0..bands)
+        .into_par_iter()
+        .map(|band| band_union(|m| &m.support, band))
+        .collect();
+    // Measured realizations are accepted too: compare their actual inputs, not just the
+    // band number. One distinct member (or a missing band) must still get its own union.
+    let above_base = (0..bands)
+        .into_par_iter()
+        .map(|band| {
+            if members
+                .iter()
+                .all(|m| m.support.get(band) == m.above_base.get(band))
+            {
+                support[band].clone()
+            } else {
+                band_union(|m| &m.above_base, band)
+            }
+        })
+        .collect();
     let base: Vec<Rings> = members
         .iter()
         .map(|member| rings_of(&member.base))
@@ -56,9 +71,12 @@ pub fn envelope_banded(
         member: 0,
         landing: loops_of(&union_all(landing.iter())),
         base: loops_of(&grown(union_all(base.iter()), first_layer_mm)),
-        above_base: band_union(&|member| &member.above_base),
-        support: band_union(&|member| &member.support),
-        interface: band_union(&|member| &member.interface),
+        above_base,
+        support,
+        interface: (0..bands)
+            .into_par_iter()
+            .map(|band| band_union(|m| &m.interface, band))
+            .collect(),
     }
 }
 
@@ -112,6 +130,28 @@ mod tests {
             support: vec![base.clone(), base.clone()],
             interface: vec![Loops::new(), Loops::new()],
             ..Realization::default()
+        }
+    }
+
+    #[test]
+    fn reuse_requires_all_members_to_have_the_same_material_in_that_band() {
+        let a = member(square(-10.0, -5.0));
+        let mut b = member(square(5.0, 10.0));
+        b.above_base[1] = square(20.0, 30.0);
+        for omit_second in [false, true] {
+            if omit_second {
+                b.above_base.pop();
+            }
+            // Put the known above-base inputs in the support slots as an independent union.
+            let support_only = |m: &Realization| Realization {
+                support: m.above_base.clone(),
+                ..Realization::default()
+            };
+            let expected =
+                envelope_banded(&[&support_only(&a), &support_only(&b)], 0.2, &|k| k as f64);
+            let actual = envelope_banded(&[&a, &b], 0.2, &|k| k as f64);
+            assert_eq!(actual.above_base, expected.support);
+            assert_ne!(actual.above_base[1], actual.support[1]);
         }
     }
 

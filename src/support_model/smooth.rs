@@ -8,11 +8,13 @@
 //! cap 0.2 mm at factor ½, stop when no sphere digs in deeper than 1e-4 mm or after 100
 //! iterations.
 
+mod contact;
 pub(crate) mod obstacle;
 mod spheres;
 
 use std::sync::Arc;
 
+use contact::Window;
 use obstacle::SegmentGrid;
 use spheres::{Sphere, Spheres};
 
@@ -27,6 +29,8 @@ const SMOOTHING_FACTOR: f64 = 0.5;
 const ENOUGH_MM: f64 = 1e-4;
 const MAX_ITERATIONS: usize = 100;
 const CELL_MM: f64 = 2.0;
+/// Refill distance of the broad phase, not a change to the collision radius.
+const WINDOW_PAD_MM: f64 = 0.5;
 
 /// Smoothed centres per layer and node (same indexing as the graph) and the iterations run.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -118,6 +122,7 @@ fn iterate(
     stop: bool,
 ) -> (usize, Vec<f64>) {
     let mut depths = Vec::with_capacity(MAX_ITERATIONS);
+    let mut windows: Vec<Window> = (0..list.len()).map(|_| Window::default()).collect();
     for _ in 0..MAX_ITERATIONS {
         let previous: Vec<[f64; 2]> = list.iter().map(|s| s.position).collect();
         let mut deepest: f64 = 0.0;
@@ -126,7 +131,14 @@ fn iterate(
             if sphere.locked {
                 continue;
             }
-            let (next, depth) = rule.update(sphere, previous[id], list, &previous, obstacles);
+            let (next, depth) = rule.update(
+                sphere,
+                previous[id],
+                list,
+                &previous,
+                obstacles,
+                &mut windows[id],
+            );
             deepest = deepest.max(depth);
             list[id].position = next;
         }
@@ -182,8 +194,9 @@ impl Rule {
         all: &[Sphere],
         previous: &[[f64; 2]],
         obstacles: &[Option<Arc<SegmentGrid>>],
+        window: &mut Window,
     ) -> ([f64; 2], f64) {
-        let (depth, away) = self.collision(sphere, at, obstacles);
+        let (depth, away) = self.collision(sphere, at, obstacles, window);
         let mut pushed = at;
         if depth > 0.0 {
             let reach = (depth + self.extra_gap).min(self.push_cap);
@@ -215,18 +228,13 @@ impl Rule {
         sphere: &Sphere,
         at: [f64; 2],
         obstacles: &[Option<Arc<SegmentGrid>>],
+        window: &mut Window,
     ) -> (f64, [f64; 2]) {
         let mut best = (0.0, [0.0, 0.0]);
-        for layer in sphere.span.0..=sphere.span.1 {
-            let offset = (layer as f64 - sphere.layer as f64) * self.layer;
-            let rho2 = sphere.radius * sphere.radius - offset * offset;
-            if rho2 <= 0.0 {
-                continue;
-            }
-            let rho = libm::sqrt(rho2);
-            let Some(grid) = obstacles.get(layer).and_then(Option::as_ref) else {
-                continue;
-            };
+        for &(layer, rho) in
+            window.layers(sphere, at, WINDOW_PAD_MM * self.mm, self.layer, obstacles)
+        {
+            let grid = obstacles[layer].as_ref().expect("layer in the window");
             let Some((point, distance)) = grid.nearest(at, rho) else {
                 continue;
             };

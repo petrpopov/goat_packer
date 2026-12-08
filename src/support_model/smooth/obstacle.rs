@@ -33,7 +33,10 @@ impl SegmentGrid {
         let index = |x: f64, y: f64| ((x / cell).floor() as i64, (y / cell).floor() as i64);
         let (mut low, mut high) = ((i64::MAX, i64::MAX), (i64::MIN, i64::MIN));
         for (a, b) in &segments {
-            let (l, h) = (index(a[0].min(b[0]), a[1].min(b[1])), index(a[0].max(b[0]), a[1].max(b[1])));
+            let (l, h) = (
+                index(a[0].min(b[0]), a[1].min(b[1])),
+                index(a[0].max(b[0]), a[1].max(b[1])),
+            );
             low = (low.0.min(l.0), low.1.min(l.1));
             high = (high.0.max(h.0), high.1.max(h.1));
         }
@@ -70,7 +73,9 @@ impl SegmentGrid {
         );
         for x in low.0..=high.0 {
             for y in low.1..=high.1 {
-                let slot = self.slot(x, y).expect("a segment's cells are inside the grid");
+                let slot = self
+                    .slot(x, y)
+                    .expect("a segment's cells are inside the grid");
                 self.cells[slot].push(id);
             }
         }
@@ -79,7 +84,10 @@ impl SegmentGrid {
     /// `f64::floor` is exact (IEEE 754), so it is the same on every platform as `libm`'s,
     /// which is a software routine and was a sixth of the smoothing pass.
     fn index(&self, x: f64, y: f64) -> (i64, i64) {
-        ((x / self.cell).floor() as i64, (y / self.cell).floor() as i64)
+        (
+            (x / self.cell).floor() as i64,
+            (y / self.cell).floor() as i64,
+        )
     }
 
     fn slot(&self, x: i64, y: i64) -> Option<usize> {
@@ -88,21 +96,49 @@ impl SegmentGrid {
             .then(|| (dy * self.size.0 + dx) as usize)
     }
 
+    /// The inclusive grid cells any query in this window can visit.
+    fn cells_in_reach(&self, lo: [f64; 2], hi: [f64; 2], reach: f64) -> ((i64, i64), (i64, i64)) {
+        let first = self.index(lo[0] - reach, lo[1] - reach);
+        let last = self.index(hi[0] + reach, hi[1] + reach);
+        (
+            (first.0.max(self.origin.0), first.1.max(self.origin.1)),
+            (
+                last.0.min(self.origin.0 + self.size.0 - 1),
+                last.1.min(self.origin.1 + self.size.1 - 1),
+            ),
+        )
+    }
+
+    /// Can any point of the XY window reach a segment? Every cell `nearest` could visit
+    /// is in this range. The segment box gives a lower bound on squared distance (also for
+    /// the clamped projection in `closest`); reject only with `nearest`'s own slack.
+    pub(super) fn can_reach(&self, lo: [f64; 2], hi: [f64; 2], reach: f64) -> bool {
+        let (first, last) = self.cells_in_reach(lo, hi, reach);
+        let limit = squared_bound(reach);
+        let gap =
+            |axis: usize, a: f64, b: f64| (lo[axis] - a.max(b)).max(a.min(b) - hi[axis]).max(0.0);
+        for x in first.0..=last.0 {
+            for y in first.1..=last.1 {
+                for &id in &self.cells[self.slot(x, y).expect("clipped to the grid")] {
+                    let (a, b) = self.segments[id as usize];
+                    let dx = gap(0, a[0], b[0]);
+                    let dy = gap(1, a[1], b[1]);
+                    if dx * dx + dy * dy <= limit {
+                        return true;
+                    }
+                }
+            }
+        }
+        false
+    }
+
     /// The boundary point nearest to `at` within `reach`, and its distance. The cells are
     /// visited x-major and a segment in several cells is tested again: it gives the same
     /// distance, which never beats itself (`<`), so the answer is the first nearest segment in
     /// that visiting order without the list of seen ids (whose linear search was most of
     /// the smoothing pass).
     pub fn nearest(&self, at: [f64; 2], reach: f64) -> Option<([f64; 2], f64)> {
-        let low = self.index(at[0] - reach, at[1] - reach);
-        let high = self.index(at[0] + reach, at[1] + reach);
-        let (low, high) = (
-            (low.0.max(self.origin.0), low.1.max(self.origin.1)),
-            (
-                high.0.min(self.origin.0 + self.size.0 - 1),
-                high.1.min(self.origin.1 + self.size.1 - 1),
-            ),
-        );
+        let (low, high) = self.cells_in_reach(at, at, reach);
         let mut best: Option<([f64; 2], f64)> = None;
         for x in low.0..=high.0 {
             for y in low.1..=high.1 {
@@ -115,7 +151,7 @@ impl SegmentGrid {
                     // A cheap squared bound with slack first: only a candidate pays for the
                     // exact `hypot`, compared exactly as before.
                     let bound = best.map_or(reach, |(_, known)| known.min(reach));
-                    if dx * dx + dy * dy > bound * bound * (1.0 + 1e-9) + 1.0 {
+                    if dx * dx + dy * dy > squared_bound(bound) {
                         continue;
                     }
                     let distance = libm::hypot(dx, dy);
@@ -127,6 +163,11 @@ impl SegmentGrid {
         }
         best
     }
+}
+
+/// Loose reject-only bound before the exact `hypot` comparison.
+fn squared_bound(reach: f64) -> f64 {
+    reach * reach * (1.0 + 1e-9) + 1.0
 }
 
 /// The point of `segment` nearest to `at`.

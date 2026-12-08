@@ -5,9 +5,11 @@
 //! (Bambu, Snapmaker) or a flat cylinder (Orca). Every slice loses the object's own radius-0
 //! collision area, and the layer's union is closed over notches narrower than a line.
 
+mod collect;
 mod raster;
 mod shapes;
 
+use collect::{Collector, Solid, UnionPieces};
 use shapes::{CHORD_TOLERANCE_MM, disc, slice_cylinder};
 
 use super::flavour::{PlateFoot, RootCap};
@@ -62,14 +64,7 @@ const PIECE_KEY: u8 = 7;
 pub fn draw(stage: &StageA, layers: &[Vec<Node>], centres: &[Vec<IntPoint>]) -> Vec<Rings> {
     let pieces = Pieces::new(stage, layers, centres);
     let mut slices: Vec<Vec<Ring>> = vec![Vec::new(); layers.len()];
-    for (layer, nodes) in layers.iter().enumerate() {
-        for (index, node) in nodes.iter().enumerate() {
-            pieces.add_node(&mut slices, layer, index, node);
-            if let Some(foot) = stage.flavour.plate_foot() {
-                pieces.add_plate_foot(&mut slices, foot, layer, index, node);
-            }
-        }
-    }
+    pieces.collect(&mut slices);
     slices
         .into_iter()
         .enumerate()
@@ -99,49 +94,47 @@ pub fn draw_union(
     graphs: &[(&[Vec<Node>], &[Vec<IntPoint>])],
     precision: Precision,
 ) -> UnionDrawing {
-    let count = graphs.iter().map(|(layers, _)| layers.len()).max().unwrap_or(0);
-    // Fingerprints, not copies, of the rings already taken: the copies doubled the memory.
-    let mut seen: Vec<std::collections::HashSet<u128>> = vec![Default::default(); count];
-    let mut slices: Vec<Vec<Ring>> = vec![Vec::new(); count];
-    let mut root_lists: Vec<Vec<Ring>> = Vec::new();
-    let mut seen_roots: std::collections::HashSet<u128> = Default::default();
+    union_drawing(stage, graphs, precision, true)
+}
+
+/// The ensemble realization replaces layer zero by the flanges grown per graph, so does not
+/// consume the combined closed layer there. It still needs every individual root list.
+pub(super) fn draw_for_bands(
+    stage: &StageA,
+    graphs: &[(&[Vec<Node>], &[Vec<IntPoint>])],
+    precision: Precision,
+) -> UnionDrawing {
+    union_drawing(stage, graphs, precision, false)
+}
+
+fn union_drawing(
+    stage: &StageA,
+    graphs: &[(&[Vec<Node>], &[Vec<IntPoint>])],
+    precision: Precision,
+    include_base: bool,
+) -> UnionDrawing {
     use rayon::prelude::*;
-    // Graphs draw their pieces in parallel, a few at a time (every piece of every graph at
-    // once would hold the 2.7 M rings of a P1S rotation); the merge runs in graph order.
-    for chunk in graphs.chunks(GRAPHS_PER_BATCH) {
-        let drawn: Vec<Vec<Vec<Ring>>> = chunk
-            .par_iter()
-            .map(|&(layers, centres)| {
-                let pieces = Pieces::new(stage, layers, centres);
-                let mut own: Vec<Vec<Ring>> = vec![Vec::new(); layers.len()];
-                for (layer, nodes) in layers.iter().enumerate() {
-                    for (index, node) in nodes.iter().enumerate() {
-                        pieces.add_node(&mut own, layer, index, node);
-                        if let Some(foot) = stage.flavour.plate_foot() {
-                            pieces.add_plate_foot(&mut own, foot, layer, index, node);
-                        }
-                    }
-                }
-                own
-            })
-            .collect();
-        for own in drawn {
-            if let Some(roots) = own.first()
-                && !roots.is_empty()
-                && seen_roots.insert(Fingerprint::new(PIECE_KEY).rings(roots).finish())
-            {
-                root_lists.push(roots.clone());
-            }
-            // Insertion order (graph order, then piece order) keeps the result independent
-            // of the thread count.
-            for (layer, rings) in own.into_iter().enumerate() {
-                for ring in rings {
-                    if seen[layer].insert(Fingerprint::new(PIECE_KEY).ring(&ring).finish()) {
-                        slices[layer].push(ring);
-                    }
-                }
-            }
+    let mut collected = UnionPieces::default();
+    let mut seen_roots = std::collections::HashSet::new();
+    let mut root_lists = Vec::new();
+    for &(layers, centres) in graphs {
+        collected.begin_graph(layers.len());
+        Pieces::new(stage, layers, centres).collect(&mut collected);
+        let order = &collected.root_order;
+        if !order.is_empty() && !seen_roots.contains(order) {
+            seen_roots.insert(order.clone());
+            root_lists.push(
+                order
+                    .iter()
+                    .map(|&i| collected.slices[0][i].clone())
+                    .collect(),
+            );
         }
+    }
+    let mut slices = std::mem::take(&mut collected.slices);
+    drop(collected);
+    if !include_base && let Some(base) = slices.first_mut() {
+        base.clear();
     }
     let layers = slices
         .into_par_iter()
@@ -157,9 +150,6 @@ pub fn draw_union(
         .collect();
     UnionDrawing { layers, roots }
 }
-
-/// Graphs whose pieces `draw_union` draws at once.
-const GRAPHS_PER_BATCH: usize = 8;
 
 /// Everything the slices of one drawing need.
 struct Pieces<'a> {
@@ -214,15 +204,36 @@ impl<'a> Pieces<'a> {
         [f64::from(point.x), f64::from(point.y)]
     }
 
-    fn add_node(&self, slices: &mut [Vec<Ring>], layer: usize, index: usize, node: &Node) {
-        let derived = &self.stage.derived;
-        let radius = node.real_radius(derived) as f64;
-        let here = self.position(layer, index);
+    fn collect(&self, out: &mut impl Collector) {
+        for (layer, nodes) in self.layers.iter().enumerate() {
+            for (index, node) in nodes.iter().enumerate() {
+                self.add_node(out, layer, index, node);
+                if let Some(foot) = self.stage.flavour.plate_foot() {
+                    self.add_plate_foot(out, foot, layer, index, node);
+                }
+            }
+        }
+    }
+
+    fn add_node(&self, out: &mut impl Collector, layer: usize, index: usize, node: &Node) {
+        let radius = node.real_radius(&self.stage.derived);
+        let here = self.centres[layer][index];
         if layer == 0 {
-            slices[0].push(self.root_disc(here, radius));
+            out.solid(Solid::Root(here, radius), |emit| {
+                emit(
+                    0,
+                    self.root_disc(self.position(layer, index), radius as f64),
+                );
+            });
         }
         if let Some(below) = self.child[layer][index] {
-            self.add_tube(slices, layer, here, radius, below);
+            let other = self.centres[layer - 1][below];
+            let other_radius = self.layers[layer - 1][below].real_radius(&self.stage.derived);
+            let mean = 0.5 * (radius as f64 + other_radius as f64);
+            let limit = out.len();
+            out.solid(Solid::Tube(layer, here, other, mean.to_bits()), |emit| {
+                self.add_tube(emit, limit, layer, self.position(layer, index), mean, below);
+            });
         }
         // A ball where branches meet or a branch bends sharply closes the wedge gaps between
         // straight pieces (a gentle bend leaves none worth a polygon); a tip has no upper half
@@ -230,7 +241,16 @@ impl<'a> Pieces<'a> {
         let bends =
             node.parents.len() == 1 && self.bend(layer, index, node.parents[0]) > SHARP_BEND_SINE;
         if node.parents.len() >= 2 || bends {
-            self.add_ball(slices, layer, here, radius);
+            let limit = out.len();
+            out.solid(Solid::Ball(layer, here, radius), |emit| {
+                self.add_ball(
+                    emit,
+                    limit,
+                    layer,
+                    self.position(layer, index),
+                    radius as f64,
+                );
+            });
         }
     }
 
@@ -278,23 +298,21 @@ impl<'a> Pieces<'a> {
     /// its ends).
     fn add_tube(
         &self,
-        slices: &mut [Vec<Ring>],
+        emit: &mut dyn FnMut(usize, Ring),
+        limit: usize,
         layer: usize,
         here: [f64; 2],
-        radius: f64,
+        mean: f64,
         below: usize,
     ) {
-        let derived = &self.stage.derived;
-        let other = &self.layers[layer - 1][below];
         let other_at = self.position(layer - 1, below);
-        let mean = 0.5 * (radius + other.real_radius(derived) as f64);
         let (z_from, z_to) = (self.top_z[layer - 1], self.top_z[layer]);
         let sideways = libm::hypot(here[0] - other_at[0], here[1] - other_at[1]);
         let tilt = sideways / libm::hypot(z_to - z_from, sideways);
         let (low, high) = (z_from - mean * tilt, z_to + mean * tilt);
         let first = self.slice_z.partition_point(|&z| z < low);
         let last = self.slice_z.partition_point(|&z| z <= high);
-        for index in first..last.min(slices.len()) {
+        for index in first..last.min(limit) {
             let piece = slice_cylinder(
                 other_at,
                 z_from,
@@ -304,7 +322,9 @@ impl<'a> Pieces<'a> {
                 self.slice_z[index],
                 self.tolerance,
             );
-            slices[index].extend(piece);
+            if let Some(ring) = piece {
+                emit(index, ring);
+            }
         }
     }
 
@@ -314,7 +334,7 @@ impl<'a> Pieces<'a> {
     /// per layer around the node centre, unioned with the tube, so it never narrows the tube.
     fn add_plate_foot(
         &self,
-        slices: &mut [Vec<Ring>],
+        out: &mut impl Collector,
         foot: PlateFoot,
         layer: usize,
         index: usize,
@@ -355,8 +375,11 @@ impl<'a> Pieces<'a> {
                 let ease = 1.0 - (1.0 - t) * (1.0 - t);
                 let radius = libm::round(at_bed + ease * (trunk - at_bed));
                 if radius > 0.0 {
-                    let at = self.position(step_layer, step_index);
-                    slices[step_layer].push(disc(at, radius, (radius / 100.0).max(1.0)));
+                    let centre = self.centres[step_layer][step_index];
+                    out.solid(Solid::Foot(step_layer, centre, radius as i64), |emit| {
+                        let at = self.position(step_layer, step_index);
+                        emit(step_layer, disc(at, radius, (radius / 100.0).max(1.0)));
+                    });
                 }
             }
         }
@@ -378,13 +401,20 @@ impl<'a> Pieces<'a> {
         }
     }
 
-    fn add_ball(&self, slices: &mut [Vec<Ring>], layer: usize, at: [f64; 2], radius: f64) {
+    fn add_ball(
+        &self,
+        emit: &mut dyn FnMut(usize, Ring),
+        limit: usize,
+        layer: usize,
+        at: [f64; 2],
+        radius: f64,
+    ) {
         let centre_z = self.top_z[layer];
-        for (index, slice) in slices.iter_mut().enumerate() {
+        for index in 0..limit {
             let offset = (self.slice_z[index] - centre_z).abs();
             if offset < radius {
                 let reach = libm::sqrt(radius * radius - offset * offset);
-                slice.push(disc(at, reach, self.tolerance));
+                emit(index, disc(at, reach, self.tolerance));
             }
         }
     }
@@ -419,7 +449,6 @@ fn closed_layer(stage: &StageA, layer: usize, rings: Vec<Ring>) -> Rings {
         &collision,
     )
 }
-
 
 /// `closed_layer` on a raster (`Precision::Fast`): the pieces' pixel cover, closed over the
 /// same notches, grown by `RASTER_SAFETY_PX` and simplified within a pixel, then trimmed by

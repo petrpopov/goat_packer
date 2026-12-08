@@ -6,11 +6,14 @@
 
 use super::base::first_layer_base;
 use super::graph::BranchGraph;
-use super::smooth::smooth;
-use super::stage_a::StageA;
 use super::node::Node;
 use super::precision::Precision;
-use super::{draw::{draw, draw_union}, tips::RoofPiece};
+use super::smooth::smooth;
+use super::stage_a::StageA;
+use super::{
+    draw::{draw, draw_for_bands},
+    tips::RoofPiece,
+};
 use crate::geometry::Point;
 use crate::object_print::{Loops, MemberId, Realization, layer_bands};
 use crate::polygon_ops::{Grid, IntPoint, Rings, islands, union_all};
@@ -41,7 +44,7 @@ pub fn union_realization(
         .zip(&smoothed)
         .map(|(graph, centres)| (graph.layers.as_slice(), centres.as_slice()))
         .collect();
-    let drawing = draw_union(stage, &drawn, precision);
+    let drawing = draw_for_bands(stage, &drawn, precision);
     let mut roofs: Vec<RoofPiece> = Vec::new();
     for piece in graphs.iter().flat_map(|graph| &graph.roofs) {
         if !roofs.contains(piece) {
@@ -54,7 +57,13 @@ pub fn union_realization(
         .par_iter()
         .map(|roots| first_layer_base(stage, roots))
         .collect();
-    realization_of(stage, &drawing.layers, union_all(flanges.iter()), &roofs, member)
+    realization_of(
+        stage,
+        &drawing.layers,
+        union_all(flanges.iter()),
+        &roofs,
+        member,
+    )
 }
 
 /// The realization from drawn tube slices and roof pieces (`tubes[0]` = the roots).
@@ -86,45 +95,42 @@ fn realization_of(
     }
     let empty = Rings::new();
     let base = union_all([&flange, &roof_layers[0]]);
-    let mut support: Vec<Vec<Rings>> = Vec::new();
-    let mut above: Vec<Vec<Rings>> = Vec::new();
-    let mut interface: Vec<Vec<Rings>> = Vec::new();
+    let mut materials = Vec::with_capacity(count);
+    let mut layers_by_band = Vec::<Vec<usize>>::new();
     for (index, layer) in stage.grid.layers.iter().enumerate() {
-        let material = if index == 0 {
+        materials.push(if index == 0 {
             base.clone()
         } else {
             union_all([tubes.get(index).unwrap_or(&empty), &roof_layers[index]])
-        };
+        });
         for band in layer_bands(layer.bottom, layer.top) {
-            for list in [&mut support, &mut above, &mut interface] {
-                if list.len() <= band {
-                    list.resize(band + 1, Vec::new());
-                }
+            if layers_by_band.len() <= band {
+                layers_by_band.resize_with(band + 1, Vec::new);
             }
-            support[band].push(material.clone());
-            if index > 0 {
-                above[band].push(material.clone());
-            }
-            interface[band].push(roof_layers[index].clone());
+            layers_by_band[band].push(index);
         }
     }
-    let grid = stage.derived.grid;
-    let shift = stage.frame_shift;
-    let loops = |rings: &Rings| to_loops(&exterior(rings), grid, shift);
-    let union_bands = |bands: Vec<Vec<Rings>>| -> Vec<Loops> {
-        bands
-            .iter()
-            .map(|layers| loops(&union_all(layers.iter())))
-            .collect()
+    let loops = |rings: &Rings| to_loops(&exterior(rings), stage.derived.grid, stage.frame_shift);
+    let band_union = |indices: &[usize], layers: &[Rings]| {
+        loops(&union_all(indices.iter().map(|&i| &layers[i])))
     };
-    Realization {
+    let mut result = Realization {
         member,
-        landing: Loops::new(),
         base: loops(&base),
-        above_base: union_bands(above),
-        support: union_bands(support),
-        interface: union_bands(interface),
+        ..Realization::default()
+    };
+    for indices in &layers_by_band {
+        let all = band_union(indices, &materials);
+        // Both kinds contain exactly the same ordered layers unless layer 0 fed this band.
+        let above = match indices.strip_prefix(&[0]) {
+            Some(rest) => band_union(rest, &materials),
+            None => all.clone(),
+        };
+        result.above_base.push(above);
+        result.support.push(all);
+        result.interface.push(band_union(indices, &roof_layers));
     }
+    result
 }
 
 /// The outer ring of every island: holes are filled.

@@ -436,3 +436,54 @@ fn the_drawn_union_covers_every_graph_drawn_alone() {
         }
     }
 }
+
+#[test]
+fn a_first_layer_spanning_two_bands_is_omitted_from_both_above_base_unions() {
+    use goat_packer::support_model::{
+        bands::layers_to_realization, layers::Layer, tips::RoofPiece,
+    };
+
+    let (mut stage, _) = model(Flavour::Orca242);
+    // Deliberately large layers exercise the band rule independently of a printer preset.
+    stage.grid.layers = [(0.0, 2.25), (2.25, 4.0), (4.0, 5.0)]
+        .map(|(bottom, top)| Layer {
+            bottom,
+            top,
+            slice_z: (bottom + top) * 0.5,
+        })
+        .to_vec();
+    let grid = stage.derived.grid;
+    let roofs: Vec<_> = (0..3)
+        .map(|layer| {
+            let x = 20.0 + 5.0 * layer as f64;
+            let ring = vec![
+                grid.point(x, 0.0),
+                grid.point(x + 1.0, 0.0),
+                grid.point(x + 1.0, 1.0),
+                grid.point(x, 1.0),
+            ];
+            RoofPiece {
+                layer,
+                interface: true,
+                rings: vec![ring],
+            }
+        })
+        .collect();
+    let r = layers_to_realization(&stage, &[], &roofs, 0);
+    assert_eq!(r.support.len(), 3);
+    assert_eq!(r.interface, r.support);
+    assert_eq!(r.support[0], r.base);
+    assert!(r.above_base[0].is_empty());
+    assert_eq!(r.support[1].len(), 2);
+    assert_eq!(
+        r.above_base[1],
+        r.support[1]
+            .iter()
+            .filter(|p| !r.base.contains(p))
+            .cloned()
+            .collect::<Loops>()
+    );
+    assert_eq!(r.above_base[1].len(), 1);
+    assert_eq!(r.above_base[2], r.support[2]);
+    assert_eq!(r.support[2].len(), 1);
+}
