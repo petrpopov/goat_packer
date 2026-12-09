@@ -21,3 +21,11 @@ deploy/.env
 
 # Impeccable live-server state (pid, token)
 **/.impeccable/live/
+
+# Runtime data and developer-only design reports
+/var/
+**/.hallmark/
+**/.impeccable/critique/
+frontend/*.log
+
+.ci-goat-server

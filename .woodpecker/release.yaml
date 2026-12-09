@@ -38,7 +38,7 @@ steps:
     volumes: *cargo_volumes
     environment: *cargo_env
     commands:
-      - cargo build --release --locked --bins
+      - cargo build --release --locked -p goat-cli --bins
       - mkdir -p dist
       - tar czf "dist/goat-packer-$CI_COMMIT_TAG-linux-x86_64.tar.gz" -C "$CARGO_TARGET_DIR/release" colored_3mf_packer daily_scheduler verify_outputs ams_calibration source_project
 

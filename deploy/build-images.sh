@@ -35,10 +35,12 @@ for kind in bambu orca; do
     build -f deploy/Dockerfile.slicer --build-context slicer="$cache" --build-arg SLICER_FILE="$file" \
       --build-arg SLICER_SHA256="$sha" --build-arg SQUASHFS_OFFSET="$off" -t "$base"
   fi
+  case $kind in bambu) bambu=$base ;; orca) orca=$base ;; esac
   build -f deploy/Dockerfile.runner --build-arg SLICER_IMAGE="$base" -t "goat-packer-runner-$kind:$version"
 done
 build -f deploy/Dockerfile.backend --target api -t "goat-packer-api:$version"
-build -f deploy/Dockerfile.backend --target worker -t "goat-packer-worker:$version"
+build -f deploy/Dockerfile.backend --target supervisor -t "goat-packer-sandbox:$version"
+build -f deploy/Dockerfile.backend --build-arg BAMBU_BASE="$bambu" --build-arg ORCA_BASE="$orca" --target worker -t "goat-packer-worker:$version"
 build -f deploy/Dockerfile.frontend --build-arg GOAT_VERSION="$version" \
   --build-arg GOAT_COMMIT="$(git rev-parse --short HEAD 2>/dev/null || true)" -t "goat-packer-gateway:$version"
 docker image ls --filter "reference=goat-packer-*:$version"

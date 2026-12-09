@@ -25,7 +25,7 @@ either: fix the tool and re-run.
 ## 1. Extract drafts (anywhere, no slicer)
 
 ```bash
-cargo build --release
+cargo build --release -p goat-cli
 ./target/release/printer_catalog extract --orca <OrcaSlicer checkout>/resources/profiles --tag v2.4.2 \
   --vendor BBL --vendor Prusa --out /tmp/catalog-drafts
 ```

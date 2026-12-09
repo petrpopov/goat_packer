@@ -1,0 +1,143 @@
+#!/usr/bin/env python3
+"""Exercise the native public API against a disposable PostgreSQL database, no slicer or S3.
+
+DATABASE_URL must name a *fresh, disposable* database. Start this script from any directory.
+The server, local object store, printer catalog and generated project are private to the run.
+"""
+import argparse
+import contextlib
+import json
+import os
+from pathlib import Path
+import socket
+import subprocess
+import tempfile
+import time
+import urllib.error
+import urllib.request
+import uuid
+import zipfile
+
+from smoke import Client
+
+ROOT = Path(__file__).resolve().parents[1]
+FIXTURES = ROOT / 'tests/fixtures'
+
+
+def expect_error(status, operation):
+    try:
+        operation()
+    except RuntimeError as err:
+        if isinstance(err.__cause__, urllib.error.HTTPError) and err.__cause__.code == status:
+            return
+        raise
+    raise AssertionError(f'expected HTTP {status}')
+
+
+def make_project(root):
+    path = root / 'fixture.3mf'
+    with zipfile.ZipFile(FIXTURES / 'native-p1s.3mf') as src, zipfile.ZipFile(path, 'w') as dst:
+        for entry in src.infolist():
+            value = src.read(entry)
+            if entry.filename == 'Metadata/project_settings.config':
+                settings = json.loads(value)
+                settings['printer_model'] = 'Test Corner Bed'
+                settings['enable_support'] = '0'
+                value = json.dumps(settings).encode()
+            dst.writestr(entry, value)
+    return path
+
+
+@contextlib.contextmanager
+def server(binary, root):
+    db = os.environ['DATABASE_URL']
+    if not urllib.parse.urlsplit(db).path.startswith('/goat_contract_'):
+        raise ValueError('use a disposable database named goat_contract_*')
+    with socket.socket() as sock:
+        sock.bind(('127.0.0.1', 0))
+        port = sock.getsockname()[1]
+    origin = f'http://127.0.0.1:{port}'
+    log = root / 'server.log'
+    env = dict(os.environ, GOAT_MODE='server', GOAT_ROLE='all', PRODUCTION_MODE='false',
+               GOAT_BIND=f'127.0.0.1:{port}', GOAT_JOBS_ROOT=str(root / 'jobs'),
+               GOAT_PROFILES_DIR=str(FIXTURES / 'profiles'), LOCAL_STORAGE_ROOT=str(root / 'files'),
+               STORAGE_MODE='file', REQUIRE_CHALLENGE='true', COOKIE_SECURE='false',
+               WORKER_CPUS='2', ADMIN_LOGIN='admin', ADMIN_PASSWORD=uuid.uuid4().hex)
+    with log.open('wb') as out, subprocess.Popen([binary], env=env, stdout=out, stderr=out) as proc:
+        try:
+            for _ in range(120):
+                if proc.poll() is not None:
+                    raise RuntimeError('server exited')
+                try:
+                    with urllib.request.urlopen(origin+'/api/v2/health', timeout=2) as res:
+                        if json.load(res)['liveWorkers']:
+                            break
+                except OSError:
+                    pass
+                time.sleep(0.5)
+            else:
+                raise TimeoutError('no live worker')
+            yield origin, env['ADMIN_PASSWORD']
+        except BaseException:
+            print(log.read_text(errors='replace')[-6000:])
+            raise
+        finally:
+            proc.terminate()
+            try:
+                proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+
+
+def check(binary):
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        project = make_project(root)
+        with server(binary, root) as (origin, password):
+            admin, owner, reader = (Client(origin) for _ in range(3))
+            admin.call('POST', '/auth/login', {'login':'admin', 'password':password})
+            def pause(value):
+                admin.call('POST', '/admin/system', {'maxParallel':1, 'paused':value, 'reason':'contract test'})
+            pause(True)
+            expect_error(403, lambda: owner.call('POST', '/challenges', headers={'X-XSRF-TOKEN':'invalid'}))
+            upload = owner.upload(project)
+            assert upload['profileId'] == 'test_corner_bed'
+            body = {'kind':'PACK', 'fileId':upload['fileId'], 'profileId':upload['profileId'], 'attempts':50, 'precision':'fast', 'layout':'grid'}
+            key = {'Idempotency-Key':uuid.uuid4().hex}
+            job = owner.call('POST', '/jobs', body, key)['jobId']
+            assert owner.call('POST', '/jobs', body, key)['jobId'] == job
+            expect_error(409, lambda: owner.call('POST', '/jobs', dict(body, attempts=60), key))
+            route = '/jobs/'+job
+            expect_error(404, lambda: reader.call('GET', route))
+            expect_error(404, lambda: reader.call('POST', route+'/input/download'))
+            token = owner.call('POST', route+'/share')['readToken']
+            reader.call('POST', '/access', {'jobId':job, 'token':token})
+            assert reader.call('GET', route)['canManage'] is False
+            expect_error(404, lambda: reader.call('DELETE', route))
+            owner.call('POST', route+'/share')
+            expect_error(404, lambda: reader.call('GET', route))
+            owner.call('DELETE', route)
+            assert owner.call('GET', route)['status'] == 'CANCELLED'
+            owner.call('DELETE', route)
+            guest = owner.call('GET','/auth/me')['id']
+            owner.call('POST','/auth/register', {'login': 'native-'+uuid.uuid4().hex[:12], 'password':uuid.uuid4().hex})
+            assert owner.call('GET','/auth/me')['id'] == guest
+            pause(False)
+            for warm in (False, True):
+                job = owner.job(body)['jobId']
+                result = owner.wait(job, 120)
+                assert result['pack']['objectCount'] > 0
+                owner.verify_downloads(result)
+                report = next(a for a in result['artifacts'] if a['name'].endswith('verification.json'))
+                url = owner.call('POST', f'/jobs/{job}/artifacts/{report["id"]}/download')['url']
+                with owner.http.open(urllib.parse.urljoin(origin, url)) as f:
+                    assert json.load(f)['pack_cached'] == warm
+                owner.call('DELETE', '/jobs/'+job)
+            owner.call('DELETE', '/uploads/'+upload['fileId'])
+    print('PASS: native HTTP contract, owner isolation, share revocation, retries, cancellation and warm cache')
+
+
+if __name__ == '__main__':
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--binary', type=Path, default=ROOT/'target/release/goat-server')
+    check(p.parse_args().binary.resolve())

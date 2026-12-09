@@ -1,5 +1,8 @@
 # Серверный режим v2 — состояние на 2026-10-15
 
+> Исторический документ о предыдущей версии. Текущие устройство, запуск и эксплуатация: [архитектура](architecture.md), [Rust-сервер](../apps/server/README.md), [развёртывание](../deploy/README.md).
+
+
 Реализация спецификации [public-service-architecture](superpowers/specs/2026-09-26-public-service-architecture.md)
 без RabbitMQ. Запуск и обновление: [deploy/README.md](../deploy/README.md).
 

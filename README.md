@@ -11,11 +11,23 @@ the prime tower are reserved automatically.
 
 A second tool schedules a day of printing across several printers.
 
+## Workspace and web application
+
+`crates/packer` is the embeddable engine, `crates/jobs` the file-oriented library, `apps/cli` the command-line tools, and `apps/server` the Axum API and native worker. The CLI and web server **call the same Rust library directly**. `apps/slicer-sandbox` isolates the actual slicer in production. The React/TypeScript client lives in `frontend/`.
+
+```sh
+cargo run --release -p goat-server                 # loopback API, no database
+# in a second terminal
+cd frontend && bun install --frozen-lockfile && bun run dev
+```
+
+Open <http://localhost:3007>. [Crate boundaries and embedding](docs/architecture.md) · [Server configuration](apps/server/README.md) · [Frontend and WASM](frontend/README.md) · [Deployment and upgrades](deploy/README.md).
+
 ## Build
 
 ```bash
-cargo build --release
-cargo test --release --all
+cargo build --release -p goat-cli
+cargo test --release --workspace --locked
 ```
 
 Tests are self-contained: real regression contours/STL and small synthetic 3MFs live in

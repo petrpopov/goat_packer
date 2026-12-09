@@ -11,11 +11,23 @@
 
 Второй инструмент планирует сутки печати на нескольких принтерах.
 
+## Структура и веб-приложение
+
+Один Rust workspace: `crates/packer` — встраиваемая библиотека для слайсера, `crates/jobs` — операции над проектами, `apps/cli` — прежние консольные команды, `apps/server` — Axum API и воркер. CLI и сервер вызывают **одну библиотеку напрямую**. `apps/slicer-sandbox` изолирует внешний слайсер в production. Интерфейс — React + TypeScript в `frontend/`.
+
+```sh
+cargo run --release -p goat-server                 # локальный API без БД
+# в другом терминале
+cd frontend && bun install --frozen-lockfile && bun run dev
+```
+
+Открыть <http://localhost:3007>. [Границы крейтов и встраивание](docs/architecture.md) · [Режимы и настройки сервера](apps/server/README.md) · [Фронтенд и WASM](frontend/README.md) · [Развёртывание и обновление](deploy/README.md).
+
 ## Сборка
 
 ```bash
-cargo build --release
-cargo test --release --all
+cargo build --release -p goat-cli
+cargo test --release --workspace --locked
 ```
 
 Тесты самостоятельны: STL/контуры и небольшие синтетические 3MF находятся в `tests/fixtures/`.

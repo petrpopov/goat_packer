@@ -1,0 +1,40 @@
+[package]
+name = "goat-server"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+goat_packer.workspace = true
+goat-jobs.workspace = true
+quick-xml.workspace = true
+zip.workspace = true
+rayon.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tempfile.workspace = true
+mimalloc.workspace = true
+anyhow = "1"
+argon2 = { version = "0.5", features = ["std"] }
+axum = { version = "0.8", features = ["multipart"] }
+bcrypt = "0.17"
+chrono = { version = "0.4", features = ["serde"] }
+hex = "0.4"
+object_store = { version = "0.12", features = ["aws"] }
+percent-encoding = "2"
+rand = "0.8"
+sqlx = { version = "0.8", default-features = false, features = ["chrono", "json", "macros", "migrate", "postgres", "runtime-tokio-rustls"] }
+futures-util = "0.3"
+
+tokio = { version = "1", features = ["full"] }
+tokio-util = { version = "0.7", features = ["io"] }
+tower-http = { version = "0.6", features = ["trace", "limit"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+rust_xlsxwriter = "0.96"
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }

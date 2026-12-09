@@ -1,37 +1,50 @@
-# api и worker одного релиза (Spring Boot, профиль server). Версии JDK и docker CLI — в паре с .woodpecker
-# (deploy/check-pins.sh следит).
-# Worker управляет sandbox-контейнерами задач через сокет Docker хоста: нужен только статический docker CLI,
-# не пакет docker.io (тот тащит dockerd/containerd, которые здесь не запускаются).
-FROM docker:29-cli AS docker-cli
+# syntax=docker/dockerfile:1
+# The server and offline worker use the exact same native binary. Only the worker gets
+# slicer presets and the socket client. It cannot reach the Docker API.
+ARG BAMBU_BASE=scratch
+ARG ORCA_BASE=scratch
+FROM ${BAMBU_BASE} AS bambu
+FROM ${ORCA_BASE} AS orca
+FROM rust:1.94.0-bookworm AS build
+WORKDIR /build
+COPY Cargo.* ./
+COPY apps ./apps
+COPY crates ./crates
+ENV CARGO_BUILD_JOBS=3
+RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/build/target \
+    cargo build --locked --release -p goat-server -p goat-slicer-sandbox && mkdir /out \
+    && cp target/release/goat-server target/release/goat-slicer-sandbox /out/
 
-FROM eclipse-temurin:21-jdk-jammy AS build
-WORKDIR /src
-COPY webapp/backend/gradlew webapp/backend/settings.gradle.kts webapp/backend/build.gradle.kts webapp/backend/gradle.properties ./
-COPY webapp/backend/gradle ./gradle
-COPY webapp/backend/src ./src
-# Кэш Gradle (дистрибутив и зависимости) живёт в BuildKit между сборками: services.gradle.org с main медленный.
-# bootJar собирает ровно один JAR (plain jar — отдельная задача); cp в файл упадёт, если их вдруг станет два.
-RUN --mount=type=cache,target=/root/.gradle ./gradlew --no-daemon bootJar \
-    && cp build/libs/*.jar /src/app.jar
-
-FROM eclipse-temurin:21-jre-jammy AS api
+FROM debian:bookworm-slim AS api
 LABEL goat-packer=1
 ARG APT_MIRROR
-# Пустой APT_MIRROR = официальные зеркала (почему зеркало — deploy/apt-mirror.sh).
 RUN --mount=type=bind,source=deploy/apt-mirror.sh,target=/tmp/apt-mirror.sh sh /tmp/apt-mirror.sh
-# curl — для healthcheck в deploy/compose.yml.
-RUN useradd -u 1000 -m goat && apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
-COPY --from=build /src/app.jar /app/app.jar
 COPY profiles /app/profiles
+COPY --from=build /out/goat-server /usr/local/bin/
+ENV GOAT_MODE=server GOAT_ROLE=api GOAT_BIND=0.0.0.0:19190 GOAT_JOBS_ROOT=/tmp/jobs
 USER 1000:1000
-ENV SPRING_PROFILES_ACTIVE=server GOAT_PROFILES_DIR=/app/profiles JAVA_TOOL_OPTIONS="-Xmx256m"
-ENTRYPOINT ["java","-jar","/app/app.jar"]
+ENTRYPOINT ["goat-server"]
 
-# Dedicated trusted worker only. Never mount the Docker socket into the API service.
 FROM api AS worker
-# root: сокет Docker хоста принадлежит группе с номером, который у каждого хоста свой. Доступ к сокету и так
-# равен root на хосте, поэтому отдельный пользователь здесь ничего не изолирует; изолированы задачи (uid 1000).
 USER root
-COPY --from=docker-cli /usr/local/bin/docker /usr/local/bin/docker
-ENV SPRING_MAIN_WEB_APPLICATION_TYPE=none WORKER_ENABLED=true GOAT_JOBS_ROOT=/scratch
+COPY --from=bambu /opt/slicer/resources/profiles /opt/presets/bambu
+COPY --from=orca /opt/slicer/resources/profiles /opt/presets/orca
+COPY --from=build /out/goat-slicer-sandbox /usr/local/bin/
+RUN mkdir -p /opt/slicers/bambu /opt/slicers/orca /scratch && chown 1000:1000 /scratch \
+    && ln -s /usr/local/bin/goat-slicer-sandbox /opt/slicers/bambu/AppRun \
+    && ln -s /usr/local/bin/goat-slicer-sandbox /opt/slicers/orca/AppRun
+ENV GOAT_ROLE=worker GOAT_BIND=127.0.0.1:19190 GOAT_JOBS_ROOT=/scratch \
+    GOAT_BAMBU_SLICER=/opt/slicers/bambu/AppRun GOAT_ORCA_SLICER=/opt/slicers/orca/AppRun
+USER 1000:1000
+
+# Small deploy-only supervisor. No packer, profiles, DB credentials or API listener.
+FROM docker:29-cli AS sandbox
+LABEL goat-packer=1
+# Rust binary is dynamically linked against glibc: copy the client into Debian, not vice versa.
+FROM debian:bookworm-slim AS supervisor
+LABEL goat-packer=1
+COPY --from=sandbox /usr/local/bin/docker /usr/local/bin/docker
+COPY --from=build /out/goat-slicer-sandbox /usr/local/bin/
+ENTRYPOINT ["goat-slicer-sandbox", "serve"]

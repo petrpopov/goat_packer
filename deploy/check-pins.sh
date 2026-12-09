@@ -5,10 +5,9 @@
 set -eu
 cd "$(dirname "$0")/.."
 status=0
-for name in rust eclipse-temurin oven/bun docker; do
-  # JDK (сборка, тесты) и JRE (рантайм) одной версии — разные теги одного пина: сравниваем без -jdk/-jre.
+for name in rust oven/bun docker; do
   pins=$(grep -hoE "(^FROM|image:)[[:space:]]+$name:[^[:space:]]+" deploy/Dockerfile.* .woodpecker/*.yaml |
-    awk '{ print $2 }' | sed -E 's/-(jdk|jre)-/-/' | sort -u)
+    awk '{ print $2 }' | sort -u)
   if [ "$(printf '%s\n' "$pins" | grep -c .)" -gt 1 ]; then
     echo "разные версии $name: $(printf '%s' "$pins" | tr '\n' ' ')— выровняйте deploy/Dockerfile.* и .woodpecker/*.yaml" >&2
     status=1

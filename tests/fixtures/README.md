@@ -1,5 +1,7 @@
 # Self-contained test data
 
+Shared by `crates/packer`, `crates/jobs`, `apps/cli` and `apps/server`. Tests resolve this directory from their crate manifest, never from the process cwd.
+
 Every file here is a regular, versionable project file. Tests never resolve sibling model
 folders or environment-selected assets. `SHA256SUMS` records the committed asset contents.
 

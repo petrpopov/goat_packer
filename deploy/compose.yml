@@ -41,7 +41,7 @@ services:
     image: goat-packer-api:${GOAT_VERSION:?set GOAT_VERSION (e.g. v0.1.0)}
     pull_policy: never
     environment: &app-env
-      DATABASE_URL: jdbc:postgresql://postgres:5432/goat
+      DATABASE_URL: postgresql://postgres:5432/goat
       DATABASE_USER: goat
       DATABASE_PASSWORD: ${DATABASE_PASSWORD}
       S3_ENDPOINT: http://storage:8333
@@ -65,7 +65,7 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set a strong bootstrap password}
       MAX_PARALLEL: ${MAX_PARALLEL:-1}
       STORAGE_LIMIT_BYTES: ${STORAGE_LIMIT_BYTES:-10737418240}
-      TRUSTED_PROXY_PATTERN: '172\.(1[6-9]|2[0-9]|3[01])\..*|10\..*|192\.168\..*'
+      TRUST_GATEWAY_IP: "true"
     mem_limit: 768m
     read_only: true
     tmpfs: ['/tmp:rw,noexec,nosuid,size=256m,uid=1000,gid=1000']
@@ -83,35 +83,48 @@ services:
     pull_policy: never
     environment:
       <<: *app-env
+      PROBE_CACHE_ENABLED: ${PROBE_CACHE_ENABLED:-true}
       ADMIN_LOGIN: ''
       ADMIN_PASSWORD: ''
       WORKER_ID: ${WORKER_ID:-node-1}
-      WORKER_ENABLED: 'true'
-      EXECUTION_CPU_BUDGET: ${EXECUTION_CPU_BUDGET:-2}
-      EXECUTION_MEMORY_MIB: ${EXECUTION_MEMORY_MIB:-8192}
       WORKER_CPUS: ${WORKER_CPUS:-2}
-      # WORKER_MEMORY_MIB — из app-env (api проверяет по нему запас под tmpfs задачи).
-      # Runner той же версии, что и приложение: в нём бинарники упаковщика этого релиза.
-      RUNNER_BAMBU_IMAGE: goat-packer-runner-bambu:${GOAT_VERSION}
-      RUNNER_ORCA_IMAGE: goat-packer-runner-orca:${GOAT_VERSION}
-      # Путь scratch на ХОСТЕ: worker создаёт sandbox-контейнеры через сокет хоста, и их тома задаются путями
-      # хоста. Поэтому HOST_WORK_ROOT и источник монтирования /scratch — одна переменная.
-      HOST_WORK_ROOT: ${SCRATCH_ROOT:-/srv/goat/scratch}
+      MAX_PARALLEL: ${WORKER_SLOTS:-1}
     volumes:
-      - ${DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock
-      - ${SCRATCH_ROOT:-/srv/goat/scratch}:/scratch
-    mem_limit: 512m
-    stop_grace_period: 60s
+      - job-scratch:/scratch
+      - slicer-control:/run/goat:ro
+    cpus: ${EXECUTION_CPU_BUDGET:-2}
+    mem_limit: ${EXECUTION_MEMORY_MIB:-8192}m
+    read_only: true
+    cap_drop: [ALL]
+    tmpfs: ['/tmp:rw,noexec,nosuid,size=256m,uid=1000,gid=1000']
     healthcheck:
-      test: [CMD-SHELL, 'test -n "$$(find /scratch/$$WORKER_ID -name ready -mmin -1 -print -quit 2>/dev/null)"']
+      test: [CMD-SHELL, 'curl -fsS http://localhost:19190/api/v2/health || exit 1']
       interval: 10s
       retries: 12
-      start_period: 30s
-    # Без cap_drop: worker — root с сокетом Docker хоста (то есть и так root на хосте), а файлы задач в /scratch
-    # принадлежат uid 1000 sandbox'а. Изоляция — у контейнеров задач (NativeLauncher: network none, cap-drop ALL, …).
+    depends_on: {api: {condition: service_healthy}, sandbox: {condition: service_healthy}}
+  sandbox:
+    <<: *runtime
+    image: goat-packer-sandbox:${GOAT_VERSION}
+    pull_policy: never
+    environment:
+      RUNNER_BAMBU_IMAGE: goat-packer-runner-bambu:${GOAT_VERSION}
+      RUNNER_ORCA_IMAGE: goat-packer-runner-orca:${GOAT_VERSION}
+      JOB_VOLUME: ${JOB_VOLUME:-goat-packer-jobs}
+      JOB_TIMEOUT_SECONDS: ${JOB_TIMEOUT_SECONDS:-1800}
+      WORKER_CPUS: ${WORKER_CPUS:-2}
+      WORKER_MEMORY_MIB: ${WORKER_MEMORY_MIB:-8192}
+      SANDBOX_SLOTS: ${WORKER_SLOTS:-1}
+    network_mode: none
+    volumes:
+      - ${DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock
+      - slicer-control:/run/goat
+    healthcheck:
+      test: [CMD-SHELL, 'test -S /run/goat/slicer.sock']
+      interval: 10s
+      retries: 12
+    mem_limit: 96m
     read_only: true
-    tmpfs: ['/tmp:rw,noexec,nosuid,size=128m']
-    depends_on: {api: {condition: service_healthy}}
+    cap_drop: [ALL]
   gateway:
     <<: *runtime
     image: goat-packer-gateway:${GOAT_VERSION:?set GOAT_VERSION (e.g. v0.1.0)}
@@ -142,3 +155,6 @@ services:
 volumes:
   postgres-data:
   object-data:
+  job-scratch:
+    name: ${JOB_VOLUME:-goat-packer-jobs}
+  slicer-control:

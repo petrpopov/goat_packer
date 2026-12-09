@@ -54,9 +54,10 @@ class Client:
                 # Подпись SigV4 покрывает Host и путь, не схему: идём на локальный порт с исходным Host.
                 parts=urllib.parse.urlsplit(url);headers['Host']=parts.netloc
                 url=self.files_via.rstrip('/')+parts.path+('?'+parts.query if parts.query else '')
-            with urllib.request.urlopen(urllib.request.Request(url,headers=headers),timeout=60) as response:
+            opener = self.http if url.startswith('/') else urllib.request.build_opener()
+            with opener.open(urllib.request.Request(urllib.parse.urljoin(self.origin+'/',url),headers=headers),timeout=60) as response:
                 data=response.read();assert len(data)==a['sizeBytes'] and data[:2]==b'PK'
-        print('S3 signed 3MF download verified',flush=True)
+        print('3MF download verified',flush=True)
 
 def main():
     p=argparse.ArgumentParser();p.add_argument('--url',default='http://127.0.0.1:8088');p.add_argument('--timeout',type=int,default=900)

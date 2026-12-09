@@ -1,20 +1,19 @@
-# Контекст сборки deploy/Dockerfile.* — только то, что они копируют (список разрешённого, а не запрещённого):
-# иначе в контекст попадают target/, локальные .3mf/.gcode, .claude/worktrees с копиями репозитория и т.п.
 *
 !Cargo.toml
 !Cargo.lock
-!src
+!crates
+!apps
 !profiles
-!webapp/backend
-!webapp/frontend
+!frontend
 !deploy/apt-mirror.sh
 !deploy/runner/slicer.sh
 !deploy/nginx.conf
 !deploy/gateway-realip.sh
 !deploy/build-wasm.sh
 **/node_modules
-**/build
-**/.gradle
-**/.kotlin
 **/dist
 **/.DS_Store
+**/*.log
+**/.impeccable
+**/.hallmark
+frontend/public/wasm

@@ -1,25 +1,21 @@
-[package]
-name = "goat_packer"
+[workspace]
+members = ["crates/packer", "crates/jobs", "apps/cli", "apps/server", "apps/slicer-sandbox"]
+resolver = "3"
+
+[workspace.package]
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.94"
 
-[dependencies]
+[workspace.dependencies]
+goat_packer = { path = "crates/packer" }
+goat-jobs = { path = "crates/jobs" }
 geo = "0.33"
-i_overlay = "4.5"
-libm = "0.2"
-# The packer's allocator (colored_3mf_packer): 2026-11-13, P1S job at two threads 92 -> 89 s
-# and peak RSS 1.30 -> 1.07 GB against the system allocator, byte-identical output.
 quick-xml = "0.42"
 rayon = "1.10"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
-sha1 = "0.10"
 sha2 = "0.10"
 tempfile = "3"
-tiny-skia = "0.12"
-xmltree = "0.11"
 zip = { version = "4", default-features = false, features = ["deflate"] }
-
-[target.'cfg(not(target_family = "wasm"))'.dependencies]
-# The packer's allocator (colored_3mf_packer), see the note above; a C library, so not in WASM builds.
 mimalloc = { version = "0.1", default-features = false }
