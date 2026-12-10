@@ -7,7 +7,7 @@ describe('authRequest', () => {
       path: '/auth/login',
       body: { login: 'petr', password: 'x'.repeat(12) },
     });
-    expect(authRequest('register', { login: 'petr', password: 'y'.repeat(12), email: 'a@b.c' })).toEqual({
+    expect(authRequest('register', { login: 'petr', password: 'y'.repeat(12) })).toEqual({
       path: '/auth/register',
       body: { login: 'petr', password: 'y'.repeat(12) },
     });
@@ -17,10 +17,6 @@ describe('authRequest', () => {
       path: '/auth/reset',
       body: { token: 't0k', password: 'z'.repeat(12) },
     });
-  });
-  test('email reset is a front-end stub: no request', () => {
-    expect(authRequest('forgot', { login: 'petr' })).toBeNull();
-    expect(authRequest('sent', {})).toBeNull();
   });
   test('password rule is 12+ characters', () => {
     expect(PASSWORD_MIN).toBe(12);

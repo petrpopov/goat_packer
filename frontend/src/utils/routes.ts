@@ -1,41 +1,34 @@
-/** Маршруты SPA. nginx и Vite отдают index.html на любой путь, поэтому это настоящие URL. */
-export type LoginStep = 'signin' | 'register' | 'forgot' | 'sent' | 'code';
-
+/** URL кабинета сохраняют старые ссылки на задачи, в том числе с ключом в #access. */
+export type LoginStep = 'signin' | 'register' | 'code';
 export type Route =
-  /** Рабочая область упаковки; jobId — открыта задача (/pack/<id>). */
+  | { name: 'home' | 'notfound' | 'cabinet' | 'schedule' | 'calibration' | 'jobs' | 'admin' }
   | { name: 'pack'; jobId?: string }
-  | { name: 'schedule' }
-  | { name: 'calibration' }
-  | { name: 'jobs' }
   | { name: 'job'; id: string }
-  | { name: 'admin' }
   | { name: 'login'; step: LoginStep };
 
-const LOGIN_STEPS: LoginStep[] = ['register', 'forgot', 'sent', 'code'];
 const JOB_ID = /^[a-z0-9-]+$/;
-
 export function parseRoute(pathname: string): Route {
-  const [head, tail] = pathname.split('/').filter(Boolean);
-  switch (head) {
-    case 'schedule':
-      return { name: 'schedule' };
-    case 'calibration':
-      return { name: 'calibration' };
-    case 'admin':
-      return { name: 'admin' };
-    case 'jobs':
-      return tail && JOB_ID.test(tail) ? { name: 'job', id: tail } : { name: 'jobs' };
-    case 'login':
-      return { name: 'login', step: LOGIN_STEPS.find((step) => step === tail) ?? 'signin' };
-    case 'pack':
-      return tail && JOB_ID.test(tail) ? { name: 'pack', jobId: tail } : { name: 'pack' };
-    default:
-      return { name: 'pack' };
+  const [head, tail, extra] = pathname.split('/').filter(Boolean);
+  if (extra) return { name: 'notfound' };
+  if (!head) return { name: 'home' };
+  if (head === 'login') {
+    // Старые адреса восстановления ведут к действующему способу — коду администратора.
+    return {
+      name: 'login',
+      step: tail === 'register' ? 'register' : ['code', 'forgot', 'sent'].includes(tail) ? 'code' : 'signin',
+    };
   }
+  if (head === 'pack') return tail && JOB_ID.test(tail) ? { name: 'pack', jobId: tail } : { name: 'pack' };
+  if (head === 'jobs') return tail && JOB_ID.test(tail) ? { name: 'job', id: tail } : { name: 'jobs' };
+  if (!tail && (head === 'cabinet' || head === 'schedule' || head === 'calibration' || head === 'admin'))
+    return { name: head };
+  return { name: 'notfound' };
 }
 
 export function routePath(route: Route): string {
   switch (route.name) {
+    case 'home':
+      return '/';
     case 'job':
       return `/jobs/${route.id}`;
     case 'pack':
@@ -45,4 +38,25 @@ export function routePath(route: Route): string {
     default:
       return `/${route.name}`;
   }
+}
+
+// Только канонический путь инструмента. Не принимаем внешний адрес и никогда не вкладываем
+// секрет #access в query: он не должен попасть в журнал HTTP даже на промежуточном экране входа.
+export function loginDestination(search: string, hash = ''): string {
+  const next = new URLSearchParams(search).get('next') ?? '/cabinet';
+  const [path, query] = next.split('?');
+  const route = parseRoute(path);
+  if (['home', 'login', 'notfound'].includes(route.name) || routePath(route) !== path) return '/cabinet';
+  const job = route.name === 'job' || (route.name === 'pack' && route.jobId);
+  const access = job && /^#access=[a-zA-Z0-9_-]{1,128}$/.test(hash) ? hash : '';
+  return path + (job && query === 'debug=true' ? '?debug=true' : '') + access;
+}
+
+export function loginLink(step: LoginStep, next: string): string {
+  const [path, token] = next.split('#');
+  return (
+    routePath({ name: 'login', step }) +
+    (path === '/cabinet' ? '' : `?next=${encodeURIComponent(path)}`) +
+    (token ? `#${token}` : '')
+  );
 }

@@ -90,7 +90,7 @@ export default function FileDrop({ file, onFileChange, disabled = false, allowSt
       </svg>
       {file ? (
         <>
-          <span className="file-name mono">{file.name}</span>
+          <span className="file-name mono" title={file.name}>{file.name}</span>
           <span className="file-size">{formatBytes(file.size)} · нажмите, чтобы выбрать другой файл</span>
         </>
       ) : (

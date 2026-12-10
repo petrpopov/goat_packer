@@ -422,3 +422,7 @@ A 10px card in `scene-bg` with a 16:9.4 isometric/orthographic view of the real 
 - **Don't** use pills for anything except status and stub tags.
 - **Don't** use `accent-2` blue or `ok` green for categorical data (e.g. night bands in the schedule Gantt); use a neutral or hatching instead.
 - **Don't** animate fake progress when real stage data exists.
+
+## Витрина и кабинет
+
+На витрине тот же IBM Plex Sans, бумажный фон и тёмная тема. Крупный заголовок соседствует с поворотным образцом, а не с рабочей формой. Оранжевый отмечает действие и исходную деталь, чертёжный синий — контур. Приглушённая бирюза (`--time-ink`, `--time-soft`) только на шкале времени: она отличает расписание от раскладки, не конкурируя с кнопкой запуска и зелёным статусом успеха. Демонстрационные схемы не подменяют данные пользователя.

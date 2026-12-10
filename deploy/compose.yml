@@ -51,7 +51,6 @@ services:
       S3_SECRET_KEY: ${S3_SECRET_KEY}
       S3_BUCKET: goat
       PRODUCTION_MODE: ${PRODUCTION_MODE:-true}
-      REQUIRE_CHALLENGE: ${REQUIRE_CHALLENGE:-true}
       # false — без лимитов частоты, активных задач, бюджета и личной квоты (сайт закрыт SSO, чужих нет); общий потолок диска остаётся.
       ADMISSION_LIMITS: ${ADMISSION_LIMITS:-true}
       # Бюджет на слот, включая однообъектную пробу во внешнем слайсере.

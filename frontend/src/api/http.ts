@@ -98,7 +98,13 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as ErrorBody | null;
-    const message = body?.message || body?.error || `HTTP ${response.status}`;
+    // A DB-free backend responds with a bare 404, a disconnected dev proxy with 5xx.
+    // These are service failures, not rejected credentials; keep real validation errors intact.
+    const authUnavailable = path.startsWith('/v2/auth/') && (response.status === 404 || response.status >= 500);
+    const message =
+      body?.message ||
+      body?.error ||
+      (authUnavailable ? 'Сервис аккаунтов недоступен. Попробуйте позже.' : `HTTP ${response.status}`);
     throw new ApiError(message, body?.code ?? null, response.status);
   }
 

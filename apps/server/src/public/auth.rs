@@ -81,7 +81,11 @@ async fn actor(s: &S, h: &HeaderMap) -> Result<Option<Actor>> {
 impl FromRequestParts<S> for Actor {
     type Rejection = Error;
     async fn from_request_parts(parts: &mut Parts, s: &S) -> Result<Self> {
-        actor(s, &parts.headers).await?.ok_or_else(Error::auth)
+        // Legacy guest cookies may still be upgraded by register(), never used to run tools.
+        actor(s, &parts.headers)
+            .await?
+            .filter(|a| a.kind == "USER")
+            .ok_or_else(Error::auth)
     }
 }
 async fn rate(s: &S, key: &str, max: i32, seconds: i32) -> Result<()> {
@@ -110,7 +114,7 @@ pub(super) async fn guard(State(s): State<S>, req: Request, next: Next) -> Resul
             let path = req.uri().path();
             let rule = if path.contains("/auth/") {
                 Some(("auth", 30, 600))
-            } else if path.ends_with("/challenges") || path.ends_with("/uploads") {
+            } else if path.ends_with("/uploads") {
                 Some(("uploads", 40, 3600))
             } else {
                 None
@@ -200,16 +204,6 @@ async fn sign(s: &S, mut tx: Tx<'_>, id: &str, old: Option<&str>) -> Result<Resp
         Json(a),
     )
         .into_response())
-}
-async fn guest(State(s): State<S>, h: HeaderMap) -> Result<Response> {
-    if let Some(a) = actor(&s, &h).await? {
-        return Ok(Json(a).into_response());
-    }
-    let mut tx = s.locked().await?;
-    cap(&mut tx).await?;
-    let id = crate::id();
-    sqlx::query("insert into principals(id,kind,created_at,last_seen_at,storage_quota) values($1,'GUEST',now(),now(),$2)").bind(&id).bind(150_i64<<20).execute(&mut *tx).await?;
-    sign(&s, tx, &id, None).await
 }
 async fn cap(tx: &mut Tx<'_>) -> Result<()> {
     if sqlx::query_scalar::<_, i64>("select count(*) from principals")
@@ -406,8 +400,13 @@ pub(super) async fn bootstrap(s: &S) -> anyhow::Result<()> {
 pub(super) fn routes() -> Router<S> {
     Router::new()
         .route("/auth/csrf", get(csrf))
+        .route(
+            "/auth/session",
+            get(|State(s): State<S>, h: HeaderMap| async move {
+                Ok::<_, Error>(Json(actor(&s, &h).await?.filter(|a| a.kind == "USER")))
+            }),
+        )
         .route("/auth/me", get(|a: Actor| async { Json(a) }))
-        .route("/auth/guest", post(guest))
         .route("/auth/register", post(register))
         .route("/auth/login", post(login))
         .route("/auth/logout", post(logout))

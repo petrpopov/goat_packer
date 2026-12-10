@@ -1,61 +1,116 @@
-import { useEffect } from 'react';
-import { serverMode } from '@/api/http';
-import type { Session } from '@/api/types';
-import ServerGate from '@/components/ServerGate';
-import { useSession } from '@/hooks/useSession';
-import AdminPage from '@/pages/admin/AdminPage';
-import HistoryPage from '@/pages/HistoryPage';
-import Shell from '@/components/Shell';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { serverApi, serverMode } from '@/api/http';
 import ToastHost from '@/components/ToastHost';
+import { useSession } from '@/hooks/useSession';
 import LoginPage from '@/pages/LoginPage';
-import PackPage from '@/pages/pack/PackPage';
-import SchedulePage from '@/pages/schedule/SchedulePage';
+import LandingPage from '@/pages/portal/LandingPage';
+import PortalFrame, { PortalLink } from '@/pages/portal/PortalFrame';
 import { useUiStore } from '@/store/useUiStore';
+import { ACCOUNT_CHANGE } from '@/utils/auth';
+import { loginDestination, loginLink } from '@/utils/routes';
 
-export default function App() {
-  return serverMode ? (
-    <ServerGate>
-      <ServerApplication />
-    </ServerGate>
-  ) : (
-    <Workspace />
+// Neither the real scene, the printer catalog nor the benchmark belongs on the public landing page.
+const Workspace = lazy(() => import('@/pages/Workspace'));
+function Redirect({ to }: { to: string }) {
+  const navigate = useUiStore((s) => s.navigate);
+  useEffect(() => navigate(to, { replace: true }), [navigate, to]);
+  return null;
+}
+function Notice({ text, retry }: { text: string; retry?: () => void }) {
+  return (
+    <section className="portal-notice" role="status">
+      <p>{text}</p>
+      {retry && (
+        <button className="btn" onClick={retry}>
+          Повторить
+        </button>
+      )}
+    </section>
   );
 }
-
-function ServerApplication() {
-  const session = useSession();
-  return <Workspace user={session.data} />;
-}
-
-function Workspace({ user }: { user?: Session }) {
-  const route = useUiStore((s) => s.route);
+/** Redeem only after authentication. Keep the token out of HTTP URLs and the query cache. */
+function SharedJob({ id, token }: { id: string; token: string }) {
   const navigate = useUiStore((s) => s.navigate);
-  const setCalibOpen = useUiStore((s) => s.setCalibOpen);
+  const [failed, setFailed] = useState(false),
+    [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    // Старые ссылки /calibration открывают панель калибровки в упаковке.
-    if (route.name === 'calibration') {
-      setCalibOpen(true);
-      navigate('/pack', { replace: true });
-    }
-  }, [route.name, navigate, setCalibOpen]);
-  // Локальный режим без аккаунтов: история, вход и админка открывают упаковку.
-  const serverOnly = route.name === 'jobs' || route.name === 'job' || route.name === 'login' || route.name === 'admin';
-  const visible =
-    (!serverMode && serverOnly) || (route.name === 'admin' && user?.role !== 'ADMIN') ? 'pack' : route.name;
-
+    const ctrl = new AbortController();
+    void serverApi
+      .post('/access', { jobId: id, token }, ctrl.signal)
+      .then(() => {
+        if (!ctrl.signal.aborted) navigate(location.pathname + location.search, { replace: true });
+      })
+      .catch(() => {
+        if (!ctrl.signal.aborted) setFailed(true);
+      });
+    return () => ctrl.abort();
+  }, [id, token, attempt, navigate]);
+  return failed ? (
+    <Notice
+      text="Не удалось открыть задачу по этой ссылке. Попросите владельца прислать новую."
+      retry={() => {
+        setFailed(false);
+        setAttempt((a) => a + 1);
+      }}
+    />
+  ) : (
+    <Notice text="Открываем задачу…" />
+  );
+}
+function Application() {
+  const route = useUiStore((s) => s.route);
+  const session = useSession();
+  const user = session.data ?? undefined;
+  const id = route.name === 'pack' ? route.jobId : route.name === 'job' ? route.id : null;
+  const access = id ? new URLSearchParams(location.hash.slice(1)).get('access') : null;
+  useEffect(() => {
+    if (!serverMode) return;
+    const changed = (event: StorageEvent) => {
+      if (event.key === ACCOUNT_CHANGE) location.reload();
+    };
+    const restored = (event: PageTransitionEvent) => {
+      if (event.persisted) location.reload();
+    };
+    window.addEventListener('storage', changed);
+    window.addEventListener('pageshow', restored);
+    return () => {
+      window.removeEventListener('storage', changed);
+      window.removeEventListener('pageshow', restored);
+    };
+  }, []);
+  const frame = (child: ReactNode) => <PortalFrame member={Boolean(user)}>{child}</PortalFrame>;
+  if (route.name === 'home') return frame(<LandingPage member={Boolean(user)} />);
+  if (route.name === 'notfound')
+    return frame(
+      <section className="portal-notice">
+        <h1>Страница не найдена</h1>
+        <PortalLink className="link" href="/">
+          На главную
+        </PortalLink>
+      </section>
+    );
+  if (route.name === 'login') {
+    const next = loginDestination(location.search, location.hash);
+    if (!serverMode || user) return <Redirect to={next} />;
+    return frame(<LoginPage key={route.step} step={route.step} next={next} />);
+  }
+  if (serverMode) {
+    if (session.isError) return frame(<Notice text={session.error.message} retry={() => void session.refetch()} />);
+    if (session.isPending) return frame(<Notice text="Проверяем вход…" />);
+    if (!user) return <Redirect to={loginLink('signin', location.pathname + location.search + location.hash)} />;
+    if (id && access) return frame(<SharedJob key={id} id={id} token={access} />);
+  }
   return (
-    <Shell user={user}>
-      {/* Рабочие страницы остаются смонтированными: идущая задача и форма не теряются при переходах. */}
-      <div hidden={visible !== 'pack'}>
-        <PackPage />
-      </div>
-      <div hidden={visible !== 'schedule'}>
-        <SchedulePage />
-      </div>
-      {serverMode && (visible === 'jobs' || visible === 'job') && <HistoryPage />}
-      {serverMode && route.name === 'login' && <LoginPage step={route.step} />}
-      {serverMode && visible === 'admin' && <AdminPage />}
+    <Suspense fallback={<Notice text="Открываем кабинет…" />}>
+      <Workspace user={user} />
+    </Suspense>
+  );
+}
+export default function App() {
+  return (
+    <>
+      <Application />
       <ToastHost />
-    </Shell>
+    </>
   );
 }

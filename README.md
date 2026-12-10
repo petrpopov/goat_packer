@@ -16,7 +16,7 @@ A second tool schedules a day of printing across several printers.
 `crates/packer` is the embeddable engine, `crates/jobs` the file-oriented library, `apps/cli` the command-line tools, and `apps/server` the Axum API and native worker. The CLI and web server **call the same Rust library directly**. Native packing measures enabled Tree Hybrid supports with single-object slicer probes and otherwise uses the support model where possible. Time/material forecasting, schedules and STL templates do not need a slicer. Full-plate G-code verification is an explicit CLI operation. The React/TypeScript client lives in `frontend/`.
 
 ```sh
-cargo run --release -p goat-server                 # loopback API, no database
+./deploy/dev-portal-api.sh                        # account API + persistent development PostgreSQL (Docker)
 # in a second terminal
 cd frontend && bun install --frozen-lockfile && bun run dev
 ```

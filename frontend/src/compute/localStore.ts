@@ -5,7 +5,18 @@
  */
 import type { JobStage, PackJobInfo, PackLayout, PackParamsView, PrinterProfile } from '../api/types';
 
-const DB_NAME = 'goat-local';
+// Общая база прежних версий остаётся на диске. У её записей нет владельца:
+// приписать их первому вошедшему на общем компьютере нельзя.
+let dbName: string | null = null;
+export function bindLocalOwner(id: string) {
+  const next = `goat-local:${id}`;
+  if (dbName && next !== dbName) {
+    // В другой вкладке сменился аккаунт; очищаем также живые задачи и кэши React Query.
+    location.reload();
+    throw new Error('Аккаунт изменился');
+  }
+  dbName = next;
+}
 const DB_VERSION = 1;
 const JOBS = 'jobs';
 const CACHE = 'cache';
@@ -44,8 +55,10 @@ interface CacheEntry {
 let opened: Promise<IDBDatabase> | null = null;
 
 function database(): Promise<IDBDatabase> {
+  if (!dbName) throw new Error('Войдите, чтобы открыть локальные задачи');
+  const name = dbName;
   opened ??= new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, DB_VERSION);
+    const request = indexedDB.open(name, DB_VERSION);
     request.onupgradeneeded = () => {
       request.result.createObjectStore(JOBS, { keyPath: 'jobId' });
       request.result.createObjectStore(CACHE, { keyPath: 'name' });

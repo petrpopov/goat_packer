@@ -132,7 +132,13 @@ pub fn download_name(original: &str, name: &str) -> String {
         .file_stem()
         .and_then(|s| s.to_str())
         .unwrap_or("model");
-    format!("{stem}-{name}")
+    // A long Cyrillic display name may fit the database and still exceed the 255-byte
+    // filename limit on the machine saving the artifact. Never cut the suffix or a UTF-8 scalar.
+    let mut end = stem.len().min(255usize.saturating_sub(1 + name.len()));
+    while !stem.is_char_boundary(end) {
+        end -= 1;
+    }
+    format!("{}-{name}", &stem[..end])
 }
 pub fn input(dir: &Path, original: &str) -> PathBuf {
     dir.join(if stl(original) {

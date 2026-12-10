@@ -91,12 +91,16 @@ export const useUiStore = create<UiState>((set, get) => ({
     set({ rail: next });
   },
   navigate: (path, options) => {
-    if (path !== location.pathname) {
-      if (options?.replace) history.replaceState(null, '', path);
-      else history.pushState(null, '', path);
+    const url = new URL(path, location.origin);
+    if (url.origin !== location.origin) return;
+    if (url.href !== location.href) {
+      if (options?.replace) history.replaceState(null, '', url);
+      else history.pushState(null, '', url);
     }
-    set(routeState(path));
-    window.scrollTo(0, 0);
+    set(routeState(url.pathname));
+    if (url.pathname === '/' && url.hash) {
+      requestAnimationFrame(() => document.getElementById(url.hash.slice(1))?.scrollIntoView());
+    } else window.scrollTo(0, 0);
   },
   newDraft: () => {
     get().navigate('/pack');

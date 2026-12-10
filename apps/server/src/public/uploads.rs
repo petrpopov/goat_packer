@@ -4,10 +4,8 @@ use crate::catalog;
 use axum::{
     body::to_bytes,
     extract::{Path, Request},
-    routing::post,
 };
 use chrono::{DateTime, Utc};
-use sha2::{Digest, Sha256};
 #[derive(sqlx::FromRow)]
 pub(super) struct Upload {
     pub id: String,
@@ -30,23 +28,11 @@ impl Upload {
         v
     }
 }
-async fn challenge(State(s): State<S>, a: Actor) -> Result<Data> {
-    let id = crate::id();
-    let salt = auth::token();
-    let difficulty = if s.cfg.proof { 16i32 } else { 1 };
-    let expires:DateTime<Utc>=sqlx::query_scalar("insert into bot_challenges(id,owner_id,salt,difficulty,expires_at) values($1,$2,$3,$4,now()+interval
-         '2 minutes') returning expires_at").bind(&id).bind(a.id).bind(&salt).bind(difficulty).fetch_one(&s.db).await?;
-    Ok(Json(
-        json!({"id":id,"salt":salt,"difficulty":difficulty,"expiresAt":expires}),
-    ))
-}
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Intent {
     name: String,
     size_bytes: i64,
-    challenge_id: Option<String>,
-    nonce: Option<String>,
 }
 async fn reserve(State(s): State<S>, a: Actor, Json(v): Json<Intent>) -> Result<Data> {
     let name = catalog::filename(&v.name)?;
@@ -55,31 +41,6 @@ async fn reserve(State(s): State<S>, a: Actor, Json(v): Json<Intent>) -> Result<
     }
     let mut tx = s.locked().await?;
     s.admit(&mut tx).await?;
-    if s.cfg.proof {
-        let id = v.challenge_id.ok_or_else(Error::denied)?;
-        let n = v
-            .nonce
-            .filter(|n| n.len() <= 64)
-            .ok_or_else(Error::denied)?;
-        let (salt, diff): (String, i32) = sqlx::query_as(
-            "update bot_challenges set used=true where id=$1 and owner_id=$2
-         and not used and expires_at>now() returning salt,difficulty",
-        )
-        .bind(&id)
-        .bind(&a.id)
-        .fetch_optional(&mut *tx)
-        .await?
-        .ok_or_else(Error::denied)?;
-        let bits = u32::from_be_bytes(
-            Sha256::digest(format!("{id}:{salt}:{n}"))[..4]
-                .try_into()
-                .unwrap(),
-        )
-        .leading_zeros();
-        if bits < diff as u32 {
-            return Err(Error::bad("Проверка загрузки не пройдена"));
-        }
-    }
     let (total, own): (i64, i64) = sqlx::query_as(
         "select count(*),count(*) filter(where owner_id=$1)
          from uploads where state in ('UPLOADING','RECEIVING')
@@ -188,7 +149,7 @@ async fn receive(s: &S, id: &str, key: &str, len: i64, name: String, req: Reques
         id
     };
     let row: Upload = sqlx::query_as("update uploads u set state='READY',blob_id=$2,printer_model=$3,profile_id=$4,project_bed_json=$5,
-        expires_at=case when p.kind='GUEST' then now()+interval '1 day' end
+        expires_at=null
         from principals p where u.id=$1 and p.id=u.owner_id and not p.blocked and u.state='RECEIVING' and u.expires_at>now() returning u.*")
         .bind(id).bind(blob).bind(info["printerModel"].as_str()).bind(info["profileId"].as_str())
         .bind(info.get("projectBed").filter(|v| !v.is_null()).map(Value::to_string)).fetch_one(&mut *tx).await?;
@@ -216,5 +177,5 @@ async fn remove(State(s): State<S>, a: Actor, Path(id): Path<String>) -> Result<
     Ok(Json(json!({})))
 }
 pub(super) fn routes() -> Router<S> {
-    Router::new().route("/challenges",post(challenge)).route("/uploads",get(list).post(reserve)).route("/uploads/{id}/content",axum::routing::put(content)).route("/uploads/{id}",get(|State(s):State<S>,a:Actor,Path(id):Path<String>|async move{let row:Upload=sqlx::query_as("select * from uploads where owner_id=$1 and id=$2 and (expires_at is null or expires_at>now())").bind(a.id).bind(id).fetch_one(&s.db).await?;Ok::<_,Error>(Json(row.dto()))}).delete(remove))
+    Router::new().route("/uploads",get(list).post(reserve)).route("/uploads/{id}/content",axum::routing::put(content)).route("/uploads/{id}",get(|State(s):State<S>,a:Actor,Path(id):Path<String>|async move{let row:Upload=sqlx::query_as("select * from uploads where owner_id=$1 and id=$2 and (expires_at is null or expires_at>now())").bind(a.id).bind(id).fetch_one(&s.db).await?;Ok::<_,Error>(Json(row.dto()))}).delete(remove))
 }

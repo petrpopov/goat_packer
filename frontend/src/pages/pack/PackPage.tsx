@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { fetchPackerProfile, startPackJob } from '@/api/services';
 import type { PrinterProfile } from '@/api/types';
 import { isLocalJobId, localParamsView, startLocalPack } from '@/compute/localJobs';
@@ -13,8 +13,9 @@ import { pushToast } from '@/store/useToastStore';
 import { useUiStore } from '@/store/useUiStore';
 import { apiErrorMessage, isActiveStatus, snapmakerTowerNote, towerWarning } from '@/utils/jobs';
 import { effectiveSlicer, slicerOptions, type CustomBedInput } from '@/utils/printers';
-import { DEFAULT_PACK_FORM, EMPTY_BED, packFormData, packRequestParts, valuesFromParams } from './packFormValues';
+import { DEFAULT_PACK_FORM, EMPTY_BED, packFormData, packRequestParts } from './packFormValues';
 import type { PackFormValues } from './packFormValues';
+import { rememberJobInput } from './jobWorkspace';
 import PackForm from './PackForm';
 import PackInfoPanel from './PackInfoPanel';
 import PackScene from './PackScene';
@@ -29,6 +30,7 @@ import { usePrinterSelection } from './usePrinterSelection';
  * стол, итог; форма только для чтения). Страница смонтирована всегда: задача переживает переходы.
  */
 export default function PackPage() {
+  const client = useQueryClient();
   const navigate = useUiStore((state) => state.navigate);
   // Открытая задача — адрес /pack/<id>: при запуске, по ссылке и из списка задач.
   const jobId = useUiStore((state) => state.packJobId);
@@ -37,10 +39,10 @@ export default function PackPage() {
   const draftNonce = useUiStore((state) => state.draftNonce);
 
   const [file, setFile] = useState<File | null>(null);
-  const [values, setValues] = useState<PackFormValues>(DEFAULT_PACK_FORM);
+  const [draftValues, setDraftValues] = useState<PackFormValues>(DEFAULT_PACK_FORM);
   const update = useCallback(
     <K extends keyof PackFormValues>(key: K, value: PackFormValues[K]) =>
-      setValues((current) => ({ ...current, [key]: value })),
+      setDraftValues((current) => ({ ...current, [key]: value })),
     []
   );
   const setBed = useCallback((bed: CustomBedInput) => update('bed', bed), [update]);
@@ -48,11 +50,6 @@ export default function PackPage() {
   const [picked, setPicked] = useState<string | null>(null);
   /** Панель «Инфо» поверх сцены: этапы задачи и проверки, ошибка, файлы. */
   const [infoOpen, setInfoOpen] = useState(false);
-
-  // Калибровка нужна только для коррекции внутри окна: без окна панель закрывается.
-  useEffect(() => {
-    if (!values.windowOn) setCalibOpen(false);
-  }, [values.windowOn, setCalibOpen]);
 
   // «Упаковка» в меню и «Новая упаковка» — чистый черновик: файл и стол прошлой упаковки не переносятся.
   useEffect(() => {
@@ -62,27 +59,32 @@ export default function PackPage() {
   }, [draftNonce, setBed]);
 
   const { profiles, loading: profilesLoading } = useProfiles(true);
-  const selection = usePrinterSelection({ file, picked, profiles, bed: values.bed, setBed });
+  const selection = usePrinterSelection({ file, picked, profiles, bed: draftValues.bed, setBed });
   const pack = usePackJob(jobId);
-  const { job, viewing, external } = pack;
-  /** Файл, чья модель на сцене и чьё имя в поле: черновика или открытой задачи. */
-  const shownFile = external ? pack.inputFile : file;
+  const { job, workspace } = pack;
+  const viewing = workspace !== null;
+  const {
+    file: shownFile,
+    profile,
+    values,
+    custom,
+  } = workspace ?? {
+    file,
+    profile: selection.selectedProfile,
+    values: draftValues,
+    custom: selection.custom,
+  };
+  const params = job?.params;
   const preview = useModelPreview(shownFile);
 
-  // Задача по ссылке: её параметры — в поля формы (только для чтения; «Упаковать заново» их берёт).
-  const appliedFor = useRef<string | null>(null);
-  const params = external ? job?.params : null;
+  // Калибровка нужна только для коррекции внутри окна: без окна панель закрывается.
   useEffect(() => {
-    if (!params || appliedFor.current === jobId) return;
-    appliedFor.current = jobId;
-    setValues((current) => valuesFromParams(params, current));
-  }, [params, jobId]);
+    if (!values.windowOn) setCalibOpen(false);
+  }, [values.windowOn, setCalibOpen]);
 
-  // Слайсер STL: варианты принтера и действующий выбор; у задачи по ссылке — как отправлен.
-  const slicerProfile = external ? (job?.profile ?? null) : selection.selectedProfile;
-  const slicerChoices = slicerProfile ? slicerOptions(slicerProfile) : [];
-  const stlSlicer = !external && selection.stl && slicerProfile ? effectiveSlicer(slicerChoices, values.slicer) : null;
-  const slicerField = external
+  const slicerChoices = profile ? slicerOptions(profile) : [];
+  const stlSlicer = !viewing && selection.stl && profile ? effectiveSlicer(slicerChoices, values.slicer) : null;
+  const slicerField = viewing
     ? values.slicer
       ? { options: slicerChoices, value: values.slicer }
       : null
@@ -90,9 +92,16 @@ export default function PackPage() {
       ? { options: slicerChoices, value: stlSlicer }
       : null;
 
-  const ams = useAmsCorrection(selection.selectedProfile);
+  const draftAms = useAmsCorrection(profile);
+  const ams = params
+    ? {
+        ...draftAms,
+        on: params.amsCorrection,
+        seconds: params.changeSeconds == null ? '' : String(params.changeSeconds),
+      }
+    : draftAms;
   const parts = packRequestParts(values, {
-    nozzleCleanAvailable: selection.selectedProfile === null || selection.selectedProfile.supportsNozzleClean,
+    nozzleCleanAvailable: profile === null || profile.supportsNozzleClean,
     ams,
   });
 
@@ -114,9 +123,9 @@ export default function PackPage() {
       const jobId = startLocalPack({ file: file!, form, profile, params: localParamsView(form), packerProfile });
       return { jobId };
     },
-    onSuccess: (response) => {
+    onSuccess: (response, submitted) => {
       // Строка статуса сама показывает запуск — без тоста; у задачи сразу свой адрес.
-      pack.markStartedHere(response.jobId);
+      rememberJobInput(client, response.jobId, submitted);
       navigate(`/pack/${response.jobId}`);
     },
     onError: (error) => pushToast(apiErrorMessage(error, 'Не удалось выполнить запрос'), 'error'),
@@ -148,35 +157,42 @@ export default function PackPage() {
     setBed(EMPTY_BED);
     if (viewing) navigate('/pack');
   };
-  /** «Упаковать заново»: черновик с теми же файлом и параметрами; у задачи по ссылке файл — её вход. */
+  /** Только «Упаковать заново» переносит вход и параметры открытой задачи в черновик. */
   const repack = () => {
-    if (external && pack.inputFile) setFile(pack.inputFile);
+    if (!workspace?.file) return;
+    setFile(workspace.file);
+    setPicked(profile?.id ?? null);
+    setDraftValues(values);
+    if (params) {
+      draftAms.setOn(ams.on);
+      if (ams.on) draftAms.setSeconds(ams.seconds);
+    }
     navigate('/pack');
   };
-  const repackDisabled = external && !pack.inputFile;
+  const repackDisabled = !workspace?.file;
 
   const busy = pack.active || startMutation.isPending;
   const now = useNow(pack.running);
   const closeInfo = useCallback(() => setInfoOpen(false), []);
-  /** Принтер сцены: у открытой по ссылке задачи — её собственный (свой стол — тоже). */
-  const sceneProfile = external ? (job?.profile ?? null) : selection.selectedProfile;
   /** Готовый стол с башней: GUI слайсера при открытии её сдвинет — над сценой просим вернуть её в угол. */
   const towerNotice = jobId !== null ? towerWarning(job?.status, pack.result) : null;
   /** Snapmaker Orca может увидеть конфликт линий башни и подставки соседней фигурки — пакер из-за этого фигурку не убирает. */
-  const conflictNote = jobId !== null ? snapmakerTowerNote(job?.status, pack.result, sceneProfile) : null;
+  const conflictNote = jobId !== null ? snapmakerTowerNote(job?.status, pack.result, profile) : null;
 
   /** Файл задачи не скачался (истёк срок хранения, нет сети): сцена без модели — сказать прямо. */
-  const sceneFailed = external && pack.input.isError ? 'Файл задачи недоступен — стол без модели' : null;
+  const sceneFailed = viewing && pack.input.isError ? 'Файл задачи недоступен — стол без модели' : null;
   /** Текст поверх сцены, пока её нечем заполнить. */
   const sceneBusy = sceneFailed
     ? null
-    : external && pack.input.isPending && job?.kind === 'pack'
-      ? 'Загружаю файл задачи…'
-      : preview.parsing
-        ? 'Читаю модель…'
-        : !viewing && file && selection.detection === 'detecting' && !sceneProfile
-          ? 'Определяю принтер…'
-          : null;
+    : viewing && pack.query.isPending
+      ? 'Загружаю задачу…'
+      : viewing && pack.input.isPending && job?.kind === 'pack'
+        ? 'Загружаю файл задачи…'
+        : preview.parsing
+          ? 'Читаю модель…'
+          : !viewing && file && selection.detection === 'detecting' && !profile
+            ? 'Определяю принтер…'
+            : null;
 
   return (
     <div className={`work${calibOpen ? ' with-side' : ''}`}>
@@ -189,7 +205,8 @@ export default function PackPage() {
         busy={busy}
         locked={viewing || startMutation.isPending || selection.detection === 'detecting'}
         viewing={viewing}
-        jobPrinterName={external ? (job?.profile?.name ?? 'Принтер задачи') : undefined}
+        profile={profile}
+        custom={custom}
         parsing={preview.parsing}
         selection={selection}
         profiles={profiles}
@@ -263,7 +280,7 @@ export default function PackPage() {
           </div>
         ) : null}
         <PackScene
-          profile={sceneProfile}
+          profile={profile}
           model={preview.model}
           modelTooLarge={preview.tooLarge}
           pack={pack}

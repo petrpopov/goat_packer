@@ -4,6 +4,7 @@ import { logout as endSession } from '@/api/server';
 import Icon from '@/components/Icon';
 import { useLinkHandler } from '@/hooks/useLinkHandler';
 import type { Session } from '@/api/types';
+import { accountChanged } from '@/utils/auth';
 import { pushToast } from '@/store/useToastStore';
 
 /** «petr» → «PE», «petr.popov» → «PP». */
@@ -15,12 +16,7 @@ export function initialsOf(login: string): string {
   return (words.length >= 2 ? words[0][0] + words[1][0] : login.slice(0, 2)).toUpperCase();
 }
 
-/**
- * Справа в шапке. Гость: «Войти» + меню (гостевая сессия, Мои задачи, Создать аккаунт).
- * Пользователь: аватар-меню (Мои задачи, Администрирование для админа, Выйти).
- * Сброса пароля здесь нет — только на /login. Закрытие: клик вне, Escape (фокус на триггер).
- */
-export default function AccountMenu({ user }: { user?: Session }) {
+export default function AccountMenu({ user }: { user: Session }) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -45,7 +41,6 @@ export default function AccountMenu({ user }: { user?: Session }) {
     };
   }, [open]);
 
-  const guest = !user || user.kind === 'GUEST';
   const go = (event: MouseEvent<HTMLAnchorElement>) => {
     setOpen(false);
     onLink(event);
@@ -54,68 +49,52 @@ export default function AccountMenu({ user }: { user?: Session }) {
     setOpen(false);
     try {
       await endSession();
-      // Полная загрузка, а не navigate: кэш react-query и сторы прошлого пользователя (его задачи)
-      // иначе ещё мгновение видны следующему — как перезагрузка в master.
-      location.assign('/pack');
+      // Новый пользователь не должен увидеть кэш запросов и модель предыдущего.
+      accountChanged();
+      location.replace('/');
     } catch (e) {
       pushToast(e instanceof Error ? e.message : 'Не удалось выйти', 'error');
     }
   };
 
   return (
-    <>
-      {guest && (
-        <a className="btn" href="/login" onClick={onLink}>
-          Войти
-        </a>
-      )}
-      <div className="menu-wrap" ref={wrapRef}>
-        <button
-          ref={triggerRef}
-          type="button"
-          className={guest ? 'icon-btn' : 'avatar'}
-          aria-expanded={open}
-          aria-label={guest ? 'Меню' : `Аккаунт: ${user.login ?? ''}`}
-          data-tip={guest ? 'Меню' : (user.login ?? '')}
-          data-tip-align="end"
-          onClick={() => setOpen((v) => !v)}
-        >
-          {guest ? <Icon name="menu" /> : initialsOf(user.login ?? '?')}
-        </button>
-        {open && (
-          // Простое раскрытие со ссылками и кнопкой: role="menu" обязывал бы к стрелочной навигации.
-          <div className="menu">
-            <div className="menu-head">
-              <b>{guest ? 'Гостевая сессия' : user.login}</b>
-              <span>{guest ? 'результаты хранятся 24 часа' : user.role === 'ADMIN' ? 'администратор' : 'аккаунт'}</span>
-            </div>
-            <a className="menu-item" href="/jobs" onClick={go}>
-              <Icon name="list" />
-              Мои задачи
-            </a>
-            {guest ? (
-              <a className="menu-item" href="/login/register" onClick={go}>
-                <Icon name="user" />
-                Создать аккаунт
-              </a>
-            ) : (
-              <>
-                {user.role === 'ADMIN' && (
-                  <a className="menu-item" href="/admin" onClick={go}>
-                    <Icon name="shield" />
-                    Администрирование
-                  </a>
-                )}
-                <div className="menu-sep" aria-hidden="true" />
-                <button type="button" className="menu-item" onClick={() => void logout()}>
-                  <Icon name="logout" />
-                  Выйти
-                </button>
-              </>
-            )}
+    <div className="menu-wrap" ref={wrapRef}>
+      <button
+        ref={triggerRef}
+        type="button"
+        className="avatar"
+        aria-expanded={open}
+        aria-label={`Аккаунт: ${user.login ?? ''}`}
+        data-tip={user.login ?? ''}
+        data-tip-align="end"
+        onClick={() => setOpen((v) => !v)}
+      >
+        {initialsOf(user.login ?? '?')}
+      </button>
+      {open && (
+        // Простое раскрытие со ссылками и кнопкой: role="menu" обязывал бы к стрелочной навигации.
+        <div className="menu">
+          <div className="menu-head">
+            <b>{user.login}</b>
+            <span>{user.role === 'ADMIN' ? 'администратор' : 'аккаунт'}</span>
           </div>
-        )}
-      </div>
-    </>
+          <a className="menu-item" href="/jobs" onClick={go}>
+            <Icon name="list" />
+            Мои задачи
+          </a>
+          {user.role === 'ADMIN' && (
+            <a className="menu-item" href="/admin" onClick={go}>
+              <Icon name="shield" />
+              Администрирование
+            </a>
+          )}
+          <div className="menu-sep" aria-hidden="true" />
+          <button type="button" className="menu-item" onClick={() => void logout()}>
+            <Icon name="logout" />
+            Выйти
+          </button>
+        </div>
+      )}
+    </div>
   );
 }

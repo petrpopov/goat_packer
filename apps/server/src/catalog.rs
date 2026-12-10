@@ -101,7 +101,7 @@ pub fn stl(name: &str) -> bool {
 }
 pub fn filename(s: &str) -> Result<String> {
     let s = s.rsplit(['/', '\\']).next().unwrap_or("").trim();
-    if s.len() > 180
+    if s.chars().count() > 255
         || s.chars().any(char::is_control)
         || !(stl(s) || s.to_ascii_lowercase().ends_with(".3mf"))
     {

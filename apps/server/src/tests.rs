@@ -98,7 +98,6 @@ fn config(root: &Path) -> Arc<Config> {
         secure: false,
         limits: true,
         cache: false,
-        proof: false,
         trust_proxy: false,
         memory: 1 << 28,
         worker_id: "test".into(),
@@ -326,4 +325,13 @@ fn web_context_without_slicer_capability_refuses_commands() {
         .unwrap_err();
         assert_eq!(e.kind(), std::io::ErrorKind::PermissionDenied);
     });
+}
+
+#[test]
+fn long_display_names_survive_upload_and_keep_a_portable_download_suffix() {
+    let original = format!("{}.3mf", "деталь".repeat(40));
+    assert_eq!(catalog::filename(&original).unwrap(), original);
+    let download = engine::download_name(&original, "packed.3mf");
+    assert!(download.len() <= 255 && download.ends_with("-packed.3mf"));
+    assert!(catalog::filename(&format!("{}.3mf", "d".repeat(252))).is_err());
 }

@@ -159,7 +159,7 @@ function UploadsTable() {
   return (
     <section className="page-section">
       <h2>Загруженные исходники</h2>
-      <p>Удаление исходника не отменяет уже принятые задачи. Общий blob освободится, когда исчезнут все ссылки.</p>
+      <p>Можно удалить исходный файл. Задачи, для которых он нужен, останутся в истории.</p>
       {files.length ? (
         <table className="table table-plain">
           <tbody>

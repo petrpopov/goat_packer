@@ -16,6 +16,7 @@ interface NavItem {
 }
 
 const WORK_ITEMS: NavItem[] = [
+  { path: '/cabinet', label: 'Кабинет', icon: 'user', match: ['cabinet'] },
   // Открытая задача (/pack/<id>) — пункт «Мои задачи»: «Упаковка» всегда начинает новую.
   { path: '/pack', label: 'Упаковка', icon: 'cube', match: ['pack'] },
   { path: '/schedule', label: 'Расписание', icon: 'calendar', match: ['schedule'] },
@@ -75,15 +76,7 @@ export default function Shell({ user, children }: { user?: Session; children: Re
         >
           <Icon name="sidebar" />
         </button>
-        <a
-          className="brand"
-          href="/pack"
-          onClick={(event) => {
-            if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
-            event.preventDefault();
-            newDraft();
-          }}
-        >
+        <a className="brand" href="/" onClick={onLink}>
           <BrandMark />
           Goat Packer
         </a>
@@ -98,7 +91,7 @@ export default function Shell({ user, children }: { user?: Session; children: Re
         >
           <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
         </button>
-        {serverMode && <AccountMenu user={user} />}
+        {user && <AccountMenu user={user} />}
       </header>
       <div className="app-body">
         <nav className="sidebar" aria-label="Разделы">

@@ -300,8 +300,8 @@ export interface StartJobResponse {
 
 export interface Session {
   id: string;
-  kind: 'GUEST' | 'USER';
-  login: string | null;
+  kind: 'USER';
+  login: string;
   role: 'USER' | 'ADMIN';
   storageQuotaBytes: number;
 }
@@ -319,7 +319,10 @@ export interface UploadedFile {
   state: string;
 }
 
-export interface AdminUser extends Session {
+// The admin list also contains legacy guest owners even though they can no longer sign in.
+export interface AdminUser extends Omit<Session, 'kind' | 'login'> {
+  kind: 'USER' | 'GUEST';
+  login: string | null;
   blocked: boolean;
   blockReason: string | null;
   createdAt: string;

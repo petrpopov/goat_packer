@@ -9,17 +9,15 @@ import { errorMessage } from '@/utils/jobs';
  * в воркере, чтобы разбор крупного 3MF не замораживал страницу. Слишком большой файл не разбирается.
  */
 export function useModelPreview(file: File | null): { model: ModelMesh | null; parsing: boolean; tooLarge: boolean } {
-  const [model, setModel] = useState<ModelMesh | null>(null);
-  const [parsing, setParsing] = useState(false);
+  // При смене адреса нельзя даже на один кадр расставить предыдущую модель по новым позициям.
+  const [result, setResult] = useState<{ file: File; model: ModelMesh | null } | null>(null);
   const tooLarge = file !== null && file.size > PREVIEW_MAX_BYTES;
 
   useEffect(() => {
     let cancelled = false;
     let cancelParse: (() => void) | null = null;
-    setModel(null);
-    setParsing(false);
+    setResult(null);
     if (!file || file.size > PREVIEW_MAX_BYTES) return;
-    setParsing(true);
     file
       .arrayBuffer()
       .then((buffer) => {
@@ -29,13 +27,12 @@ export function useModelPreview(file: File | null): { model: ModelMesh | null; p
         return parse.promise;
       })
       .then((mesh) => {
-        if (!cancelled && mesh) setModel(mesh);
+        if (!cancelled && mesh) setResult({ file, model: mesh });
       })
       .catch((error: unknown) => {
-        if (!cancelled) pushToast(errorMessage(error, 'Не удалось прочитать модель'), 'error');
-      })
-      .finally(() => {
-        if (!cancelled) setParsing(false);
+        if (cancelled) return;
+        setResult({ file, model: null });
+        pushToast(errorMessage(error, 'Не удалось прочитать модель'), 'error');
       });
     return () => {
       cancelled = true;
@@ -43,5 +40,6 @@ export function useModelPreview(file: File | null): { model: ModelMesh | null; p
     };
   }, [file]);
 
-  return { model, parsing, tooLarge };
+  const current = result?.file === file ? result : null;
+  return { model: current?.model ?? null, parsing: file !== null && !tooLarge && !current, tooLarge };
 }

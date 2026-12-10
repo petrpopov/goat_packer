@@ -1,7 +1,7 @@
 /* Рабочее пространство упаковки/расписания: форма слева, действие, прогресс и сцена справа. */
 .work { display: grid; grid-template-columns: 320px minmax(0, 1fr); min-height: calc(100dvh - var(--topbar-h)); }
 .work.with-side { grid-template-columns: 320px minmax(0, 1fr) 340px; }
-.form-col { display: grid; gap: var(--space-lg); align-content: start; padding: var(--space-xl) var(--space-xl) 28px; border-right: 1px solid var(--border); }
+.form-col { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: var(--space-lg); align-content: start; padding: var(--space-xl) var(--space-xl) 28px; border-right: 1px solid var(--border); }
 .form-group { display: grid; gap: var(--space-md); padding-top: 14px; border-top: 1px solid var(--border); }
 .row2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-sm); }
 .check-text { display: grid; gap: 2px; }
@@ -205,6 +205,9 @@ output.input { display: flex; align-items: center; color: var(--muted); }
 .file-progress span { color: var(--dim); font-size: 12px; }
 .file-progress .num { font-family: var(--font-mono); }
 fieldset.form-lock { display: grid; gap: var(--space-lg); min-width: 0; margin: 0; padding: 0; border: 0; }
+/* Не даём содержимому вложенных сеток задать ширину колонки по полному имени файла. */
+.form-col .stack, .form-lock { grid-template-columns: minmax(0, 1fr); }
+.file-drop { min-width: 0; }
 .file-drop .file-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Список задач: вся строка — ссылка. */
@@ -253,3 +256,12 @@ fieldset.form-lock { display: grid; gap: var(--space-lg); min-width: 0; margin: 
 .link-btn:disabled { color: var(--dim); cursor: default; }
 /* Задача, посчитанная в браузере: где лежат её файл и результат. */
 .local-note { margin-top: var(--space-md); padding: var(--space-sm) var(--space-md); border-radius: var(--radius); background: var(--accent-soft); color: var(--accent); font-size: 13px; }
+
+/* Действия готового стола не должны вытолкнуть название файла и кнопку скачивания
+   за край при узкой рабочей области (в том числе рядом с открытой колонкой формы). */
+.main-col { container-type: inline-size; }
+@container (max-width: 580px) {
+  .status-strip { display: grid; grid-template-columns: auto minmax(0, 1fr); height: auto; min-height: 60px; padding-block: 4px 10px; gap: 8px; }
+  .status-strip .strip-actions { grid-column: 1/-1; justify-content: flex-end; flex-wrap: wrap; }
+  .status-strip .btn-main { min-width: 0; }
+}

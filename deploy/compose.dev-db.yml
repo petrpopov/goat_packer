@@ -1,0 +1,21 @@
+# Local portal only; independent of the production Compose project and its data.
+name: goat-portal-dev
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: goat
+      POSTGRES_USER: goat
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets: [db_password]
+    ports: ['127.0.0.1::5432']
+    volumes: [accounts:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD, pg_isready, -h, '127.0.0.1', -U, goat, -d, goat]
+      interval: 2s
+      retries: 20
+secrets:
+  db_password:
+    file: ../var/portal/postgres-password
+volumes:
+  accounts:

@@ -164,6 +164,11 @@ interface StripContent {
 
 export function JobStatusStrip(props: JobStatusProps) {
   const { jobId, pack, fallbackName, infoOpen, onToggleInfo } = props;
+  const send = useUiStore((s) => s.sendToSchedule);
+  const scheduleProfile =
+    pack.job?.status === 'SUCCEEDED' && pack.job.canManage !== false && !pack.job.params?.customBed && !isLocalJobId(jobId)
+      ? pack.job.profile?.id
+      : null;
   const name = pack.job?.originalName ?? fallbackName;
   // Рядом с именем — сколько объектов на столе (id задачи пользователю ничего не говорит): итог или, пока его
   // нет, число последней раскладки с «≈»; до первой раскладки — ничего.
@@ -203,6 +208,11 @@ export function JobStatusStrip(props: JobStatusProps) {
         <>
           {/* Задача, посчитанная в браузере, есть только здесь: ссылки на неё нет. */}
           {pack.gone || isLocalJobId(jobId) ? null : <CopyLinkButton jobId={jobId} />}
+          {scheduleProfile && (
+            <button type="button" className="btn" onClick={() => send({ packJobId: jobId, profileId: scheduleProfile })}>
+              <Icon name="calendar" />В расписание
+            </button>
+          )}
           {content.actions}
         </>
       }

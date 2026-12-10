@@ -35,7 +35,7 @@ def expect_error(status, operation):
 
 
 def make_project(root):
-    path = root / 'fixture.3mf'
+    path = root / ('деталь_' * 14 + 'fixture.3mf')
     with zipfile.ZipFile(FIXTURES / 'native-p1s.3mf') as src, zipfile.ZipFile(path, 'w') as dst:
         for entry in src.infolist():
             value = src.read(entry)
@@ -61,7 +61,7 @@ def server(binary, root):
     env = dict(os.environ, GOAT_MODE='server', GOAT_ROLE='all', PRODUCTION_MODE='false',
                GOAT_BIND=f'127.0.0.1:{port}', GOAT_JOBS_ROOT=str(root / 'jobs'),
                GOAT_PROFILES_DIR=str(FIXTURES / 'profiles'), LOCAL_STORAGE_ROOT=str(root / 'files'),
-               STORAGE_MODE='file', REQUIRE_CHALLENGE='true', COOKIE_SECURE='false',
+               STORAGE_MODE='file', COOKIE_SECURE='false',
                WORKER_CPUS='2', ADMIN_LOGIN='admin', ADMIN_PASSWORD=uuid.uuid4().hex)
     with log.open('wb') as out, subprocess.Popen([binary], env=env, stdout=out, stderr=out) as proc:
         try:
@@ -99,9 +99,22 @@ def check(binary):
             def pause(value):
                 admin.call('POST', '/admin/system', {'maxParallel':1, 'paused':value, 'reason':'contract test'})
             pause(True)
-            expect_error(403, lambda: owner.call('POST', '/challenges', headers={'X-XSRF-TOKEN':'invalid'}))
+            assert owner.call('GET', '/auth/session') is None
+            for path in ['/auth/me', '/jobs', '/uploads', '/profiles', '/compute', '/profiles/test_corner_bed/packer-profile']:
+                expect_error(401, lambda: owner.call('GET', path))
+            expect_error(401, lambda: owner.call('POST', '/uploads', {'name':'fixture.3mf','sizeBytes':100}))
+            expect_error(401, lambda: owner.job({'kind':'PACK'}))
+            expect_error(404, lambda: owner.call('POST', '/auth/guest'))
+            for client in (owner, reader):
+                creds = {'login':'native-'+uuid.uuid4().hex[:12], 'password':uuid.uuid4().hex}
+                account = client.call('POST', '/auth/register', creds)
+                assert client.call('GET', '/auth/session')['id'] == account['id']
+                client.call('POST', '/auth/logout')
+                expect_error(401, lambda: client.call('GET', '/jobs'))
+                assert client.call('POST', '/auth/login', creds)['id'] == account['id']
+            expect_error(403, lambda: owner.call('POST', '/uploads', {}, {'X-XSRF-TOKEN':'invalid'}))
             upload = owner.upload(project)
-            assert upload['profileId'] == 'test_corner_bed'
+            assert upload['profileId'] == 'test_corner_bed' and upload['originalName'] == project.name
             body = {'kind':'PACK', 'fileId':upload['fileId'], 'profileId':upload['profileId'], 'attempts':50, 'precision':'fast', 'layout':'grid'}
             key = {'Idempotency-Key':uuid.uuid4().hex}
             job = owner.call('POST', '/jobs', body, key)['jobId']
@@ -111,6 +124,9 @@ def check(binary):
             expect_error(404, lambda: reader.call('GET', route))
             expect_error(404, lambda: reader.call('POST', route+'/input/download'))
             token = owner.call('POST', route+'/share')['readToken']
+            visitor = Client(origin)
+            expect_error(401, lambda: visitor.call('POST', '/access', {'jobId':job, 'token':token}))
+            expect_error(401, lambda: visitor.call('GET', route+'/input/file'))
             reader.call('POST', '/access', {'jobId':job, 'token':token})
             assert reader.call('GET', route)['canManage'] is False
             expect_error(404, lambda: reader.call('DELETE', route))
@@ -119,9 +135,6 @@ def check(binary):
             owner.call('DELETE', route)
             assert owner.call('GET', route)['status'] == 'CANCELLED'
             owner.call('DELETE', route)
-            guest = owner.call('GET','/auth/me')['id']
-            owner.call('POST','/auth/register', {'login': 'native-'+uuid.uuid4().hex[:12], 'password':uuid.uuid4().hex})
-            assert owner.call('GET','/auth/me')['id'] == guest
             pause(False)
             for warm in (False, True):
                 job = owner.job(body)['jobId']

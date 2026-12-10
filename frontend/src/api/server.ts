@@ -1,6 +1,7 @@
 /** API серверного режима (/api/v2): сессия, «Мои задачи», загрузки и админка. */
 
-import { ApiError, serverApi } from './http';
+import { bindLocalOwner } from '@/compute/localStore';
+import { serverApi } from './http';
 import type {
   AdminUser,
   AuditEntry,
@@ -12,25 +13,13 @@ import type {
   UserKindFilter,
 } from './types';
 
-/** Адрес задачи с ключом просмотра: /pack/<id> или старый /jobs/<id>. */
-const JOB_PATH = /^\/(?:pack|jobs)\/([a-z0-9-]+)$/;
-
-/** Сессия: CSRF-cookie, текущий пользователь или новая гостевая сессия. */
-export async function loadSession(): Promise<Session> {
-  await serverApi.get('/auth/csrf');
-  let user: Session;
-  try {
-    user = await serverApi.get<Session>('/auth/me');
-  } catch (error) {
-    if (!(error instanceof ApiError) || error.status !== 401) throw error;
-    user = await serverApi.post<Session>('/auth/guest');
-  }
-  // Ссылка на задачу с ключом просмотра (#access=…): ключ меняется на доступ этой сессии и убирается из адреса.
-  const jobId = location.pathname.match(JOB_PATH)?.[1];
-  const access = new URLSearchParams(location.hash.slice(1)).get('access');
-  if (jobId && access) {
-    await serverApi.post('/access', { jobId, token: access });
-    history.replaceState(null, '', location.pathname + location.search);
+/** Чтение витрины не создаёт сессию. CSRF нужен форме входа и уже вошедшему кабинету. */
+export const prepareCsrf = () => serverApi.get('/auth/csrf');
+export async function loadSession(): Promise<Session | null> {
+  const user = await serverApi.get<Session | null>('/auth/session');
+  if (user) {
+    await prepareCsrf();
+    bindLocalOwner(user.id);
   }
   return user;
 }

@@ -1,4 +1,3 @@
-import { uploadProof } from '../utils/challenge';
 import {
   cancelLocalJob,
   isLocalDownload,
@@ -50,13 +49,13 @@ export async function detectProfile(
   };
 }
 
-/** Отправка файла на сервер (намерение с доказательством работы, затем содержимое) → fileId. */
+/** Отправка файла на сервер (резервируем место, затем передаём содержимое) → fileId. */
 async function uploadFile(file: File, signal?: AbortSignal, onProgress?: UploadProgress): Promise<string> {
   const known = uploadedFiles.get(file);
   if (known) return known;
   const intent = await serverApi.post<{ fileId: string }>(
     '/uploads',
-    { name: file.name, sizeBytes: file.size, ...(await uploadProof(signal)) },
+    { name: file.name, sizeBytes: file.size },
     signal
   );
   try {

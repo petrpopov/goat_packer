@@ -1,6 +1,6 @@
 import type { LoginStep } from './routes';
 
-/** Бэкенд требует пароль 12–72 символа (те же лимиты, что были в AccountPage). */
+/** Бэкенд требует пароль от 12 символов, не больше 72 байт UTF-8. */
 export const PASSWORD_MIN = 12;
 export const PASSWORD_MAX = 72;
 
@@ -8,18 +8,9 @@ export interface AuthFields {
   login?: string;
   password?: string;
   token?: string;
-  /** Поле-заготовка регистрации: бэкенд email пока не принимает, не отправляется. */
-  email?: string;
 }
 
-/**
- * Запрос к /api/v2/auth/* для шага формы. null — заготовка без сервера: письма для сброса
- * пароля пока не отправляются, экран «Проверьте почту» показывается без запроса.
- */
-export function authRequest(
-  step: LoginStep,
-  fields: AuthFields
-): { path: string; body: Record<string, string> } | null {
+export function authRequest(step: LoginStep, fields: AuthFields): { path: string; body: Record<string, string> } {
   const password = fields.password ?? '';
   switch (step) {
     case 'signin':
@@ -28,7 +19,17 @@ export function authRequest(
       return { path: '/auth/register', body: { login: (fields.login ?? '').trim(), password } };
     case 'code':
       return { path: '/auth/reset', body: { token: (fields.token ?? '').trim(), password } };
-    default:
-      return null;
+  }
+}
+
+/** Очистить ключи общих ссылок этой вкладки и уведомить соседние о смене пользователя. */
+export const ACCOUNT_CHANGE = 'goat.accountChanged';
+export function accountChanged() {
+  // Private mode may deny writes. A successful login/logout must still finish in this tab.
+  try {
+    for (const key of Object.keys(sessionStorage)) if (key.startsWith('access:')) sessionStorage.removeItem(key);
+    localStorage.setItem(ACCOUNT_CHANGE, String(Date.now()));
+  } catch {
+    /* session is checked on focus */
   }
 }

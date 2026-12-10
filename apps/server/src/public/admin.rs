@@ -31,7 +31,7 @@ impl Change {
         Ok(v)
     }
 }
-async fn compute(State(s): State<S>, Query(q): Query<Filter>) -> Result<Data> {
+async fn compute(_: Actor, State(s): State<S>, Query(q): Query<Filter>) -> Result<Data> {
     let precision = if q.precision.is_empty() {
         "precise"
     } else {

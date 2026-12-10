@@ -87,7 +87,7 @@ export default function ComputePlaceField({ state, disabled }: { state: ComputeP
       {state.measuring && (
         <span className="place-measuring">
           <span className="spinner" aria-hidden="true" />
-          Меряю скорость этого компьютера… (пара секунд, один раз)
+          Проверяем скорость этого компьютера…
         </span>
       )}
       {state.estimate.close && state.blocker === null && (
@@ -131,9 +131,7 @@ export default function ComputePlaceField({ state, disabled }: { state: ComputeP
             </tbody>
           </table>
           <p>
-            Число ядер не говорит о скорости: часть расчёта не параллелится, а в браузере тот же код в 1,4–1,7 раза
-            медленнее, чем на сервере. Поэтому оба считают один и тот же короткий тест, и оценка берётся из него. Оценка
-            приблизительная.{' '}
+            Браузер и сервер выполняют один и тот же тест. По его результатам и длине очереди оцениваем, сколько придётся ждать.{' '}
             <button type="button" className="link-btn" onClick={state.remeasure} disabled={state.measuring}>
               Перемерить
             </button>

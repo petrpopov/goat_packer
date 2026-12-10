@@ -133,15 +133,11 @@ async fn create(
         let (active,daily):(i64,i64)=sqlx::query_as("select count(*) filter(where status in ('QUEUED','LOST','RETRY_WAIT','RUNNING','FINALIZING')),count(*)
          filter(where created_at>now()-interval '1 day') from queue_jobs
          where owner_id=$1").bind(&a.id).fetch_one(&mut *tx).await?;
-        let guest = a.kind == "GUEST";
-        if active >= if guest { 2 } else { 4 } || daily >= if guest { 4 } else { 10 } {
+        if active >= 4 || daily >= 10 {
             return Err(Error::quota("Достигнут лимит задач"));
         }
     }
-    for (owner, limit) in [
-        ("GLOBAL", s.cfg.global_seconds),
-        (&a.id, if a.kind == "GUEST" { 3600 } else { 10800 }),
-    ] {
+    for (owner, limit) in [("GLOBAL", s.cfg.global_seconds), (&a.id, 10800)] {
         let used: i64 = sqlx::query_scalar(
             "insert into compute_budgets(owner_id,day,reserved_seconds) values($1,$2,$3)
          on conflict(owner_id,day) do update set
@@ -393,12 +389,12 @@ pub(super) fn routes() -> Router<S> {
     Router::new()
         .route(
             "/profiles",
-            get(|State(s): State<S>| async move { Json(s.catalog.list()) }),
+            get(|_: Actor, State(s): State<S>| async move { Json(s.catalog.list()) }),
         )
         .route(
             "/profiles/{id}/packer-profile",
             get(
-                |State(s): State<S>, Path(id): Path<String>, Query(q): Query<Filter>| async move {
+                |_: Actor, State(s): State<S>, Path(id): Path<String>, Query(q): Query<Filter>| async move {
                     let mut p = s.catalog.get(&id)?;
                     if let Some(k) = q.slicer.filter(|v| !v.is_empty()) {
                         catalog::select(&mut p, &k)?;

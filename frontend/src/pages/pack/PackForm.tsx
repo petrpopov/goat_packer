@@ -8,7 +8,7 @@ import PrinterPicker, { CUSTOM_PRINTER } from '@/components/PrinterPicker';
 import type { useAmsCorrection } from '@/hooks/useAmsCorrection';
 import { formatBytes } from '@/utils/format';
 import { inRange, LIMITS, rangeHint, type NozzleCleanMode } from '@/utils/forms';
-import { slicerLabel } from '@/utils/printers';
+import { parseCustomBed, slicerLabel } from '@/utils/printers';
 import CustomBedFields from './CustomBedFields';
 import { DEFAULT_TOWER_WIDTH_MM, towerWidthValid, type PackFormValues, type PackRequestParts } from './packFormValues';
 import { PACK_FORM_ID } from './PackStatusStrip';
@@ -30,8 +30,9 @@ interface PackFormProps {
   locked: boolean;
   /** Открыта задача (не черновик). */
   viewing: boolean;
-  /** Принтер задачи, открытой по ссылке (вместо выбора); undefined — черновик или своя задача. */
-  jobPrinterName?: string;
+  /** Принтер и тип стола открытой задачи или, на /pack, черновика. */
+  profile: PrinterProfile | null;
+  custom: boolean;
   /** Файл черновика ещё читается в воркере. */
   parsing: boolean;
   selection: PrinterSelection;
@@ -52,8 +53,8 @@ interface PackFormProps {
 
 /** Левая колонка упаковки: файл, принтер, раскладка, чистка, окно печати, дополнительное. */
 export default function PackForm(props: PackFormProps) {
-  const { values, update, busy, viewing, selection, parts } = props;
-  const nozzleCleanAvailable = selection.selectedProfile === null || selection.selectedProfile.supportsNozzleClean;
+  const { values, update, busy, viewing, selection, profile, custom, parts } = props;
+  const nozzleCleanAvailable = profile === null || profile.supportsNozzleClean;
   return (
     <form id={PACK_FORM_ID} className="form-col" onSubmit={props.onSubmit}>
       <FileDrop file={props.shownFile} onFileChange={props.onFileChange} disabled={busy} allowStl />
@@ -71,12 +72,12 @@ export default function PackForm(props: PackFormProps) {
             disabled={busy}
           />
         ) : null}
-        {selection.custom ? (
+        {custom ? (
           <CustomBedFields
             bed={values.bed}
             onChange={(bed) => update('bed', bed)}
-            parsed={selection.customBed}
-            projectBed={selection.projectBed}
+            parsed={parseCustomBed(values.bed)}
+            projectBed={viewing ? null : selection.projectBed}
             disabled={busy}
           />
         ) : null}
@@ -194,8 +195,8 @@ export default function PackForm(props: PackFormProps) {
             values={values}
             update={update}
             supportInvalid={parts.supportInvalid}
-            custom={selection.custom}
-            profile={selection.selectedProfile}
+            custom={custom}
+            profile={profile}
             disabled={busy}
           />
         </details>
@@ -244,16 +245,16 @@ function FileProgress({
  * 3MF известного принтера — выбор заблокирован (сервер примет только его), неизвестного — только
  * свой стол; STL и «до файла» — любой принтер каталога. Не Field: label-обёртка уводила бы клик по опции в поле.
  */
-function PrinterField({ selection, profiles, profilesLoading, onPick, busy, viewing, jobPrinterName }: PackFormProps) {
+function PrinterField({ selection, profiles, profilesLoading, onPick, busy, viewing, profile }: PackFormProps) {
   const { choice } = selection;
   return (
     <div className="field">
       <label className="field-label" htmlFor="pack-printer">
         Принтер
       </label>
-      {jobPrinterName !== undefined ? (
+      {viewing ? (
         <output id="pack-printer" className="input">
-          {jobPrinterName}
+          {profile?.name ?? 'Принтер задачи'}
         </output>
       ) : (
         <PrinterPicker

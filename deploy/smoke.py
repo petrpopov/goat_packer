@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Real HTTP/S3/native pack+schedule check. Uses repository fixture, no external user files.
-Creates guest tasks and deletes them after success; does not touch existing jobs or volumes.
+Creates tasks under the supplied test account and deletes them after success; does not touch existing jobs or volumes.
 """
-import argparse, hashlib, http.cookiejar, json, pathlib, time, urllib.parse, urllib.request, urllib.error, uuid
+import argparse, os, http.cookiejar, json, pathlib, time, urllib.parse, urllib.request, urllib.error, uuid
 
 class Client:
     def __init__(self, origin, public_origin=None, files_via=None):
@@ -10,7 +10,7 @@ class Client:
         self.origin=origin.rstrip('/');self.public=(public_origin or origin).rstrip('/');self.files_via=files_via
         self.jar=http.cookiejar.CookieJar()
         self.http=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(self.jar))
-        self.call('GET','/auth/csrf');self.call('POST','/auth/guest')
+        self.call('GET','/auth/csrf')
     def call(self, method, path, data=None, headers=None):
         h={'Origin':self.public}
         if method not in ('GET','HEAD'):
@@ -28,10 +28,8 @@ class Client:
             return json.loads(body) if body else None
         except urllib.error.HTTPError as e:raise RuntimeError(f'{method} {path}: HTTP{e.code} {e.read().decode()[:500]}') from e
     def upload(self, path):
-        c=self.call('POST','/challenges');nonce=0
-        while int.from_bytes(hashlib.sha256(f'{c["id"]}:{c["salt"]}:{nonce}'.encode()).digest(),'big') >= 1 << (256-c['difficulty']):nonce+=1
         data=path.read_bytes()
-        u=self.call('POST','/uploads',{'name':path.name,'sizeBytes':len(data),'challengeId':c['id'],'nonce':str(nonce)})
+        u=self.call('POST','/uploads',{'name':path.name,'sizeBytes':len(data)})
         return self.call('PUT',f'/uploads/{u["fileId"]}/content',data)
     def job(self, body):return self.call('POST','/jobs',body,{'Idempotency-Key':str(uuid.uuid4())})
     def wait(self, id, timeout):
@@ -64,6 +62,7 @@ def main():
     p.add_argument('--public-origin');p.add_argument('--files-via')
     p.add_argument('--pack-only',action='store_true');p.add_argument('--keep',action='store_true',help='retain completed tasks for UI inspection')
     args=p.parse_args();client=Client(args.url,args.public_origin,args.files_via)
+    client.call('POST','/auth/login', {'login':os.environ['SMOKE_LOGIN'], 'password':os.environ['SMOKE_PASSWORD']})
     file=client.upload(pathlib.Path(__file__).resolve().parents[1]/'tests/fixtures/native-p1s.3mf')
     created=client.job({'kind':'PACK','fileId':file['fileId'],'profileId':file['profileId'],'attempts':50,'resolution':0.5})
     print('Created pack',created['jobId'],flush=True)
@@ -78,6 +77,6 @@ def main():
     if not args.keep:
         for id in reversed(ids):client.call('DELETE',f'/jobs/{id}')
         client.call('DELETE',f'/uploads/{file["fileId"]}')
-    print('PASS: guest/CSRF/PoW/upload/queue/native/S3/debug',flush=True)
+    print('PASS: account/CSRF/upload/queue/native/S3/debug',flush=True)
 
 if __name__=='__main__':main()

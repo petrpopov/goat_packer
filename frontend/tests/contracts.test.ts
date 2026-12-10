@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from 'bun:test';
-import { api, ApiError } from '../src/api/http';
+import { api, ApiError, serverApi } from '../src/api/http';
 import { detectProfile, deleteJob } from '../src/api/services';
 import {
   buildNozzleClean,
@@ -146,6 +146,12 @@ describe('HTTP contracts', () => {
       return new Response(null, { status: 204 });
     }) as typeof fetch;
     await deleteJob('a/b');
+  });
+  test('a missing account API is a service error, while a taken login keeps its validation message', async () => {
+    globalThis.fetch = (async () => new Response(null, { status: 404 })) as typeof fetch;
+    await expect(serverApi.get('/auth/csrf')).rejects.toThrow('Сервис аккаунтов недоступен');
+    globalThis.fetch = (async () => Response.json({ message: 'Имя занято' }, { status: 409 })) as typeof fetch;
+    await expect(serverApi.post('/auth/register', {})).rejects.toThrow('Имя занято');
   });
   test('non-JSON proxy failures have a useful HTTP error', async () => {
     globalThis.fetch = (async () => new Response('proxy error', { status: 502 })) as typeof fetch;
