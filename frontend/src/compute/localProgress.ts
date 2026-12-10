@@ -17,6 +17,7 @@ interface StageBand {
 const BANDS: Record<string, StageBand> = {
   modelling: { start: 1, end: 15, defaultSeconds: 30 },
   packing: { start: 15, end: 24, defaultSeconds: 60 },
+  estimating: { start: 24, end: 30, defaultSeconds: 2 },
   assembling: { start: 30, end: 33, defaultSeconds: 10 },
   writing: { start: 95, end: 99, defaultSeconds: 10 },
 };
@@ -203,6 +204,8 @@ export class LocalProgress {
         return `Модель поддержек${sub}`;
       case 'packing':
         return `Раскладка объектов${sub}`;
+      case 'estimating':
+        return `Оценка времени печати${sub}`;
       case 'assembling':
         return `Сборка проекта${this.objects ? ` (${objectsText(this.objects)})` : ''}`;
       case 'writing':

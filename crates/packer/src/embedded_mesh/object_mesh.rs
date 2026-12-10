@@ -145,38 +145,96 @@ pub fn sin_cos_degrees(degrees: f64) -> (f64, f64) {
 /// Reads the first build item's object with every volume (normal, negative, modifier,
 /// enforcer, blocker), its full transform and its paint, in the object frame.
 pub fn load_object_mesh(source_3mf: &Path) -> io::Result<ObjectMesh> {
-    let mut archive = ZipArchive::new(File::open(source_3mf)?).map_err(|error| {
-        invalid_data(format!(
-            "{source_3mf:?} is not a readable 3MF archive: {error}"
-        ))
-    })?;
-    let core_text = zip_entry_text(&mut archive, CORE_MODEL_ENTRY)?;
-    let mut files = BTreeMap::new();
-    files.insert(
-        CORE_MODEL_ENTRY.to_owned(),
-        parse_model_file(&core_text, CORE_MODEL_ENTRY)?,
-    );
-    let item = files[CORE_MODEL_ENTRY]
-        .items
-        .first()
-        .cloned()
-        .ok_or_else(|| invalid_data("3MF build has no item"))?;
-    let config = zip_entry_text(&mut archive, MODEL_SETTINGS_ENTRY).ok();
-    let kinds = part_kinds(config.as_deref(), item.object_id)?;
-    let mut collector = PartCollector {
-        archive: &mut archive,
-        files,
-        kinds,
-        parts: Vec::new(),
-    };
-    collector.object(CORE_MODEL_ENTRY, item.object_id, &item.transform, None, 0)?;
-    ObjectMesh::from_plate_parts(collector.parts).map_err(invalid_data)
+    ProjectMeshes::open(source_3mf)?.mesh(0)
+}
+
+/// Keep shared production-extension parts parsed once when walking a whole packed plate.
+/// The key excludes only the build item's translation. Distinct inline meshes, scales,
+/// orientations, component transforms and negative/modifier volumes must not alias.
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct ShapeKey {
+    linear: [[u64; 3]; 3],
+    inline: Option<u32>,
+    components: Vec<(Option<String>, u32, [[u64; 3]; 4])>,
+    kinds: PartKinds,
+}
+
+pub(crate) struct ProjectMeshes {
+    archive: ZipArchive<File>,
+    files: BTreeMap<String, ModelFile>,
+    config: Option<String>,
+}
+
+impl ProjectMeshes {
+    pub fn open(path: &Path) -> io::Result<Self> {
+        let mut archive =
+            ZipArchive::new(File::open(path)?).map_err(|e| invalid_data(e.to_string()))?;
+        let core = parse_model_file(
+            &zip_entry_text(&mut archive, CORE_MODEL_ENTRY)?,
+            CORE_MODEL_ENTRY,
+        )?;
+        let config = zip_entry_text(&mut archive, MODEL_SETTINGS_ENTRY).ok();
+        Ok(Self {
+            archive,
+            files: BTreeMap::from([(CORE_MODEL_ENTRY.into(), core)]),
+            config,
+        })
+    }
+
+    pub fn len(&self) -> usize {
+        self.files[CORE_MODEL_ENTRY].items.len()
+    }
+
+    pub fn item(&self, index: usize) -> io::Result<(u32, Matrix)> {
+        let item = self.files[CORE_MODEL_ENTRY]
+            .items
+            .get(index)
+            .ok_or_else(|| invalid_data("3MF build has no item"))?;
+        Ok((item.object_id, item.transform))
+    }
+
+    pub fn shape_key(&self, index: usize) -> io::Result<ShapeKey> {
+        let (id, m) = self.item(index)?;
+        let object = self.files[CORE_MODEL_ENTRY]
+            .objects
+            .get(&id)
+            .ok_or_else(|| invalid_data("missing build item resource"))?;
+        Ok(ShapeKey {
+            linear: [m[0], m[1], m[2]].map(|r| r.map(f64::to_bits)),
+            inline: object.mesh.as_ref().map(|_| id),
+            components: object
+                .components
+                .iter()
+                .map(|c| {
+                    (
+                        c.path.clone(),
+                        c.object_id,
+                        c.transform.map(|r| r.map(f64::to_bits)),
+                    )
+                })
+                .collect(),
+            kinds: part_kinds(self.config.as_deref(), id)?,
+        })
+    }
+
+    pub fn mesh(&mut self, index: usize) -> io::Result<ObjectMesh> {
+        let (id, transform) = self.item(index)?;
+        let kinds = part_kinds(self.config.as_deref(), id)?;
+        let mut collector = PartCollector {
+            archive: &mut self.archive,
+            files: &mut self.files,
+            kinds,
+            parts: Vec::new(),
+        };
+        collector.object(CORE_MODEL_ENTRY, id, &transform, None, 0)?;
+        ObjectMesh::from_plate_parts(collector.parts).map_err(invalid_data)
+    }
 }
 
 /// Walks the component tree of the build item, loading model parts on first use.
 struct PartCollector<'a> {
     archive: &'a mut ZipArchive<File>,
-    files: BTreeMap<String, ModelFile>,
+    files: &'a mut BTreeMap<String, ModelFile>,
     kinds: PartKinds,
     parts: Vec<Part>,
 }

@@ -11,10 +11,10 @@
 //! across machines.
 
 pub(crate) mod area;
-mod chain;
+pub(crate) mod chain;
 pub(crate) mod hull;
 mod offset;
-mod plane;
+pub(crate) mod plane;
 mod print;
 mod section;
 mod slab;

@@ -41,4 +41,5 @@ pub use print::{
 };
 pub use schedule::{LayerGrid, ToolLayer, ToolSchedule, tool_schedule};
 pub use settings::{Ramming, TowerSettings};
+pub(crate) use sources::PlateFilaments;
 pub use sources::{FilamentSources, LayerRange, read_filament_sources};

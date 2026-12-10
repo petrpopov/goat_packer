@@ -37,7 +37,7 @@ pub fn plane_segments(part: &Part, z: f64) -> Vec<Segment> {
     segments
 }
 
-fn triangle_segment(part: &Part, triangle: &[u32; 3], z: f64) -> Option<Segment> {
+pub(crate) fn triangle_segment(part: &Part, triangle: &[u32; 3], z: f64) -> Option<Segment> {
     let corners = triangle.map(|index| part.vertices[index as usize]);
     let above = corners.map(|corner| corner[2] >= z);
     if above.iter().all(|&flag| flag) || above.iter().all(|&flag| !flag) {

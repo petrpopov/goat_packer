@@ -1,13 +1,13 @@
 //! The `time` block of the report: the plate's corrected time, or — with a time window — the
-//! search for the prefix of the plate that fits it. The window needs the slicer's estimates,
-//! so it always verifies (a window ignores the lack of `--verify`).
+//! search for the prefix of the plate that fits it. Web/model windows use geometry;
+//! an explicit CLI `--verify` uses slice measurements instead.
 
 use goat_packer::{
     PrintPlacement, Rect,
     plate_centre::{loops_bounds, smallest_containing_zone, union_rect},
-    progress::{LayoutSource, Stage},
     print_time::TimeSample,
     progress,
+    progress::{LayoutSource, Stage},
 };
 
 use crate::AppResult;
@@ -39,6 +39,7 @@ fn single_plate_report(run: &PlateRun, verified: &Verified) -> Option<TimeReport
                 &job.correction,
             );
             Some(TimeReport {
+                source: "slice",
                 window_hours: None,
                 margin_pct: job.args.time.margin_pct,
                 real_change_s: job.correction.real_change_s,
@@ -97,6 +98,7 @@ fn window_report(
         }
     };
     Ok(TimeReport {
+        source: "slice",
         window_hours: job.args.time.window_hours,
         margin_pct: job.args.time.margin_pct,
         real_change_s: job.correction.real_change_s,
@@ -153,17 +155,76 @@ pub fn heat_zone(run: &PlateRun) -> Option<String> {
     let (state, profile) = (&run.state, &run.job.profile);
     let object_boxes = state.placements.iter().filter_map(|placement| {
         let print = &state.plan.prints[placement.print];
-        let loops: Vec<_> = print.silhouette.iter().chain(&print.support_base).cloned().collect();
+        let loops: Vec<_> = print
+            .silhouette
+            .iter()
+            .chain(&print.support_base)
+            .cloned()
+            .collect();
         let bounds = loops_bounds(&loops)?;
         Some(bounds.translated(placement.x_mm, placement.y_mm))
     });
     let bbox: Rect = object_boxes
         .chain(tower_rect(&state.plan, state.tower_anchor))
         .reduce(union_rect)?;
-    let zone = smallest_containing_zone(&profile.heat_zones, bbox)?.name.clone();
+    let zone = smallest_containing_zone(&profile.heat_zones, bbox)?
+        .name
+        .clone();
     println!(
         "heat zone: {zone} (objects + tower x [{:.1}, {:.1}], y [{:.1}, {:.1}])",
         bbox.min_x, bbox.max_x, bbox.min_y, bbox.max_y
     );
     Some(zone)
+}
+
+/// Select a validated prefix before building anything. All samples are predictions; keeping
+/// them (including the full count) makes the choice reproducible and explains a binding window.
+pub fn forecast_window(run: &mut PlateRun, window: f64) -> AppResult<TimeReport> {
+    use goat_packer::{
+        print_forecast::{ObjectTiming, PlateTiming},
+        tower_model::read_filament_sources,
+    };
+    let job = run.job;
+    progress::stage(
+        Stage::Estimating,
+        "Подбор количества по расчётному времени",
+        None,
+        None,
+    );
+    let timing = ObjectTiming::of(
+        &job.mesh,
+        &read_filament_sources(&job.args.source_3mf)?,
+        &job.settings,
+        job.build,
+    )?;
+    let mut plate = PlateTiming::new(&job.settings, job.build, job.slicer_change_s);
+    let mut samples = Vec::new();
+    for (i, p) in run.state.placements.iter().enumerate() {
+        let estimate = plate.append(&timing, [p.x_mm, p.y_mm])?;
+        samples.push(time_sample(
+            i + 1,
+            &estimate,
+            job.slicer_change_s,
+            &job.correction,
+        ));
+    }
+    let first = samples.first().ok_or("empty layout")?;
+    let chosen = samples
+        .iter()
+        .rev()
+        .find(|s| s.corrected_s <= window)
+        .copied()
+        .ok_or_else(|| crate::pack::time_window::even_one_exceeds(first.corrected_s, window))?;
+    run.state.placements.truncate(chosen.count);
+    Ok(TimeReport {
+        source: "model",
+        window_hours: job.args.time.window_hours,
+        margin_pct: job.args.time.margin_pct,
+        real_change_s: job.correction.real_change_s,
+        slicer_change_s: job.slicer_change_s,
+        prep_s: job.correction.prep_s,
+        samples,
+        chosen_count: chosen.count,
+        corrected_s: chosen.corrected_s,
+    })
 }

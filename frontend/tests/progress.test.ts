@@ -253,3 +253,10 @@ describe('stepped stages (probe runs, gap variants, grid levels)', () => {
     ]);
   });
 });
+
+test('native schedule has exactly two steps and never promises a slice', () => {
+  const planned = ['estimating', 'scheduling'];
+  const start = stripStage(stage({ id: 'estimating', visited: ['estimating'], planned }));
+  const end = stripStage(stage({ id: 'scheduling', visited: planned, planned }));
+  expect([start.step, start.steps, end.step, end.steps]).toEqual([1, 2, 2, 2]);
+});

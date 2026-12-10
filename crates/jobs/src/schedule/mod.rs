@@ -1,5 +1,5 @@
-//! Plans a 24-hour production cycle for one or more printers from a packed 3MF: benchmarks
-//! batch sizes with the slicer, then picks the day/night job sequence that prints the most.
+//! Plans a 24-hour production cycle for one or more printers from a packed 3MF: forecasts
+//! batch sizes from the geometry (or measures them in explicit offline CLI modes), then picks the day/night job sequence that prints the most.
 //!
 //! Modules: `args` (command line), `bench` (slicing and timing batches), `report` (schedule,
 //! sensitivity table, output files).
@@ -8,36 +8,60 @@ pub mod args;
 mod bench;
 mod report;
 
-use std::{fs, path::Path};
 use crate::AppResult;
+use std::{fs, path::Path};
 
 use goat_packer::{
     print_time::slicer_change_seconds,
+    progress::{self, Stage},
     scheduler::{build_schedule_plates_3mf, object_count_3mf, plate_count_3mf},
 };
 
-pub use args::{Args, PrinterInput, BenchMode};
-pub use report::{PlannerReport, clock_label};
+pub use args::{Args, BenchMode, PrinterInput};
 use bench::{
     BenchTarget, BenchmarkRecord, ChangeCorrection, apply_change_correction, benchmark_printer,
     reused_rows_lack_change_counts, sha256_file, slugify,
 };
+pub use report::{PlannerReport, clock_label};
 use report::{
-    analyze_printer, build_sensitivity, plate_specs_for_schedule, print_summary,
-    standard_config, write_schedule_csv,
+    analyze_printer, build_sensitivity, plate_specs_for_schedule, print_summary, standard_config,
+    write_schedule_csv,
 };
 
 /// Run the planner in private scratch space. Only an actual slice starts a child process.
 pub fn run(args: Args, scratch: Option<&Path>) -> AppResult<PlannerReport> {
-    let work_dir_guard = match scratch { Some(path) => tempfile::tempdir_in(path)?, None => tempfile::tempdir()? };
+    let native = args.bench_mode == BenchMode::Model && !args.reuse_benchmarks;
+    if native {
+        progress::plan(&[Stage::Estimating, Stage::Scheduling]);
+        progress::stage(
+            Stage::Estimating,
+            "Оценка времени и расхода партий",
+            None,
+            None,
+        );
+    }
     let counts = source_object_counts(&args)?;
     let changes = change_corrections(&args)?;
     let benchmarks = if args.reuse_benchmarks {
         reused_benchmarks(&args, &changes)?
+    } else if native {
+        model_rows(&args, &counts, &changes)?
     } else {
+        let work_dir_guard = match scratch {
+            Some(path) => tempfile::tempdir_in(path)?,
+            None => tempfile::tempdir()?,
+        };
         run_benchmarks(&args, &counts, &changes, work_dir_guard.path())?
     };
 
+    if native {
+        progress::stage(
+            Stage::Scheduling,
+            "Расписание и файлы для печати",
+            None,
+            None,
+        );
+    }
     let config = standard_config(args.turnaround_minutes, &args);
     let printers_out = args
         .printers
@@ -186,4 +210,43 @@ fn source_project_settings(source: &Path) -> AppResult<serde_json::Value> {
     Ok(serde_json::Value::Object(
         goat_packer::orca_project::project_settings(source)?,
     ))
+}
+
+fn model_rows(
+    args: &Args,
+    counts: &[usize],
+    changes: &[ChangeCorrection],
+) -> AppResult<Vec<BenchmarkRecord>> {
+    use goat_packer::{first_layer::ProjectSettings, print_forecast::project_prefixes};
+    let mut records = vec![];
+    for ((p, &count), &change) in args.printers.iter().zip(counts).zip(changes) {
+        let settings = ProjectSettings::from_json(&source_project_settings(&p.source)?);
+        let build = crate::target_build(&p.source, &p.profile);
+        let hash = sha256_file(&p.source)?;
+        let estimates = project_prefixes(&p.source, &settings, build, change.slicer_change_s)?;
+        if estimates.len() != count {
+            return Err("build item count differs from the packed plate".into());
+        }
+        for e in estimates {
+            let mut r = BenchmarkRecord {
+                printer: p.profile.printer_name.clone(),
+                batch_size: e.object_count,
+                model_seconds: e.model_seconds,
+                slicer_total_seconds: e.slicer_total_seconds,
+                preparation_seconds: p.preparation_minutes * 60,
+                job_seconds: 0,
+                filament_grams: e.filament_grams,
+                units_per_job_hour: 0.,
+                source_3mf: p.source.display().to_string(),
+                source_sha256: hash.clone(),
+                slicer: String::new(),
+                origin: bench::BenchmarkOrigin::Model,
+                filament_changes: e.filament_changes,
+                change_correction_seconds: 0,
+            };
+            apply_change_correction(&mut r, change);
+            records.push(r);
+        }
+    }
+    Ok(records)
 }

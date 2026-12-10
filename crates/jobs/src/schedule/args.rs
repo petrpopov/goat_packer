@@ -46,7 +46,9 @@ impl PrinterInput {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BenchMode {
-    /// Slice only a sample of batch sizes and interpolate the rest (default).
+    /// Estimate every prefix from its geometry without running a slicer (default).
+    Model,
+    /// Slice only a sample of batch sizes and interpolate the rest.
     Adaptive,
     /// Slice every size from 1 to N — the original behaviour, kept for validating interpolation.
     Full,
@@ -158,7 +160,7 @@ pub fn parse_args_from(mut args: impl Iterator<Item = String>) -> AppResult<Args
     let mut day_start = DEFAULT_DAY_START_HOURS * SECONDS_PER_HOUR;
     let mut night_start = DEFAULT_NIGHT_START_HOURS * SECONDS_PER_HOUR;
     let mut horizon_end = DEFAULT_HORIZON_END_HOURS * SECONDS_PER_HOUR;
-    let mut bench_mode = BenchMode::Adaptive;
+    let mut bench_mode = BenchMode::Model;
     let mut reuse_benchmarks = false;
     let mut ams_correction = false;
     while let Some(option) = args.next() {
@@ -184,10 +186,11 @@ pub fn parse_args_from(mut args: impl Iterator<Item = String>) -> AppResult<Args
             "--horizon-end" => horizon_end = parse_hhmm(&value)?,
             "--bench-mode" => {
                 bench_mode = match value.as_str() {
+                    "model" => BenchMode::Model,
                     "adaptive" => BenchMode::Adaptive,
                     "full" => BenchMode::Full,
                     other => {
-                        return Err(format!("unknown --bench-mode: {other} (adaptive|full)").into());
+                        return Err(format!("unknown --bench-mode: {other} (model|adaptive|full)").into());
                     }
                 }
             }

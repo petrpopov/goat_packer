@@ -87,7 +87,7 @@ impl Default for JobRequest {
             horizon_end: "34:00".into(),
             prep_min: 10,
             turnaround_min: 10,
-            bench_mode: "adaptive".into(),
+            bench_mode: "model".into(),
             variant: "normal".into(),
             slicer: None,
         }
@@ -104,7 +104,7 @@ impl JobRequest {
         if !matches!(r.layout.as_str(), "dense" | "grid" | "search")
             || !matches!(r.precision.as_str(), "fast" | "precise")
             || !matches!(r.variant.as_str(), "normal" | "perfectionist")
-            || !matches!(r.bench_mode.as_str(), "adaptive" | "full")
+            || !matches!(r.bench_mode.as_str(), "model" | "adaptive" | "full")
             || !(1..=1_000_000).contains(&r.attempts)
         {
             return Err(Error::bad("Некорректный режим расчёта"));

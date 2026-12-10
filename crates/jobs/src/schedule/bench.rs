@@ -45,6 +45,7 @@ pub struct ChangeCorrection {
 pub enum BenchmarkOrigin {
     Measured,
     Interpolated,
+    Model,
 }
 
 fn measured_origin() -> BenchmarkOrigin {
@@ -64,7 +65,7 @@ pub struct BenchmarkRecord {
     pub source_3mf: String,
     pub source_sha256: String,
     pub slicer: String,
-    /// Whether this row came from a real slice or from interpolation between two real slices.
+    /// Whether a row is a mesh forecast, a real slice, or an interpolation between slices.
     /// Absent in reports written before adaptive benchmarking existed; those rows are all
     /// measured, which is what the default encodes.
     #[serde(default = "measured_origin")]
@@ -112,6 +113,7 @@ pub fn benchmark_printer(
     work_dir: &Path,
 ) -> AppResult<Vec<BenchmarkRecord>> {
     match bench_mode {
+        BenchMode::Model => Err("model rows do not use the slice benchmark".into()),
         BenchMode::Full => {
             let mut records = Vec::new();
             for count in 1..=target.max_count {

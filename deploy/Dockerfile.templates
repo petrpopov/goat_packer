@@ -1,0 +1,30 @@
+# syntax=docker/dockerfile:1
+# Publish data; the seed export uses pinned vendor software only in these build stages.
+ARG BAMBU_BASE
+ARG ORCA_BASE
+FROM rust:1.94.0-bookworm AS build
+WORKDIR /build
+COPY Cargo.* ./
+COPY apps ./apps
+COPY crates ./crates
+ENV CARGO_BUILD_JOBS=3
+RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/build/target \
+    cargo build --locked --release -p goat-cli --bin stl_templates && cp target/release/stl_templates /usr/local/bin/
+
+FROM ${BAMBU_BASE} AS bambu
+COPY --from=build /usr/local/bin/stl_templates /usr/local/bin/
+COPY profiles /catalog
+WORKDIR /tmp
+ENV HOME=/tmp/template-home
+RUN mkdir -p "$HOME" && stl_templates bambu /catalog /opt/slicer/resources/profiles /usr/local/bin/slicer /tmp/templates
+
+FROM ${ORCA_BASE} AS orca
+COPY --from=build /usr/local/bin/stl_templates /usr/local/bin/
+COPY profiles /catalog
+WORKDIR /tmp
+ENV HOME=/tmp/template-home
+RUN mkdir -p "$HOME" && stl_templates orca /catalog /opt/slicer/resources/profiles /usr/local/bin/slicer /tmp/templates
+
+FROM scratch
+COPY --from=orca /tmp/templates /orca
+COPY --from=bambu /tmp/templates /bambu

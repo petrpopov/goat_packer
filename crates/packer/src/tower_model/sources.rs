@@ -84,22 +84,40 @@ pub fn read_filament_sources(source_3mf: &Path) -> io::Result<FilamentSources> {
     let core = entry_text(&mut archive, CORE_MODEL_ENTRY)?
         .ok_or_else(|| invalid("3MF has no 3D/3dmodel.model"))?;
     let object_id = first_item_object(&core)?;
-    let settings = entry_text(&mut archive, MODEL_SETTINGS_ENTRY)?;
-    let (object_filament, part_filaments, object_index) = match &settings {
-        Some(text) => object_extruders(text, object_id)?,
-        None => (1, BTreeMap::new(), 1),
-    };
-    let layer_ranges = match entry_text(&mut archive, LAYER_RANGES_ENTRY)? {
-        Some(text) => layer_ranges(&text, object_index)?,
-        None => Vec::new(),
-    };
-    let variable_layer_height = archive.by_name(LAYER_HEIGHT_PROFILE_ENTRY).is_ok();
-    Ok(FilamentSources {
-        object_filament,
-        part_filaments,
-        layer_ranges,
-        variable_layer_height,
-    })
+    PlateFilaments::read(&mut archive)?.for_object(object_id)
+}
+
+pub(crate) struct PlateFilaments {
+    config: Option<String>,
+    ranges: Option<String>,
+    variable: bool,
+}
+impl PlateFilaments {
+    pub fn open(path: &Path) -> io::Result<Self> {
+        Self::read(&mut ZipArchive::new(File::open(path)?)?)
+    }
+    fn read(archive: &mut ZipArchive<File>) -> io::Result<Self> {
+        Ok(Self {
+            config: entry_text(archive, MODEL_SETTINGS_ENTRY)?,
+            ranges: entry_text(archive, LAYER_RANGES_ENTRY)?,
+            variable: archive.by_name(LAYER_HEIGHT_PROFILE_ENTRY).is_ok(),
+        })
+    }
+    pub fn for_object(&self, id: u32) -> io::Result<FilamentSources> {
+        let (object_filament, part_filaments, index) = match &self.config {
+            Some(config) => object_extruders(config, id)?,
+            None => (1, BTreeMap::new(), 1),
+        };
+        Ok(FilamentSources {
+            object_filament,
+            part_filaments,
+            layer_ranges: match &self.ranges {
+                Some(ranges) => layer_ranges(ranges, index)?,
+                None => vec![],
+            },
+            variable_layer_height: self.variable,
+        })
+    }
 }
 
 fn entry_text(archive: &mut ZipArchive<File>, name: &str) -> io::Result<Option<String>> {

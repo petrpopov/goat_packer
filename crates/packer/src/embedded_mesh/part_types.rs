@@ -50,7 +50,7 @@ impl PartKind {
 
 /// The part kinds of one object: by component object id, and by triangle range for the
 /// single-mesh layout.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) struct PartKinds {
     pub by_id: BTreeMap<u32, PartKind>,
     /// `(first_triangle, last_triangle, kind)`, inclusive, in config order.

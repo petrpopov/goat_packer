@@ -71,6 +71,8 @@ describe('localPackArgs', () => {
       '0.7',
       '--attempts',
       '16000',
+      '--support-source',
+      'model',
       '--edge-margin',
       '4',
       '--layout',
@@ -179,4 +181,14 @@ test('packInfo reads the report like JobReportParser.parsePack', () => {
     precision: 'precise',
   });
   expect(packInfo(strToU8('{}'), 'p1s', 0.7)).toBeNull();
+});
+
+test('browser windows use the strict model and preserve the time report', () => {
+  const form = new FormData();
+  for (const [k,v] of Object.entries({timeWindowHours:'12',timeMarginPct:'8',amsCorrection:'true',changeSeconds:'92'})) form.set(k,v);
+  const args=localPackArgs(form);
+  for (const [flag,value] of [['--time-window-hours','12'],['--time-margin-pct','8'],['--change-seconds','92'],['--support-source','model']]) expect(args[args.indexOf(flag)+1]).toBe(value);
+  expect(args).toContain('--ams-correction'); expect(args).not.toContain('--verify');
+  const report={object_count:4,time:{source:'model',window_hours:12,margin_pct:8,real_change_s:92,chosen_count:4,corrected_s:40600,samples:[{count:1},{count:4},{count:8}]}};
+  expect(packInfo(strToU8(JSON.stringify(report)), 'test', 0.7)?.time).toMatchObject({source:'model',chosenCount:4,fullCount:8,correctedSeconds:40600});
 });

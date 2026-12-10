@@ -13,7 +13,7 @@ A second tool schedules a day of printing across several printers.
 
 ## Workspace and web application
 
-`crates/packer` is the embeddable engine, `crates/jobs` the file-oriented library, `apps/cli` the command-line tools, and `apps/server` the Axum API and native worker. The CLI and web server **call the same Rust library directly**. `apps/slicer-sandbox` isolates the actual slicer in production. The React/TypeScript client lives in `frontend/`.
+`crates/packer` is the embeddable engine, `crates/jobs` the file-oriented library, `apps/cli` the command-line tools, and `apps/server` the Axum API and native worker. The CLI and web server **call the same Rust library directly**. The web worker never starts a slicer: it forecasts time/material, validates the selected geometry, and uses release templates for STL. Real slicing remains an explicit offline CLI operation. The React/TypeScript client lives in `frontend/`.
 
 ```sh
 cargo run --release -p goat-server                 # loopback API, no database
@@ -56,7 +56,7 @@ configured in the printer profile for probing/final slicing.
 | `--work-dir` | `<output>.work` | scratch dir for slicer runs |
 | `--rotations` | `0,180` | rotation classes the layout may use, degrees about the object's centre; supports are probed per class |
 | `--cache-dir` | off | keeps the support probes between runs (key: meshes, paint, project settings, slicer binary, rotation); a hit runs no slicer |
-| `--verify` | off | slice the assembled plate and check it (support contacts, GUI rules, bed, tower); learns once and repacks, leftovers are fatal. A time window and `--finish-state` imply it |
+| `--verify` | off | slice the assembled plate and check it (support contacts, GUI rules, bed, tower); learns once and repacks, leftovers are fatal. `--finish-state` implies it; a time window alone does not |
 | `--finish-state` | — | verify the plate of a saved `<output>.state.json` without packing again |
 | `--clearance` | `0.7` | gap between objects, mm |
 | `--resolutions` | `0.25,0.2` (`fast`: `0.25`) | raster ladder, mm: packed coarse, then finer; a finer level wins only with more copies. `--resolution X` = just `X` |
@@ -75,15 +75,7 @@ configured in the printer profile for probing/final slicing.
 | `--prep-min` | `0` | fixed per-plate preparation time (bed swap, loading), minutes |
 | `--no-centre` | off | with a time window: keep the packing order instead of gathering objects around the plate centre |
 
-The default job slices **no plate**. It slices one object per rotation class (3 to 8 times, until the
-printed supports stop growing), packs with the support geometry it measured plus a safety margin,
-and writes the 3MF, `<output>.state.json` and `<output>.verification.json`: the object count,
-`final_sliced: false`, `support_source: "probe"`, the probe runs per class and cache hits, the margins,
-the chosen packing member, per-class counts, the tower anchor and size, the canonical (first)
-copy of each class, plus `supports_detected`, the echoed `support_overlap_mm` and, after
-`--verify` or with a time window, `verification`, `support_collisions` and a `time` block (measured
-samples, chosen count, corrected seconds; with a window also `heat_zone`). A second run with the
-same `--cache-dir` makes no slicer call.
+The web app uses modelled supports and does not run a slicer. The CLI defaults to `--support-source auto` (fallback to probes on unsupported settings); `--support-source model` disables the fallback. Every output is checked against the packer's geometry. The adjacent state and report record the count, supports, tower, layout and `final_sliced`. Only explicit CLI verification checks the final G-code.
 
 ### Supports and the prime tower
 
@@ -97,17 +89,7 @@ touching a foreign body and the GUI rules, learns what it printed on a failure a
 
 ### Time window
 
-Corrected time = `(slicer estimate + changes × (real change − slicer's assumed change) + prep) ×
-(1 + margin)`. With `--time-window-hours` the packer packs the full plate as usual, slices it,
-aims at the window along the line through the 1-object probe and the full plate, slices that
-prefix, and shrinks (along the line through the measured window plate and the full plate) while
-it is over; at most 4 extra slices. The kept objects are the ones closest to the plate centre
-(the smallest profile heat zone, A2L); `--no-centre` turns that off. The tower is not moved to the
-centre. The run fails if even one object exceeds the window.
-
-Profiles with `blank_start_gcode_for_cli` (Snapmaker U1) slice with the start G-code blanked, so
-their estimates and the window time exclude the start sequence (homing, heating, purge); cover it
-with `--prep-min`.
+With `--time-window-hours`, the packer evaluates prefixes of the full layout, keeps the largest one that fits **by estimate**, validates it and writes the project. Corrected seconds = `(estimate + changes × (real − assumed change time) + preparation) × (1 + margin)`. The default estimate uses layer geometry, flow and speeds, inter-object moves and plate-level tool changes. Allow for heating and startup with `--prep-min`. The job fails if even one copy does not fit. `time.source` is `model`; only an explicit offline `--verify` uses slice measurements (`slice`).
 
 An independent exact-geometry check on any output: `./target/release/verify_outputs <stl>
 <placements.json> <packed.3mf>` (minimum gap, edge margin, purge-line gap, keepouts, transforms,
@@ -147,11 +129,11 @@ Human-pasteable versions for the Bambu Studio / Orca UI live in `gcode/`.
 | `--output-schedule` | — | required; path to write the resolved per-printer job sequence as CSV |
 | `--output-report` | off | optional path for the full benchmarks/sensitivity/schedule JSON dump |
 | `--turnaround-min` | `10` | dead time between jobs |
+| `--bench-mode` | `model` | forecast every batch; `adaptive` and `full` are offline CLI modes which invoke a slicer |
 | `--reuse-benchmarks` | off | reuse prior slice timings from `--output-report` instead of re-slicing |
 | `--ams-correction` | off | add `changes × (real − slicer-assumed change time)` to every benchmark, using the profile's `filament_change_seconds` (or `change-s=`); reused rows are re-corrected, but reports written before change counts existed carry none (a note says so; re-benchmark) |
 
-It slices each batch size to measure real print times (in a scratch temp dir that's cleaned up
-automatically), then optimizes a 10:00→10:00 cycle: day jobs plus one overnight job.
+It forecasts time and material for each prefix of the packed plate, then optimizes a 10:00→10:00 cycle: day jobs plus one overnight job.
 
 Give a `--printer` a `plates-3mf=<path>` to also get that printer's resolved schedule as one
 multi-plate 3MF: one `<plate>` per distinct batch size in the schedule, each trimmed from `source`

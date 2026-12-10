@@ -31,7 +31,13 @@ steps:
       SLICER_CACHE: /var/lib/ci/goat_packer/slicers
     commands:
       - apk add -q curl
+      - sh deploy/build-stl-templates.sh
       - sh deploy/build-images.sh "$CI_COMMIT_TAG"
+      - >-
+        mkdir -p dist && tmp=$(mktemp -d) && id=$(docker create "goat-packer-worker:$CI_COMMIT_TAG") &&
+        trap 'docker rm "$id" >/dev/null; rm -rf "$tmp"' EXIT &&
+        docker cp "$id:/opt/goat/templates/." "$tmp" &&
+        tar czf "dist/goat-packer-stl-templates-$CI_COMMIT_TAG.tar.gz" -C "$tmp" .
 
   - name: cli archive
     image: rust:1.94.0-bookworm

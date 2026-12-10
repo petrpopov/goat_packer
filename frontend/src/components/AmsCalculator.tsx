@@ -103,7 +103,7 @@ export default function AmsCalculator({ profileId, profileName, initial }: AmsCa
           <Field label="Смен в B">
             <NumberInput min={1} step={1} value={changes} onChange={setChanges} />
           </Field>
-          <Field label="Смена в слайсере, с">
+          <Field label="Смена по настройкам проекта, с">
             <NumberInput value={slicerChange} onChange={setSlicerChange} />
           </Field>
         </div>
@@ -126,7 +126,7 @@ export default function AmsCalculator({ profileId, profileName, initial }: AmsCa
       {outcome.ok ? (
         <div className="stack-sm">
           <p className="result-title">Полная длительность одной смены: {outcome.realSeconds} с</p>
-          <p className="time-summary">лишнее сверх слайсера: {outcome.extraSeconds} с на смену</p>
+          <p className="time-summary">сверх оценки проекта: {outcome.extraSeconds} с на смену</p>
           {outcome.warning ? <div className="warn-block">{outcome.warning}</div> : null}
           <div className="form-actions">
             <button

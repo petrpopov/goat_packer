@@ -10,6 +10,8 @@ use serde_json::json;
 pub enum Stage {
     /// The support model predicting supports and tower (no slicer call).
     Modelling,
+    Estimating,
+    Scheduling,
     ProbeSlice,
     Packing,
     Assembling,
@@ -23,6 +25,8 @@ pub enum Stage {
 impl Stage {
     pub fn id(self) -> &'static str {
         match self {
+            Stage::Estimating => "estimating",
+            Stage::Scheduling => "scheduling",
             Stage::Modelling => "modelling",
             Stage::ProbeSlice => "probe_slice",
             Stage::Packing => "packing",

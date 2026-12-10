@@ -26,7 +26,7 @@ use goat_packer::support_model::flavour::Family;
 /// Models the plate (probes, tower), packs it and orders the copies.
 pub fn prepare_plate(job: &Job) -> AppResult<PackState> {
     // A single object that already overruns a time window fails before anything else costs time.
-    let probe_sample = match job.window_s {
+    let probe_sample = match job.window_s.filter(|_| job.args.verify) {
         Some(window_s) => Some(time_probe(job, window_s)?),
         None => None,
     };

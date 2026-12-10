@@ -6,7 +6,7 @@ import type { CalibrationInfo, JobStatusResponse, PackJobInfo } from '@/api/type
 import { pushToast } from '@/store/useToastStore';
 import { formatDateTime, formatHoursMinutes, formatWaitMinutes, packTimeLines } from '@/utils/format';
 import { isActiveStatus, isJobGone } from '@/utils/jobs';
-import { looksLikeJson } from '@/utils/progress';
+import { looksLikeJson, stripStage } from '@/utils/progress';
 import ArtifactList from './ArtifactList';
 import JobError from './JobError';
 import MarkdownView from './MarkdownView';
@@ -72,6 +72,7 @@ export default function JobCard({ jobId, job, pollError, successContent, onDismi
   if (!job) return jobId ? <section className="card">Получаю статус задачи… {cancelButton}</section> : null;
 
   const active = isActiveStatus(job.status);
+  const progress = job.kind === 'schedule' && job.stage?.planned?.includes('scheduling') ? stripStage(job.stage) : null;
   const failed = job.status === 'FAILED';
 
   return (
@@ -97,7 +98,7 @@ export default function JobCard({ jobId, job, pollError, successContent, onDismi
       {active ? (
         <ProgressBar
           percent={job.progressPercent}
-          message={job.phaseMessage && !looksLikeJson(job.phaseMessage) ? job.phaseMessage : undefined}
+          message={progress ? `Этап ${progress.step} из ${progress.steps}: ${progress.label}` : job.phaseMessage && !looksLikeJson(job.phaseMessage) ? job.phaseMessage : undefined}
         />
       ) : null}
 
@@ -140,8 +141,8 @@ function CalibrationSummary({ calibration }: { calibration: CalibrationInfo }) {
   return (
     <div className="stack-sm">
       <p className="time-summary">
-        Оценка слайсера: A — {formatHoursMinutes(calibration.estimateASeconds)}, B —{' '}
-        {formatHoursMinutes(calibration.estimateBSeconds)}; смен в B: {calibration.changesSliced}
+        {calibration.source === 'model' ? 'Прогноз без нарезки' : 'Оценка слайсера'}: A — {formatHoursMinutes(calibration.estimateASeconds)}, B —{' '}
+        {formatHoursMinutes(calibration.estimateBSeconds)}; {calibration.changesSliced == null ? 'задано смен в B' : 'смен в B'}: {calibration.changesSliced ?? calibration.changesExpected}
       </p>
       <details className="params" open>
         <summary className="params-summary">Инструкция</summary>

@@ -84,11 +84,14 @@ export function packInfo(
   if (!reportBytes) return null;
   const report = JSON.parse(new TextDecoder().decode(reportBytes)) as Record<string, unknown>;
   if (typeof report.object_count !== 'number' || report.object_count < 0) return null;
+  const timing = report.time as { source: 'model'; window_hours: number; margin_pct: number; real_change_s: number | null; samples: { count: number }[]; chosen_count: number; corrected_s: number } | null;
   return {
     objectCount: report.object_count,
     profileId,
     clearanceMm,
-    time: null,
+    time: timing ? { source: timing.source, windowHours: timing.window_hours, marginPct: timing.margin_pct,
+      realChangeSeconds: timing.real_change_s, chosenCount: timing.chosen_count, correctedSeconds: timing.corrected_s,
+      fullCount: timing.samples.reduce((n, sample) => Math.max(n, sample.count), timing.chosen_count) } : null,
     supportsDetected: typeof report.supports_detected === 'boolean' ? report.supports_detected : null,
     supportOverlapMm: typeof report.support_overlap_mm === 'number' ? report.support_overlap_mm : null,
     tower: towerOf(report),
@@ -118,10 +121,10 @@ export function localParamsView(form: FormData): PackParamsView {
     nozzleClean: text('nozzleClean').toLowerCase() === 'off' ? '' : text('nozzleClean'),
     edgeMargin: numberOrNull(form, 'edgeMargin'),
     towerWidth: numberOrNull(form, 'towerWidth'),
-    timeWindowHours: null,
-    timeMarginPct: null,
-    amsCorrection: false,
-    changeSeconds: null,
+    timeWindowHours: numberOrNull(form, 'timeWindowHours'),
+    timeMarginPct: numberOrNull(form, 'timeMarginPct'),
+    amsCorrection: text('amsCorrection') === 'true',
+    changeSeconds: numberOrNull(form, 'changeSeconds'),
     supportOverlapMm: numberOrNull(form, 'supportOverlapMm'),
     customBed: null,
     slicer: text('slicer') || null,

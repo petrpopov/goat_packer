@@ -23,7 +23,6 @@ interface PlaceInput {
   ready: boolean;
   profileId: string | null;
   precision: PackPrecision;
-  windowOn: boolean;
   stl: boolean;
   custom: boolean;
 }
@@ -36,7 +35,6 @@ function storedPlace(): ComputePlace | null {
 /** Почему этот запуск нельзя посчитать в браузере; null — можно. */
 function localBlocker(input: PlaceInput, capabilityReason: string | null): string | null {
   if (capabilityReason) return capabilityReason;
-  if (input.windowOn) return 'с окном печати время меряется нарезкой, слайсер есть только на сервере';
   if (input.stl) return 'STL пока превращается в проект только на сервере';
   if (input.custom) return 'свой стол пока считается только на сервере';
   return null;

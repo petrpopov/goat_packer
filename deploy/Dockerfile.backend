@@ -1,10 +1,5 @@
 # syntax=docker/dockerfile:1
-# The server and offline worker use the exact same native binary. Only the worker gets
-# slicer presets and the socket client. It cannot reach the Docker API.
-ARG BAMBU_BASE=scratch
-ARG ORCA_BASE=scratch
-FROM ${BAMBU_BASE} AS bambu
-FROM ${ORCA_BASE} AS orca
+# Named context stl-templates contains only release data, no slicer or client.
 FROM rust:1.94.0-bookworm AS build
 WORKDIR /build
 COPY Cargo.* ./
@@ -12,8 +7,8 @@ COPY apps ./apps
 COPY crates ./crates
 ENV CARGO_BUILD_JOBS=3
 RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/build/target \
-    cargo build --locked --release -p goat-server -p goat-slicer-sandbox && mkdir /out \
-    && cp target/release/goat-server target/release/goat-slicer-sandbox /out/
+    cargo build --locked --release -p goat-server && cargo build --locked --release -p goat-cli --bin stl_templates && mkdir /out \
+    && cp target/release/goat-server target/release/stl_templates /out/
 
 FROM debian:bookworm-slim AS api
 LABEL goat-packer=1
@@ -29,22 +24,8 @@ ENTRYPOINT ["goat-server"]
 
 FROM api AS worker
 USER root
-COPY --from=bambu /opt/slicer/resources/profiles /opt/presets/bambu
-COPY --from=orca /opt/slicer/resources/profiles /opt/presets/orca
-COPY --from=build /out/goat-slicer-sandbox /usr/local/bin/
-RUN mkdir -p /opt/slicers/bambu /opt/slicers/orca /scratch && chown 1000:1000 /scratch \
-    && ln -s /usr/local/bin/goat-slicer-sandbox /opt/slicers/bambu/AppRun \
-    && ln -s /usr/local/bin/goat-slicer-sandbox /opt/slicers/orca/AppRun
-ENV GOAT_ROLE=worker GOAT_BIND=127.0.0.1:19190 GOAT_JOBS_ROOT=/scratch \
-    GOAT_BAMBU_SLICER=/opt/slicers/bambu/AppRun GOAT_ORCA_SLICER=/opt/slicers/orca/AppRun
+COPY --from=stl-templates / /opt/goat/templates/
+RUN --mount=from=build,source=/out/stl_templates,target=/tmp/check-templates \
+    /tmp/check-templates --check /app/profiles /opt/goat/templates && mkdir -p /scratch && chown 1000:1000 /scratch
+ENV GOAT_ROLE=worker GOAT_BIND=127.0.0.1:19190 GOAT_JOBS_ROOT=/scratch GOAT_STL_TEMPLATES=/opt/goat/templates
 USER 1000:1000
-
-# Small deploy-only supervisor. No packer, profiles, DB credentials or API listener.
-FROM docker:29-cli AS sandbox
-LABEL goat-packer=1
-# Rust binary is dynamically linked against glibc: copy the client into Debian, not vice versa.
-FROM debian:bookworm-slim AS supervisor
-LABEL goat-packer=1
-COPY --from=sandbox /usr/local/bin/docker /usr/local/bin/docker
-COPY --from=build /out/goat-slicer-sandbox /usr/local/bin/
-ENTRYPOINT ["goat-slicer-sandbox", "serve"]

@@ -100,7 +100,6 @@ export default function PackPage() {
     ready: file !== null && !preview.parsing,
     profileId: selection.custom ? null : selection.profileId,
     precision: values.precision,
-    windowOn: values.windowOn,
     stl: selection.stl,
     custom: selection.custom,
   });

@@ -6,6 +6,7 @@ export default function ScheduleSummary({ schedule }: { schedule: ScheduleInfo }
   return (
     <div className="stack-sm">
       <p className="section-caption">Сводка</p>
+      {schedule.source === 'model' && <p className="hint">Время и расход расчётные; фактическая печать может отличаться.</p>}
       <div className="kv panel-2">
         <SummaryItem label="Принтер" value={schedule.printer} />
         <SummaryItem label="Всего объектов" value={schedule.totalObjects} mono />
@@ -22,7 +23,7 @@ export default function ScheduleSummary({ schedule }: { schedule: ScheduleInfo }
               <th className="num">Партия</th>
               <th>Начало</th>
               <th>Конец</th>
-              <th className="num">Слайс, мин</th>
+              <th className="num">Печать, мин</th>
               <th className="num">Подготовка, мин</th>
               <th className="num">Филамент, г</th>
               <th className="num">Накопительно</th>

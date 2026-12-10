@@ -63,6 +63,7 @@ export type JobPhase =
   | 'assembling'
   | 'slicing'
   | 'repacking'
+  | 'estimating'
   | 'benchmark'
   | 'optimizing'
   | 'writing'
@@ -71,6 +72,8 @@ export type JobPhase =
 /** Этапы colored_3mf_packer (stage-события протокола прогресса). */
 export type PackStageId =
   | 'probe_slice'
+  | 'estimating'
+  | 'scheduling'
   | 'modelling'
   | 'packing'
   | 'sample_slice'
@@ -122,6 +125,7 @@ export interface JobArtifact {
 
 /** Оценка времени записанного стола (из блока time отчёта упаковщика). */
 export interface PackTimeInfo {
+  source?: 'model' | 'slice';
   /** Окно печати, ч; null — окно не задавалось. */
   windowHours?: number | null;
   marginPct: number;
@@ -168,7 +172,8 @@ export interface CalibrationInfo {
   profileId: string;
   variant: string;
   changesExpected: number;
-  changesSliced: number;
+  source?: 'model' | 'slice';
+  changesSliced: number | null;
   estimateASeconds: number;
   estimateBSeconds: number;
   slicerChangeSeconds: number;
@@ -195,6 +200,7 @@ export interface SchedulePlate {
 }
 
 export interface ScheduleInfo {
+  source?: 'model' | 'slice';
   printer: string;
   totalObjects: number;
   totalFilamentGrams: number;

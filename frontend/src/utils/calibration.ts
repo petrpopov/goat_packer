@@ -14,17 +14,18 @@ export interface CalibrationValues {
   slicerChangeSeconds: number;
 }
 
-/** Итог задачи калибровки → значения калькулятора (число смен — фактически нарезанное). */
+/** Итог задачи калибровки → значения калькулятора (число смен — измеренное в старом отчёте или запрограммированное в новом). */
 export function calibrationValues(info: {
   estimateASeconds: number;
   estimateBSeconds: number;
-  changesSliced: number;
+  changesSliced: number | null;
+  changesExpected?: number;
   slicerChangeSeconds: number;
 }): CalibrationValues {
   return {
     estimateASeconds: info.estimateASeconds,
     estimateBSeconds: info.estimateBSeconds,
-    changes: info.changesSliced,
+    changes: info.changesSliced ?? info.changesExpected ?? NaN,
     slicerChangeSeconds: info.slicerChangeSeconds,
   };
 }
@@ -74,7 +75,7 @@ export function computeChangeSeconds(clocks: CalibrationClocks, values: Calibrat
   if (factA === null || factB === null) return { ok: false, error: 'Введите все четыре времени в формате ЧЧ:ММ' };
   const { estimateASeconds, estimateBSeconds, changes, slicerChangeSeconds } = values;
   if (![estimateASeconds, estimateBSeconds, slicerChangeSeconds].every(Number.isFinite))
-    return { ok: false, error: 'Укажите оценки слайсера и время смены в слайсере' };
+    return { ok: false, error: 'Укажите оценки времени для A и B и время смены из проекта' };
   if (!Number.isInteger(changes) || changes < 1) return { ok: false, error: 'Число смен должно быть целым ≥ 1' };
   const extra = (factB - estimateBSeconds - (factA - estimateASeconds)) / changes;
   const realSeconds = Math.round(extra + slicerChangeSeconds);

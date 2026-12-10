@@ -153,7 +153,7 @@ export default function PackForm(props: PackFormProps) {
               Уложиться в окно печати
               <small className="field-hint">
                 {values.windowOn
-                  ? 'время печати меряется нарезкой стола на сервере — это дольше'
+                  ? 'число копий подбирается по прогнозу времени с заданным запасом, без нарезки'
                   : 'без окна стол заполняется максимально'}
               </small>
             </span>
@@ -373,7 +373,7 @@ function PrintWindowFields({ values, update, disabled }: SectionProps) {
       <Field
         label="Запас, %"
         error={!marginValid}
-        hint={marginValid ? 'добавляется к оценке слайсера' : rangeHint(LIMITS.marginPct, '%')}
+        hint={marginValid ? 'добавляется к прогнозу времени' : rangeHint(LIMITS.marginPct, '%')}
       >
         <NumberInput
           min={LIMITS.marginPct.min}

@@ -9,7 +9,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::AppResult;
 use crate::schedule::args::{Args, BenchMode, PrinterInput};
-use crate::schedule::bench::{BenchmarkRecord, ChangeCorrection, corrected_slicer_seconds, to_timing};
+use crate::schedule::bench::{
+    BenchmarkRecord, ChangeCorrection, corrected_slicer_seconds, to_timing,
+};
 
 const SECONDS_PER_DAY: u64 = 86_400;
 /// Turnaround times (minutes between jobs) swept in the sensitivity table.
@@ -82,6 +84,7 @@ fn assumptions(args: &Args, changes: &[ChangeCorrection]) -> serde_json::Value {
         "horizon_end_next_day": clock_label(args.horizon_end),
         "turnaround_minutes": args.turnaround_minutes,
         "bench_mode": match args.bench_mode {
+            BenchMode::Model => "model",
             BenchMode::Adaptive => "adaptive",
             BenchMode::Full => "full",
         },
@@ -125,7 +128,8 @@ pub fn analyze_printer(
         .filter(|timing| timing.batch_size == max_count)
         .cloned()
         .collect();
-    let full = optimize_schedule(name, &full_timing, config)?;
+    // Full-only is a baseline, not a feasibility constraint on the variable schedule.
+    let full = comparison_schedule(name, &full_timing, config)?;
     Ok(PrinterAnalysis {
         printer: name.to_owned(),
         source_3mf: printer.source.display().to_string(),
@@ -133,6 +137,27 @@ pub fn analyze_printer(
         variable_batch_schedule: variable,
         full_plate_only_schedule: full,
     })
+}
+
+fn comparison_schedule(
+    name: &str,
+    timings: &[BatchTiming],
+    config: &ScheduleConfig,
+) -> AppResult<OptimizedSchedule> {
+    if !timings.is_empty()
+        && timings
+            .iter()
+            .all(|t| t.job_seconds() > config.horizon_end_seconds - config.night_start_seconds)
+    {
+        return Ok(OptimizedSchedule {
+            printer: name.to_owned(),
+            total_objects: 0,
+            total_filament_grams: 0.,
+            completion_seconds: 0,
+            jobs: vec![],
+        });
+    }
+    Ok(optimize_schedule(name, timings, config)?)
 }
 
 pub fn build_sensitivity(
@@ -164,7 +189,7 @@ pub fn build_sensitivity(
                     name,
                     turnaround,
                     preparation,
-                    optimize_schedule(name, &timings, &config)?,
+                    comparison_schedule(name, &timings, &config)?,
                 ));
             }
         }
@@ -294,5 +319,34 @@ pub fn clock_label(seconds: u64) -> String {
         format!("{hours:02}:{minutes:02}")
     } else {
         format!("D+{day} {hours:02}:{minutes:02}")
+    }
+}
+
+#[cfg(test)]
+mod baseline_tests {
+    use super::*;
+    #[test]
+    fn full_plate_that_cannot_finish_overnight_does_not_invalidate_shorter_batches() {
+        let cfg = ScheduleConfig {
+            day_start_seconds: 0,
+            night_start_seconds: 100,
+            horizon_end_seconds: 200,
+            turnaround_seconds: 5,
+        };
+        let small = BatchTiming::new(1, 60, 10, 1.);
+        let full = BatchTiming::new(2, 95, 10, 2.);
+        assert!(
+            optimize_schedule("test", &[small, full.clone()], &cfg)
+                .unwrap()
+                .total_objects
+                > 0
+        );
+        assert!(
+            comparison_schedule("test", std::slice::from_ref(&full), &cfg)
+                .unwrap()
+                .jobs
+                .is_empty()
+        );
+        assert!(optimize_schedule("test", &[full], &cfg).is_err());
     }
 }

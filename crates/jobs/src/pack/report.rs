@@ -153,6 +153,7 @@ pub struct Verification {
 /// slice in order. `chosen_count`/`corrected_s` describe the written plate.
 #[derive(Debug, Serialize)]
 pub struct TimeReport {
+    pub source: &'static str,
     pub window_hours: Option<f64>,
     pub margin_pct: f64,
     pub real_change_s: Option<f64>,

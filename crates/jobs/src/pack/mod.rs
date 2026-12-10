@@ -6,9 +6,9 @@
 //!    `probe_cache`), turned into the class's print (`class_print`); the prime tower (`tower`).
 //! 3. `prepare`: pack through the core's portfolio and order the copies (`order`).
 //! 4. `assembly`: write the 3MF; `report` the state and the report.
-//! 5. `verify` (only with `--verify`, a time window or `--finish-state`): slice the plate,
+//! 5. `verify` (only with `--verify` or `--finish-state`): slice the plate,
 //!    check it, learn from a failure (`learn`) and pack again once; `time_report` /
-//!    `time_window` fit a time window.
+//!    `time_window` fit a time window. Without `--verify`, `time_report` forecasts it before assembly.
 
 pub mod args;
 mod assembly;
@@ -65,8 +65,7 @@ pub fn run(mut args: Args) -> AppResult<ColoredPackReport> {
         Some(path) => (load_state(path)?, true),
         None => {
             let state = prepare_plate(&job)?;
-            // A time window needs the slices: its estimates come from them.
-            let verify = job.args.verify || job.window_s.is_some();
+            let verify = job.args.verify;
             (state, verify)
         }
     };
@@ -78,12 +77,12 @@ pub fn run(mut args: Args) -> AppResult<ColoredPackReport> {
 }
 
 /// The stages this run enters, for the webapp's «этап N из M» (`progress::plan`). The plate
-/// slice and its check only when the run verifies (`--verify`, a time window, a finish-state
+/// slice and its check only when the run verifies (`--verify` or a finish-state
 /// check job): the default job never slices the plate and must not promise it. A repack after
 /// a failed check is not planned (it happens only on a finding).
 fn stage_plan(job: &Job) -> Vec<Stage> {
     let finishing = job.args.finish_state.is_some();
-    let verify = finishing || job.args.verify || job.window_s.is_some();
+    let verify = finishing || job.args.verify;
     let mut stages = Vec::new();
     if !finishing {
         // `Auto` plans the model; a refused project announces its probe stage when it starts.
@@ -93,11 +92,12 @@ fn stage_plan(job: &Job) -> Vec<Stage> {
         });
         stages.push(Stage::Packing);
     }
+    if !verify && job.window_s.is_some() { stages.push(Stage::Estimating); }
     stages.push(Stage::Assembling);
     if verify {
         stages.extend([Stage::FinalSlice, Stage::GcodeCheck]);
     }
-    if job.window_s.is_some() {
+    if verify && job.window_s.is_some() {
         stages.push(Stage::WindowSlice);
     }
     stages.push(Stage::Writing);
@@ -118,8 +118,11 @@ fn load_state(path: &std::path::Path) -> AppResult<PackState> {
 /// Writes the 3MF, the state and the report of a plate that is not sliced.
 fn finish_unverified(job: &Job, state: PackState) -> AppResult<ColoredPackReport> {
     let mut run = PlateRun::new(job, state);
+    let time = job.window_s.map(|window| time_report::forecast_window(&mut run,window)).transpose()?;
     run.build()?;
     let mut report = ColoredPackReport::of_packed_plate(job, &run.state)?;
+    report.time = time;
+    report.heat_zone = heat_zone(&run);
     write_state(job, &run.state)?;
     report.state_path = Some(state_path(job).display().to_string());
     write_report(job, &report)?;

@@ -18,7 +18,6 @@ import { apiErrorMessage } from '@/utils/jobs';
 import ScheduleSummary from './ScheduleSummary';
 
 type SourceKind = 'pack' | 'file';
-type BenchMode = 'adaptive' | 'full';
 
 const FORM_ID = 'schedule-form';
 /** Время дня, ЧЧ:ММ; часы до 47 — горизонт может уходить в следующие сутки. */
@@ -40,7 +39,6 @@ export default function SchedulePage() {
   const [clocks, setClocks] = useState(DEFAULT_CLOCKS);
   const [turnaroundMin, setTurnaroundMin] = useState(DEFAULT_MINUTES);
   const [prepMin, setPrepMin] = useState(DEFAULT_MINUTES);
-  const [benchMode, setBenchMode] = useState<BenchMode>('adaptive');
   const [jobId, setJobId] = useState<string | null>(null);
 
   const selectedProfile = profiles.find((p) => p.id === profileId) ?? null;
@@ -94,7 +92,6 @@ export default function SchedulePage() {
     form.append('horizonEnd', clocks.horizonEnd.trim());
     form.append('turnaroundMin', turnaroundMin);
     form.append('prepMin', prepMin);
-    form.append('benchMode', benchMode);
     for (const [name, value] of timeFields) form.append(name, value);
     startMutation.mutate(form);
   };
@@ -179,17 +176,7 @@ export default function SchedulePage() {
             {clockField('horizonEnd', 'Горизонт', 'часы могут быть >24 — это следующий день')}
             {minutesField('Смена партий, мин', turnaroundMin, setTurnaroundMin)}
             {minutesField('Подготовка, мин', prepMin, setPrepMin)}
-            <Field label="Режим замеров">
-              <select
-                className="input"
-                value={benchMode}
-                onChange={(event) => setBenchMode(event.target.value as BenchMode)}
-                disabled={busy}
-              >
-                <option value="adaptive">Ускоренный (интерполяция)</option>
-                <option value="full">Полный (слайс каждой партии)</option>
-              </select>
-            </Field>
+            <p className="field-hint">Время и расход для всех размеров партии рассчитываются по модели, без нарезки.</p>
             <AmsCorrectionFields
               available={ams.available}
               on={ams.on}

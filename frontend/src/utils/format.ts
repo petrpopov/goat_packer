@@ -59,7 +59,8 @@ export function formatWaitMinutes(fromSeconds: number, toSeconds: number): strin
 
 /** Строки сводки времени упакованного стола: оценка с коррекцией и, с окном, «на столе K из M». */
 export function packTimeLines(time: PackTimeInfo): string[] {
-  const lines = [`Оценка с коррекцией: ${formatHoursMinutes(time.correctedSeconds)}`];
+  const label = time.source === 'model' ? 'Расчётное время с запасом' : 'Оценка с коррекцией';
+  const lines = [`${label}: ${formatHoursMinutes(time.correctedSeconds)}`];
   if (time.windowHours != null) {
     lines.push(`окно ${formatDecimal(time.windowHours)} ч, на столе ${time.chosenCount} из ${time.fullCount}`);
   }

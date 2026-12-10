@@ -157,6 +157,10 @@ fn object_model(template: &str, mesh: &Mesh) -> Result<String, Error> {
 
 /// Replaces the value of attribute `attr` inside every `<{tag} ...>` element.
 fn set_attribute(xml: &str, tag: &str, attr: &str, value: &str) -> Result<String, Error> {
+    edit_attribute(xml, tag, attr, value, true)
+}
+
+fn edit_attribute(xml:&str,tag:&str,attr:&str,value:&str,required:bool)->Result<String,Error>{
     let open = format!("<{tag} ");
     let key = format!(" {attr}=\"");
     let mut out = String::with_capacity(xml.len());
@@ -176,7 +180,7 @@ fn set_attribute(xml: &str, tag: &str, attr: &str, value: &str) -> Result<String
         found = true;
     }
     out.push_str(rest);
-    if !found {
+    if required && !found {
         return Err(format!("template has no <{tag} {attr}=…>").into());
     }
     Ok(out)
@@ -275,8 +279,10 @@ pub fn project_from_template(
                 {
                     xml = set_metadata(&xml, key, &g(centre[axis], 17))?;
                 }
-                xml = set_attribute(&xml, "metadata", "face_count", &faces)?;
-                set_attribute(&xml, "mesh_stat", "face_count", &faces)?.into_bytes()
+                // Bambu exports include both counters. Orca 2.4.2 omits both: they are
+                // bookkeeping, not geometry; update them where present, don't invent them.
+                xml = edit_attribute(&xml, "metadata", "face_count", &faces, false)?;
+                edit_attribute(&xml, "mesh_stat", "face_count", &faces, false)?.into_bytes()
             } else {
                 bytes
             },

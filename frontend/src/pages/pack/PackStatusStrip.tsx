@@ -337,7 +337,7 @@ function succeededContent(pack: PackJob, result: PackJobInfo): StripContent {
   if (result.targetSlicer) parts.push(<>рассчитано на {result.targetSlicer}</>);
   if (result.precision === 'fast') parts.push(<>быстрый расчёт</>);
   if (result.time) {
-    parts.push(<>печать ≈{formatHoursMinutes(result.time.correctedSeconds)}</>);
+    parts.push(<>{result.time.source === 'model' ? 'прогноз печати' : 'печать'} ≈{formatHoursMinutes(result.time.correctedSeconds)}</>);
     if (result.time.windowHours != null)
       parts.push(
         <>

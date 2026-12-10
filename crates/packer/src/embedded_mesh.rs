@@ -19,6 +19,7 @@ mod model_file;
 mod object_mesh;
 mod part_types;
 
+pub(crate) use object_mesh::ProjectMeshes;
 pub use object_mesh::{ObjectMesh, Part, compose, determinant, load_object_mesh, sin_cos_degrees};
 pub use part_types::PartKind;
 

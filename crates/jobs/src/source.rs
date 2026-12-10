@@ -65,17 +65,19 @@ pub struct Args {
     pub template: Option<PathBuf>,
 }
 
-
 pub fn parse_args(raw: Vec<String>) -> Result<Args, Error> {
     let mut args = raw.into_iter();
-    let (mut stl, mut vendor, mut machine, mut custom, mut output, mut work_dir) = (None, None, None, None, None, None);
+    let (mut stl, mut vendor, mut machine, mut custom, mut output, mut work_dir) =
+        (None, None, None, None, None, None);
     let mut presets = PathBuf::from(DEFAULT_PRESETS);
     let mut orca = PathBuf::from(DEFAULT_ORCA);
     let mut edge_margin = 0.0;
     let mut gui_flavour = None;
     let mut template = None;
     while let Some(option) = args.next() {
-        let value = args.next().ok_or_else(|| format!("missing value for {option}"))?;
+        let value = args
+            .next()
+            .ok_or_else(|| format!("missing value for {option}"))?;
         match option.as_str() {
             "--stl" => stl = Some(PathBuf::from(value)),
             "--presets" => presets = PathBuf::from(value),
@@ -104,10 +106,19 @@ pub fn parse_args(raw: Vec<String>) -> Result<Args, Error> {
     }
     let printer = match (vendor, machine, custom) {
         // A template already is one printer's project.
-        (None, None, None) if template.is_some() => Printer::Catalog { vendor: String::new(), machine: String::new() },
+        (None, None, None) if template.is_some() => Printer::Catalog {
+            vendor: String::new(),
+            machine: String::new(),
+        },
         (Some(vendor), Some(machine), None) => Printer::Catalog { vendor, machine },
-        (None, None, Some((width, depth, height))) => Printer::Custom { width, depth, height },
-        (None, None, None) => return Err("give --vendor and --machine, or --custom-bed W,D,H".into()),
+        (None, None, Some((width, depth, height))) => Printer::Custom {
+            width,
+            depth,
+            height,
+        },
+        (None, None, None) => {
+            return Err("give --vendor and --machine, or --custom-bed W,D,H".into());
+        }
         (_, _, Some(_)) => return Err("--custom-bed excludes --vendor/--machine".into()),
         _ => return Err("--vendor and --machine go together".into()),
     };
@@ -140,15 +151,32 @@ fn parse_bed(value: &str) -> Result<(f64, f64, f64), Error> {
 
 /// The printable `area` shrunk by `margin` on every side, if a `size` (W, D, H) model fits it
 /// and `height` (the machine's `printable_height`, when known).
-fn usable_area(area: [f64; 4], margin: f64, size: [f64; 3], height: Option<f64>) -> Result<[f64; 4], Error> {
-    let usable = [area[0] + margin, area[1] + margin, area[2] - margin, area[3] - margin];
+fn usable_area(
+    area: [f64; 4],
+    margin: f64,
+    size: [f64; 3],
+    height: Option<f64>,
+) -> Result<[f64; 4], Error> {
+    let usable = [
+        area[0] + margin,
+        area[1] + margin,
+        area[2] - margin,
+        area[3] - margin,
+    ];
     let (bed_w, bed_d) = (area[2] - area[0], area[3] - area[1]);
     let (use_w, use_d) = (usable[2] - usable[0], usable[3] - usable[1]);
     if use_w <= 0.0 || use_d <= 0.0 {
-        return Err(format!("the {margin} mm edge margin leaves no printable area on a {bed_w:.1}x{bed_d:.1} mm bed").into());
+        return Err(format!(
+            "the {margin} mm edge margin leaves no printable area on a {bed_w:.1}x{bed_d:.1} mm bed"
+        )
+        .into());
     }
     if size[0] > use_w || size[1] > use_d {
-        let minus = if margin > 0.0 { format!(" ({bed_w:.1}x{bed_d:.1} mm minus the {margin} mm edge margin)") } else { String::new() };
+        let minus = if margin > 0.0 {
+            format!(" ({bed_w:.1}x{bed_d:.1} mm minus the {margin} mm edge margin)")
+        } else {
+            String::new()
+        };
         return Err(format!(
             "the model's footprint {:.1}x{:.1} mm does not fit the printable area {use_w:.1}x{use_d:.1} mm{minus}",
             size[0], size[1]
@@ -156,7 +184,11 @@ fn usable_area(area: [f64; 4], margin: f64, size: [f64; 3], height: Option<f64>)
         .into());
     }
     if let Some(height) = height.filter(|h| size[2] > *h) {
-        return Err(format!("the model is taller than the printer: {:.1} mm, printable height {height:.1} mm", size[2]).into());
+        return Err(format!(
+            "the model is taller than the printer: {:.1} mm, printable height {height:.1} mm",
+            size[2]
+        )
+        .into());
     }
     Ok(usable)
 }
@@ -172,19 +204,32 @@ fn printable_height(presets: &CliPresets) -> Option<f64> {
 }
 
 pub fn run(args: &Args) -> Result<(), Error> {
-    let stl = fs::read(&args.stl).map_err(|e| format!("cannot read {}: {e}", args.stl.display()))?;
+    let stl =
+        fs::read(&args.stl).map_err(|e| format!("cannot read {}: {e}", args.stl.display()))?;
     if let Some(template) = &args.template {
         return run_template(args, template, &stl);
     }
     let size = orca_project::stl_size(&stl).map_err(|e| format!("{}: {e}", args.stl.display()))?;
-    let footprint = (size[0], size[1]);
     if !args.presets.is_dir() {
         return Err(format!("slicer presets {} not found", args.presets.display()).into());
     }
     let index = PresetIndex::load(&args.presets)?;
+    export_with_index(args, &index, size)
+}
+
+/// Release tooling reuses the same vendor index across the catalog instead of reading all
+/// machine/process/filament presets for each seed. Never called by the web worker.
+pub fn export_with_index(args: &Args, index: &PresetIndex, size: [f64; 3]) -> Result<(), Error> {
+    let footprint = (size[0], size[1]);
     let presets = match &args.printer {
-        Printer::Catalog { vendor, machine } => orca_project::catalog_presets(&index, vendor, machine)?,
-        Printer::Custom { width, depth, height } => orca_project::custom_presets(&index, *width, *depth, *height)?,
+        Printer::Catalog { vendor, machine } => {
+            orca_project::catalog_presets(index, vendor, machine)?
+        }
+        Printer::Custom {
+            width,
+            depth,
+            height,
+        } => orca_project::custom_presets(index, *width, *depth, *height)?,
     };
     let (area, exclusions) = presets.bed()?;
     let usable = usable_area(area, args.edge_margin, size, printable_height(&presets))?;
@@ -209,7 +254,10 @@ pub fn run(args: &Args) -> Result<(), Error> {
         fs::copy(&exported, &args.output)?;
     }
     let origin = orca_project::free_spot(usable, &exclusions, footprint);
-    orca_project::place_build_item(&args.output, (origin.0 + footprint.0 / 2.0, origin.1 + footprint.1 / 2.0))?;
+    orca_project::place_build_item(
+        &args.output,
+        (origin.0 + footprint.0 / 2.0, origin.1 + footprint.1 / 2.0),
+    )?;
     // The export carries the exporting slicer's stamp; the GUI the user prints with must read
     // the project as its own (Snapmaker Orca: `Snapmaker_Orca-2.4.0`), and the packer takes its
     // target GUI from the same metadata.
@@ -227,33 +275,106 @@ pub fn run(args: &Args) -> Result<(), Error> {
 /// `--template`: the project from a template export, no slicer (`stl_project`). The bed comes
 /// from the template's own settings, which hold the machine keys the presets would.
 fn run_template(args: &Args, template: &Path, stl: &[u8]) -> Result<(), Error> {
-    let size = goat_packer::stl_project::stl_size(stl).map_err(|e| format!("{}: {e}", args.stl.display()))?;
+    from_template(
+        template,
+        stl,
+        &args.stl,
+        &args.output,
+        args.edge_margin,
+        args.gui_flavour,
+        None,
+    )
+}
+
+/// Web entry point: only data (the printer's release template and the STL), never a CLI
+/// binary or preset installation. Resizing uses a *private* copy of the generic template.
+pub fn from_template(
+    template: &Path,
+    stl: &[u8],
+    name: &Path,
+    output: &Path,
+    margin: f64,
+    flavour: Option<Flavour>,
+    custom_size: Option<[f64; 3]>,
+) -> Result<(), Error> {
+    use goat_packer::project_settings_edit::{
+        PresetSlot, edit_project_settings_in_3mf, mark_changed_from_system,
+    };
+    let private;
+    let template = if let Some([w, d, h]) = custom_size {
+        if ![w, d, h].into_iter().all(|v| v.is_finite() && v > 0.) {
+            return Err("invalid custom bed dimensions".into());
+        }
+        private = tempfile::NamedTempFile::new_in(output.parent().unwrap_or(Path::new(".")))?;
+        fs::copy(template, private.path())?;
+        edit_project_settings_in_3mf(private.path(), |s| {
+            if s["printer_model"] != orca_project::CUSTOM_PRINTER_MODEL {
+                return Err("expected a custom printer template".into());
+            }
+            s["printable_area"] = serde_json::json!([
+                "0x0",
+                format!("{w}x0"),
+                format!("{w}x{d}"),
+                format!("0x{d}")
+            ]);
+            s["printable_height"] = h.to_string().into();
+            for k in ["printable_area", "printable_height"] {
+                mark_changed_from_system(s, PresetSlot::Printer, k);
+            }
+            Ok(())
+        })?;
+        private.path()
+    } else {
+        template
+    };
+    let size =
+        goat_packer::stl_project::stl_size(stl).map_err(|e| format!("{}: {e}", name.display()))?;
     let settings = orca_project::project_settings(template)?;
-    let machine = CliPresets { machine: settings, process: Default::default(), filament: Default::default() };
+    let machine = CliPresets {
+        machine: settings,
+        process: Default::default(),
+        filament: Default::default(),
+    };
     let (area, exclusions) = machine.bed()?;
-    let usable = usable_area(area, args.edge_margin, size, printable_height(&machine))?;
-    if let Some(parent) = args.output.parent().filter(|p| !p.as_os_str().is_empty()) {
+    let usable = usable_area(area, margin, size, printable_height(&machine))?;
+    if let Some(parent) = output.parent().filter(|p| !p.as_os_str().is_empty()) {
         fs::create_dir_all(parent)?;
     }
-    let name = args.stl.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "model.stl".to_owned());
-    goat_packer::stl_project::project_from_template(template, stl, &name, &args.output)?;
+    let name = name
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "model.stl".to_owned());
+    goat_packer::stl_project::project_from_template(template, stl, &name, output)?;
     let footprint = (size[0], size[1]);
     let origin = orca_project::free_spot(usable, &exclusions, footprint);
-    orca_project::place_build_item(&args.output, (origin.0 + footprint.0 / 2.0, origin.1 + footprint.1 / 2.0))?;
-    if let Some(flavour) = args.gui_flavour {
-        stamp_project(&args.output, flavour)?;
+    orca_project::place_build_item(
+        output,
+        (origin.0 + footprint.0 / 2.0, origin.1 + footprint.1 / 2.0),
+    )?;
+    if let Some(flavour) = flavour {
+        stamp_project(output, flavour)?;
     }
-    println!("source project {} from template {}", args.output.display(), template.display());
+    println!(
+        "source project {} from template {}",
+        output.display(),
+        template.display()
+    );
     Ok(())
 }
 
 fn export(args: &Args, files: &[PathBuf; 3], export_dir: &Path) -> Result<(), Error> {
     let stl = std::path::absolute(&args.stl)?;
     let mut command = orca_project::export_command(&args.orca, files, &stl, export_dir);
-    let output = bounded_output(&mut command).map_err(|e| format!("cannot start {}: {e}", args.orca.display()))?;
-    fs::write(args.work_dir.join("export.log"), [&output.stdout[..], &output.stderr[..]].concat())?;
+    let output = bounded_output(&mut command)
+        .map_err(|e| format!("cannot start {}: {e}", args.orca.display()))?;
+    fs::write(
+        args.work_dir.join("export.log"),
+        [&output.stdout[..], &output.stderr[..]].concat(),
+    )?;
     if !output.status.success() {
-        let reason = failure_line(&output.stderr).or_else(|| failure_line(&output.stdout)).unwrap_or_default();
+        let reason = failure_line(&output.stderr)
+            .or_else(|| failure_line(&output.stdout))
+            .unwrap_or_default();
         return Err(format!("slicer export failed ({}): {reason}", output.status).into());
     }
     orca_project::check_result_json(export_dir, "slicer export")
@@ -286,8 +407,20 @@ mod tests {
 
     #[test]
     fn catalog_printer_needs_vendor_and_machine() {
-        let parsed = args(&with(&["--vendor", "Prusa", "--machine", "Prusa MK4S 0.4 nozzle"])).unwrap();
-        assert_eq!(parsed.printer, Printer::Catalog { vendor: "Prusa".into(), machine: "Prusa MK4S 0.4 nozzle".into() });
+        let parsed = args(&with(&[
+            "--vendor",
+            "Prusa",
+            "--machine",
+            "Prusa MK4S 0.4 nozzle",
+        ]))
+        .unwrap();
+        assert_eq!(
+            parsed.printer,
+            Printer::Catalog {
+                vendor: "Prusa".into(),
+                machine: "Prusa MK4S 0.4 nozzle".into()
+            }
+        );
         assert_eq!(parsed.presets, PathBuf::from(DEFAULT_PRESETS));
         assert_eq!(parsed.orca, PathBuf::from(DEFAULT_ORCA));
         assert!(args(&with(&["--machine", "Prusa MK4S 0.4 nozzle"])).is_err());
@@ -297,49 +430,223 @@ mod tests {
     #[test]
     fn custom_bed_needs_three_positive_sizes() {
         let parsed = args(&with(&["--custom-bed", "300,250,220"])).unwrap();
-        assert_eq!(parsed.printer, Printer::Custom { width: 300.0, depth: 250.0, height: 220.0 });
-        for bad in ["300,250", "300,250,220,1", "300,0,220", "300,-1,220", "a,b,c", "300,250,inf"] {
+        assert_eq!(
+            parsed.printer,
+            Printer::Custom {
+                width: 300.0,
+                depth: 250.0,
+                height: 220.0
+            }
+        );
+        for bad in [
+            "300,250",
+            "300,250,220,1",
+            "300,0,220",
+            "300,-1,220",
+            "a,b,c",
+            "300,250,inf",
+        ] {
             assert!(args(&with(&["--custom-bed", bad])).is_err(), "{bad}");
         }
-        assert!(args(&with(&["--custom-bed", "300,250,220", "--vendor", "Prusa", "--machine", "M"])).is_err());
+        assert!(
+            args(&with(&[
+                "--custom-bed",
+                "300,250,220",
+                "--vendor",
+                "Prusa",
+                "--machine",
+                "M"
+            ]))
+            .is_err()
+        );
     }
 
     #[test]
     fn edge_margin_is_optional_and_non_negative() {
-        assert_eq!(args(&with(&["--custom-bed", "300,250,220"])).unwrap().edge_margin, 0.0);
-        assert_eq!(args(&with(&["--custom-bed", "300,250,220", "--edge-margin", "5"])).unwrap().edge_margin, 5.0);
+        assert_eq!(
+            args(&with(&["--custom-bed", "300,250,220"]))
+                .unwrap()
+                .edge_margin,
+            0.0
+        );
+        assert_eq!(
+            args(&with(&[
+                "--custom-bed",
+                "300,250,220",
+                "--edge-margin",
+                "5"
+            ]))
+            .unwrap()
+            .edge_margin,
+            5.0
+        );
         for bad in ["-1", "x", "inf"] {
-            assert!(args(&with(&["--custom-bed", "300,250,220", "--edge-margin", bad])).is_err(), "{bad}");
+            assert!(
+                args(&with(&[
+                    "--custom-bed",
+                    "300,250,220",
+                    "--edge-margin",
+                    bad
+                ]))
+                .is_err(),
+                "{bad}"
+            );
         }
     }
 
     #[test]
     fn model_must_fit_the_area_minus_the_margin_and_the_height() {
         let area = [0.0, 0.0, 250.0, 210.0];
-        assert_eq!(usable_area(area, 5.0, [240.0, 200.0, 100.0], Some(220.0)).unwrap(), [5.0, 5.0, 245.0, 205.0]);
-        let wide = usable_area(area, 5.0, [245.0, 100.0, 10.0], None).unwrap_err().to_string();
+        assert_eq!(
+            usable_area(area, 5.0, [240.0, 200.0, 100.0], Some(220.0)).unwrap(),
+            [5.0, 5.0, 245.0, 205.0]
+        );
+        let wide = usable_area(area, 5.0, [245.0, 100.0, 10.0], None)
+            .unwrap_err()
+            .to_string();
         assert!(wide.contains("does not fit the printable area 240.0x200.0 mm (250.0x210.0 mm minus the 5 mm edge margin)"), "{wide}");
         assert!(usable_area(area, 0.0, [245.0, 100.0, 10.0], None).is_ok());
-        let tall = usable_area(area, 0.0, [10.0, 10.0, 230.0], Some(220.0)).unwrap_err().to_string();
-        assert!(tall.starts_with("the model is taller than the printer"), "{tall}");
+        let tall = usable_area(area, 0.0, [10.0, 10.0, 230.0], Some(220.0))
+            .unwrap_err()
+            .to_string();
+        assert!(
+            tall.starts_with("the model is taller than the printer"),
+            "{tall}"
+        );
         assert!(usable_area(area, 0.0, [10.0, 10.0, 230.0], None).is_ok());
         assert!(usable_area(area, 105.0, [1.0, 1.0, 1.0], None).is_err());
     }
 
     #[test]
     fn gui_flavour_is_optional_and_a_known_build() {
-        assert_eq!(args(&with(&["--custom-bed", "300,250,220"])).unwrap().gui_flavour, None);
-        let parsed = args(&with(&["--custom-bed", "300,250,220", "--gui-flavour", "snapmaker-orca-2.4"])).unwrap();
+        assert_eq!(
+            args(&with(&["--custom-bed", "300,250,220"]))
+                .unwrap()
+                .gui_flavour,
+            None
+        );
+        let parsed = args(&with(&[
+            "--custom-bed",
+            "300,250,220",
+            "--gui-flavour",
+            "snapmaker-orca-2.4",
+        ]))
+        .unwrap();
         assert_eq!(parsed.gui_flavour, Some(Flavour::Snapmaker240));
-        assert!(args(&with(&["--custom-bed", "300,250,220", "--gui-flavour", "cura-5"])).is_err());
+        assert!(
+            args(&with(&[
+                "--custom-bed",
+                "300,250,220",
+                "--gui-flavour",
+                "cura-5"
+            ]))
+            .is_err()
+        );
     }
 
     #[test]
     fn printer_and_paths_are_required() {
         assert!(args(&BASE).is_err());
-        assert!(args(&["--custom-bed", "300,250,220", "--output", "o", "--work-dir", "w"]).is_err());
-        assert!(args(&["--stl", "m", "--custom-bed", "300,250,220", "--work-dir", "w"]).is_err());
+        assert!(
+            args(&[
+                "--custom-bed",
+                "300,250,220",
+                "--output",
+                "o",
+                "--work-dir",
+                "w"
+            ])
+            .is_err()
+        );
+        assert!(
+            args(&[
+                "--stl",
+                "m",
+                "--custom-bed",
+                "300,250,220",
+                "--work-dir",
+                "w"
+            ])
+            .is_err()
+        );
         assert!(args(&with(&["--custom-bed", "300,250,220", "--bogus", "x"])).is_err());
         assert!(args(&with(&["--custom-bed"])).is_err());
+    }
+}
+
+#[cfg(test)]
+mod template_tests {
+    use super::*;
+    use std::io::{Read, Write};
+    use zip::write::SimpleFileOptions;
+    // Synthetic production-extension seed, with the absent Orca 2.4 face_count metadata.
+    #[test]
+    fn custom_stl_checks_resized_bed_without_touching_shared_template() {
+        let dir = tempfile::tempdir().unwrap();
+        let seed = dir.path().join("template.3mf");
+        let mut input = zip::ZipArchive::new(std::io::Cursor::new(include_bytes!(
+            "../../../tests/fixtures/native-p1s.3mf"
+        )))
+        .unwrap();
+        let mut out = zip::ZipWriter::new(fs::File::create(&seed).unwrap());
+        for i in 0..input.len() {
+            let mut f = input.by_index(i).unwrap();
+            let mut bytes = vec![];
+            f.read_to_end(&mut bytes).unwrap();
+            match f.name() {
+                "Metadata/project_settings.config" => {
+                    let mut settings: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+                    settings["printer_model"] = orca_project::CUSTOM_PRINTER_MODEL.into();
+                    bytes = serde_json::to_vec(&settings).unwrap();
+                }
+                "Metadata/model_settings.config" => {
+                    let extra = [
+                        "matrix",
+                        "source_file",
+                        "source_offset_x",
+                        "source_offset_y",
+                        "source_offset_z",
+                    ]
+                    .map(|k| format!(r#"<metadata key="{k}" value="0"/>"#))
+                    .join("");
+                    bytes = String::from_utf8(bytes)
+                        .unwrap()
+                        .replace(
+                            "</part>",
+                            &format!("{extra}<mesh_stat edges_fixed=\"0\"/></part>"),
+                        )
+                        .into_bytes();
+                }
+                _ => {}
+            }
+            out.start_file(f.name(), SimpleFileOptions::default())
+                .unwrap();
+            out.write_all(&bytes).unwrap();
+        }
+        out.finish().unwrap();
+        let original = fs::read(&seed).unwrap();
+        let stl=b"solid tetra\nfacet normal 0 0 0\nouter loop\nvertex 0 0 0\nvertex 0 8 0\nvertex 12 0 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 0 0\nvertex 12 0 0\nvertex 0 0 6\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 0 0\nvertex 0 0 6\nvertex 0 8 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 12 0 0\nvertex 0 8 0\nvertex 0 0 6\nendloop\nendfacet\nendsolid tetra\n";
+        let result = dir.path().join("out.3mf");
+        let build = |bed| {
+            from_template(
+                &seed,
+                stl,
+                Path::new("piece.stl"),
+                &result,
+                2.,
+                None,
+                Some(bed),
+            )
+        };
+        build([120., 90., 80.]).unwrap();
+        let settings = orca_project::project_settings(&result).unwrap();
+        assert_eq!(settings["printable_height"], "80");
+        assert_eq!(settings["printable_area"][2], "120x90");
+        let mesh = goat_packer::embedded_mesh::load_object_mesh(&result).unwrap();
+        assert_eq!(mesh.height(), 6.);
+        assert_eq!(mesh.parts[0].triangles.len(), 4);
+        assert!(build([120., 90., 4.]).is_err());
+        assert!(build([13., 90., 80.]).is_err());
+        assert_eq!(fs::read(&seed).unwrap(), original);
     }
 }

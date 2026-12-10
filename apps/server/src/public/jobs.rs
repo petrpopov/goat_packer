@@ -118,9 +118,7 @@ async fn create(
             serde_json::from_str(&p.profile_json).map_err(Error::internal)?,
         )
     };
-    if a.kind == "GUEST" && r.bench_mode == "full" {
-        return Err(Error::bad("Полный перебор доступен только аккаунту"));
-    }
+    // Legacy benchMode values are accepted, but every web request uses the same native forecast.
     let reserved = 50_i64 << 20;
     maintenance::space(&s, &mut tx, &a, reserved).await?;
     let queued:i64=sqlx::query_scalar("select count(*) from queue_jobs where status in ('QUEUED','LOST','RETRY_WAIT','RUNNING','FINALIZING')").fetch_one(&mut *tx).await?;

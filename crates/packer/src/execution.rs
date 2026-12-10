@@ -16,6 +16,8 @@ pub struct Execution {
     pub cancelled: Arc<AtomicBool>,
     pub deadline: Instant,
     pub directory: PathBuf,
+    /// False in every HTTP worker, including the local server.
+    pub allow_processes: bool,
 }
 thread_local! { static CURRENT: RefCell<Option<Execution>> = const { RefCell::new(None) }; }
 impl Execution {
@@ -56,4 +58,8 @@ pub fn checkpoint() {
 }
 pub fn directory() -> Option<PathBuf> {
     CURRENT.with_borrow(|cx| cx.as_ref().map(|cx| cx.directory.clone()))
+}
+
+pub fn processes_allowed() -> bool {
+    CURRENT.with_borrow(|cx| cx.as_ref().is_none_or(|cx| cx.allow_processes))
 }

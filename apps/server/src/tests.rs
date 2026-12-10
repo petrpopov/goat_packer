@@ -5,7 +5,9 @@ use crate::{
     request::{JobRequest, Kind},
 };
 use axum::{Router, body::to_bytes, http::Request};
+use goat_packer::execution::Execution;
 use serde_json::{Value, json};
+use std::{fs, sync::atomic::AtomicBool, time::Instant};
 use std::{
     io::{Cursor, Write},
     time::Duration,
@@ -161,4 +163,153 @@ fn progress_tracks_attempts_without_sharing_jobs() {
     assert_eq!(a.status()["stage"]["attempt"], 2);
     assert_eq!(a.status()["stage"]["history"].as_array().unwrap().len(), 3);
     assert!(b.status()["stage"].is_null());
+}
+
+#[test]
+fn cold_web_jobs_forecast_window_schedule_and_ams_without_child_processes() {
+    use crate::{
+        engine::{Live, Task},
+        request::Kind,
+    };
+    use goat_packer::{
+        first_layer::{ProjectSettings, SlicerBuild},
+        print_forecast::project_prefixes,
+        scheduler::object_count_3mf,
+    };
+    let project = include_bytes!("../../../tests/fixtures/native-p1s.3mf");
+    let settings = ProjectSettings::from_json(
+        &serde_json::from_slice(include_bytes!(
+            "../../../tests/fixtures/native-p1s-settings.json"
+        ))
+        .unwrap(),
+    );
+    let root = tempfile::tempdir().unwrap();
+    let source = root.path().join("source.3mf");
+    fs::write(&source, project).unwrap();
+    let first = project_prefixes(&source, &settings, SlicerBuild::BambuStudio, 0.).unwrap()[0]
+        .slicer_total_seconds;
+    let mut profile: serde_json::Value = serde_json::from_slice(include_bytes!(
+        "../../../tests/fixtures/profiles/corner_bed.json"
+    ))
+    .unwrap();
+    goat_packer::project_settings_edit::edit_project_settings_in_3mf(&source, |settings| {
+        settings["printer_model"] = profile["printer_name"].clone();
+        Ok(())
+    })
+    .unwrap();
+    profile["printable_area"] = json!([0, 0, 250, 176]);
+    profile["exclusion_rectangles"] = json!([]);
+    profile["filament_change_seconds"] = 70.into();
+    let run = |request: JobRequest, name: &str, input: &std::path::Path| {
+        let dir = root.path().join(name);
+        fs::create_dir(&dir).unwrap();
+        fs::copy(input, dir.join("input.3mf")).unwrap();
+        let live = Live::default();
+        let task = Task {
+            request,
+            profile: profile.clone(),
+            dir: dir.clone(),
+            original: "cube.3mf".into(),
+            cache: None,
+        };
+        let info = task
+            .run(
+                &live,
+                Arc::new(AtomicBool::new(false)),
+                1,
+                Duration::from_secs(90),
+            )
+            .unwrap();
+        (info, live.status(), dir)
+    };
+    let time_budget = first as f64 * 1.6;
+    let (info, progress, dir) = run(
+        JobRequest {
+            time_window_hours: Some(time_budget / 3600.),
+            time_margin_pct: Some(0.),
+            precision: "fast".into(),
+            ..Default::default()
+        },
+        "pack",
+        &source,
+    );
+    assert_eq!(info["time"]["source"], "model");
+    assert_eq!(info["objectCount"], 1);
+    assert!(info["time"]["fullCount"].as_u64().unwrap() > 1);
+    assert!(info["time"]["correctedSeconds"].as_f64().unwrap() <= time_budget);
+    let packed = dir.join("packed.3mf");
+    assert_eq!(object_count_3mf(&packed).unwrap(), 1);
+    let report: serde_json::Value =
+        serde_json::from_slice(&fs::read(dir.join("packed.verification.json")).unwrap()).unwrap();
+    assert_eq!(report["final_sliced"], false);
+    assert!(
+        progress["stage"]["planned"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|s| !s.as_str().unwrap().contains("slice"))
+    );
+    let (info, progress, dir) = run(
+        JobRequest {
+            kind: Kind::Schedule,
+            bench_mode: "full".into(),
+            ..Default::default()
+        },
+        "schedule",
+        &packed,
+    );
+    assert_eq!(info["source"], "model");
+    assert_eq!(
+        progress["stage"]["visited"],
+        json!(["estimating", "scheduling"])
+    );
+    assert_eq!(progress["stage"]["visited"], progress["stage"]["planned"]);
+    for name in ["schedule.csv", "schedule.xlsx", "plates.3mf", "report.json"] {
+        assert!(dir.join(name).is_file());
+    }
+    let report: serde_json::Value =
+        serde_json::from_slice(&fs::read(dir.join("report.json")).unwrap()).unwrap();
+    assert_eq!(report["benchmarks"][0]["origin"], "Model");
+    assert!(report["benchmarks"][0]["filament_grams"].as_f64().unwrap() > 0.);
+    let (info, _, dir) = run(
+        JobRequest {
+            kind: Kind::Calibration,
+            ..Default::default()
+        },
+        "calibration",
+        &source,
+    );
+    assert_eq!(info["source"], "model");
+    assert!(info["changesSliced"].is_null());
+    assert_eq!(info["changesExpected"], 10);
+    assert!(
+        info["estimateBSeconds"].as_u64().unwrap() > info["estimateASeconds"].as_u64().unwrap()
+    );
+    for name in [
+        "calib_A.3mf",
+        "calib_B.3mf",
+        "calibration.json",
+        "instructions.md",
+    ] {
+        assert!(dir.join("out").join(name).is_file());
+    }
+}
+
+#[test]
+fn web_context_refuses_even_an_attempt_to_start_a_command() {
+    let dir = tempfile::tempdir().unwrap();
+    let cx = Execution {
+        on_event: Arc::new(|_| {}),
+        cancelled: Arc::new(AtomicBool::new(false)),
+        deadline: Instant::now() + Duration::from_secs(5),
+        directory: dir.path().into(),
+        allow_processes: false,
+    };
+    cx.enter(|| {
+        let e = goat_packer::process_output::bounded_output(&mut std::process::Command::new(
+            dir.path().join("not-installed"),
+        ))
+        .unwrap_err();
+        assert_eq!(e.kind(), std::io::ErrorKind::PermissionDenied);
+    });
 }

@@ -40,6 +40,8 @@ export function localPackArgs(form: FormData): string[] {
     field(form, 'clearance') ?? '',
     '--attempts',
     DEFAULT_ATTEMPTS,
+    '--support-source',
+    'model',
   ];
   const option = (flag: string, value: string | null) => {
     if (value !== null) args.push(flag, value);
@@ -53,6 +55,12 @@ export function localPackArgs(form: FormData): string[] {
   if (nozzle !== null && nozzle.toLowerCase() !== NOZZLE_CLEAN_OFF) option('--nozzle-clean', nozzle);
   option('--support-overlap-mm', field(form, 'supportOverlapMm'));
   option('--slicer', field(form, 'slicer'));
+  option('--time-window-hours', field(form, 'timeWindowHours'));
+  option('--time-margin-pct', field(form, 'timeMarginPct'));
+  if (field(form, 'amsCorrection') === 'true') {
+    args.push('--ams-correction');
+    option('--change-seconds', field(form, 'changeSeconds'));
+  }
   option('--cache-dir', LOCAL_PATHS.cacheDir);
   return args;
 }

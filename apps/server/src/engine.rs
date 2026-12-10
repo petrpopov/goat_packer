@@ -56,6 +56,8 @@ impl Live {
                 a.stage["detail"] = v["message"].clone();
                 a.stage["label"] = v["message"].clone();
                 a.phase = match id.as_str() {
+                    Some("estimating") => "estimating",
+                    Some("scheduling") => "optimizing",
                     Some("modelling" | "probe_slice") => "probe",
                     Some("assembling") => "assembling",
                     Some("writing") => "writing",
@@ -150,13 +152,14 @@ impl Task {
             cancelled,
             deadline: Instant::now() + timeout,
             directory: self.dir.clone(),
+            allow_processes: false,
         };
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             rayon::ThreadPoolBuilder::new()
                 .num_threads(threads)
                 .build_scoped(
                     |thread| cx.enter(|| thread.run()),
-                    |pool| pool.install(|| self.execute(live)),
+                    |pool| pool.install(|| self.execute()),
                 )
         }));
         fs::write(
@@ -172,54 +175,42 @@ impl Task {
             Err(_) => anyhow::bail!("Ошибка вычисления"),
         }
     }
-    fn execute(&self, live: &Live) -> goat_jobs::AppResult<V> {
+    fn execute(&self) -> goat_jobs::AppResult<V> {
         goat_packer::execution::checkpoint();
         let d = &self.dir;
         let r = &self.request;
         let path = d.join("profile.json");
-        let mut p: PrinterProfile = serde_json::from_value(self.profile.clone())?;
-        let k = p.slicer_kind.to_ascii_uppercase();
-        if let Ok(val) = std::env::var(format!("GOAT_{k}_SLICER")) {
-            p.slicer_path = val
-        }
+        let p: PrinterProfile = serde_json::from_value(self.profile.clone())?;
         fs::write(&path, serde_json::to_vec(&p)?)?;
         let project = d.join("input.3mf");
         if stl(&self.original) {
-            let printer = match &r.custom_bed {
-                Some(b) => source::Printer::Custom {
-                    width: b.width,
-                    depth: b.depth,
-                    height: b.height,
-                },
-                None => source::Printer::Catalog {
-                    vendor: self.profile["vendor"].as_str().ok_or("нет vendor")?.into(),
-                    machine: self.profile["orca_machine"]
-                        .as_str()
-                        .ok_or("нет orca_machine")?
-                        .into(),
-                },
-            };
-            source::run(&source::Args {
-                stl: d.join("input.stl"),
-                presets: std::env::var_os(format!("GOAT_{k}_PRESETS"))
-                    .map(PathBuf::from)
-                    .unwrap_or_else(|| format!("/opt/presets/{}", p.slicer_kind).into()),
-                orca: PathBuf::from(&p.slicer_path),
-                printer,
-                output: project.clone(),
-                work_dir: d.join("source"),
-                edge_margin: p.edge_margin_mm,
-                gui_flavour: p.gui_flavour.as_ref().and_then(|f| {
-                    goat_packer::support_model::flavour::Flavour::from_name(
-                        serde_json::to_value(f).ok()?.as_str()?,
-                    )
+            let templates = std::env::var_os("GOAT_STL_TEMPLATES")
+                .map(PathBuf::from)
+                .unwrap_or_else(|| PathBuf::from("/opt/goat/templates"));
+            let template = templates.join(&p.slicer_kind).join(format!("{}.3mf", p.id));
+            if !template.is_file() {
+                return Err(format!(
+                    "Не установлен STL-шаблон для {} ({})",
+                    p.printer_name, p.slicer_kind
+                )
+                .into());
+            }
+            source::from_template(
+                &template,
+                &fs::read(d.join("input.stl"))?,
+                Path::new(&self.original),
+                &project,
+                p.edge_margin_mm,
+                p.gui_flavour.as_ref().and_then(|f| {
+                    goat_packer::support_model::flavour::Flavour::from_name(&f.to_string())
                 }),
-                template: None,
-            })?;
+                r.custom_bed.as_ref().map(|b| [b.width, b.depth, b.height]),
+            )?;
         }
         match r.kind {
             Kind::Pack => {
                 let mut a = pack::Args::new(project, path, d.join("packed.3mf"));
+                a.support_source = pack::args::SupportSource::Model;
                 a.work_dir = d.join("work");
                 a.layout = if r.layout == "grid" {
                     pack::Layout::Grid
@@ -250,22 +241,21 @@ impl Task {
                 }
                 let o = pack::run(a)?;
                 Ok(
-                    json!({"objectCount":o.object_count,"profileId":p.id,"clearanceMm":r.clearance,"supportsDetected":o.supports_detected,"supportOverlapMm":o.support_overlap_mm,"targetSlicer":o.target_slicer,"precision":o.precision,"tower":o.tower.map(|t|json!({"anchorXMm":t.anchor.x,"anchorYMm":t.anchor.y,"widthMm":t.size[0],"depthMm":t.size[1]})),"time":o.time.map(|t|json!({"windowHours":t.window_hours,"marginPct":t.margin_pct,"realChangeSeconds":t.real_change_s,"chosenCount":t.chosen_count,"fullCount":t.samples.iter().map(|s|s.count).max().unwrap_or(t.chosen_count),"correctedSeconds":t.corrected_s}))}),
+                    json!({"objectCount":o.object_count,"profileId":p.id,"clearanceMm":r.clearance,"supportsDetected":o.supports_detected,"supportOverlapMm":o.support_overlap_mm,"targetSlicer":o.target_slicer,"precision":o.precision,"tower":o.tower.map(|t|json!({"anchorXMm":t.anchor.x,"anchorYMm":t.anchor.y,"widthMm":t.size[0],"depthMm":t.size[1]})),"time":o.time.map(|t|json!({"source":t.source,"windowHours":t.window_hours,"marginPct":t.margin_pct,"realChangeSeconds":t.real_change_s,"chosenCount":t.chosen_count,"fullCount":t.samples.iter().map(|s|s.count).max().unwrap_or(t.chosen_count),"correctedSeconds":t.corrected_s}))}),
                 )
             }
             Kind::Calibration => {
-                let v = calibration::run(calibration::Args {
+                let v = calibration::run_model(calibration::Args {
                     template: project,
                     profile: path,
                     variant: goat_packer::ams_calibration::Variant::parse(&r.variant)?,
                     out_dir: d.join("out"),
                 })?;
                 Ok(
-                    json!({"profileId":p.id,"variant":v["variant"],"changesExpected":v["changes_expected"],"changesSliced":v["changes_sliced"],"estimateASeconds":v["estimate_a_s"],"estimateBSeconds":v["estimate_b_s"],"slicerChangeSeconds":v["slicer_change_s"],"instructions":fs::read_to_string(d.join("out/instructions.md"))?}),
+                    json!({"profileId":p.id,"source":v["source"],"variant":v["variant"],"changesExpected":v["changes_expected"],"changesSliced":v["changes_sliced"],"estimateASeconds":v["estimate_a_s"],"estimateBSeconds":v["estimate_b_s"],"slicerChangeSeconds":v["slicer_change_s"],"instructions":fs::read_to_string(d.join("out/instructions.md"))?}),
                 )
             }
             Kind::Schedule => {
-                live.0.lock().unwrap().phase = "benchmark".into();
                 let [day_start, night_start, horizon_end] = r.clocks()?;
                 let o = schedule::run(
                     schedule::Args {
@@ -283,11 +273,7 @@ impl Task {
                         day_start,
                         night_start,
                         horizon_end,
-                        bench_mode: if r.bench_mode == "full" {
-                            schedule::BenchMode::Full
-                        } else {
-                            schedule::BenchMode::Adaptive
-                        },
+                        bench_mode: schedule::BenchMode::Model,
                         reuse_benchmarks: false,
                         ams_correction: r.ams_correction,
                     },
@@ -334,7 +320,7 @@ impl Task {
                 }
                 book.save(d.join("schedule.xlsx"))?;
                 Ok(
-                    json!({"printer":s.printer,"jobs":jobs,"plates":plates,"totalObjects":s.total_objects,"totalFilamentGrams":s.total_filament_grams,"completionClock":schedule::clock_label(s.completion_seconds)}),
+                    json!({"source":"model","printer":s.printer,"jobs":jobs,"plates":plates,"totalObjects":s.total_objects,"totalFilamentGrams":s.total_filament_grams,"completionClock":schedule::clock_label(s.completion_seconds)}),
                 )
             }
         }
