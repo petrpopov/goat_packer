@@ -62,7 +62,7 @@ pub struct PackSummary {
     /// Seconds the support model took (0 with probes).
     #[serde(default)]
     pub model_seconds: f64,
-    /// Where the supports of the plan came from (`probe` or `model`): kept with the plan so a
+    /// Where the supports of the plan came from (`probe`, `saved_probe` or `model`): kept with the plan so a
     /// resumed `--finish-state` run reports the plate's own source, not its own arguments'.
     #[serde(default = "probe_source")]
     pub support_source: String,

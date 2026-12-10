@@ -97,10 +97,11 @@ export default function PackPage() {
   });
 
   const computePlace = useComputePlace({
-    ready: file !== null && !preview.parsing,
-    profileId: selection.custom ? null : selection.profileId,
+    ready: !viewing && file !== null && selection.detection === 'ok' && !preview.parsing,
+    profileId: viewing || selection.custom ? null : selection.profileId,
     precision: values.precision,
     stl: selection.stl,
+    needsSupportProbes: selection.needsSupportProbes,
     custom: selection.custom,
   });
 

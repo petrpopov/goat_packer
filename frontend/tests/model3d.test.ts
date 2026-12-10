@@ -49,6 +49,9 @@ describe('parseModel', () => {
     const m = parseModel('project.3mf', zip.buffer as ArrayBuffer);
     expect(m.triangles).toBe(4);
     expect(m.size.map((v) => Math.round(v))).toEqual([6, 4, 3]);
+    const turned = root.replace('1 0 0 0 1 0 0 0 1 128 128 3', '0 1 0 -1 0 0 0 0 1 128 128 3');
+    const turnedZip = zipSync({ '3D/3dmodel.model': strToU8(turned), '3D/Objects/mesh.model': strToU8(mesh) });
+    expect(parseModel('turned.3mf', turnedZip.buffer as ArrayBuffer).size).toEqual([4, 6, 3]);
   });
 
   test('unsupported extension throws a Russian message', () => {

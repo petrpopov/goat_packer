@@ -55,6 +55,7 @@ pub(super) fn read_template_entries(template: &Path) -> Result<Entries, String> 
             .by_index(index)
             .map_err(|error| format!("cannot read template entry {index}: {error}"))?;
         let name = entry.name().to_owned();
+        if name == super::MEASURED_SUPPORT_ENTRY { continue; }
         let mut bytes = Vec::new();
         entry
             .read_to_end(&mut bytes)

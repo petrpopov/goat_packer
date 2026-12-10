@@ -1,4 +1,5 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
+import { packProgress } from '@/utils/progress';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ApiError } from '@/api/http';
 import { deleteJob, downloadJobInput } from '@/api/services';
@@ -31,6 +32,10 @@ export function usePackJob(jobId: string | null) {
   });
   const inputFile = external ? (input.data ?? null) : null;
 
+  const stage = useMemo(
+    () => job?.stage && packProgress(job.stage, job.params?.autoOrient === true),
+    [job?.stage, job?.params?.autoOrient]
+  );
   const result: PackJobInfo | null = job?.pack ?? null;
   const deliverables: JobArtifact[] = job?.artifacts ?? [];
   /** Сколько объектов получилось; null — итога ещё нет. */
@@ -54,6 +59,7 @@ export function usePackJob(jobId: string | null) {
 
   return {
     query,
+    stage,
     job,
     gone,
     active,

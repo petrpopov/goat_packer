@@ -35,7 +35,7 @@ fn drain(mut input: impl Read, stream: &str, structured: bool) -> io::Result<Vec
 }
 
 pub fn bounded_output(command: &mut Command) -> io::Result<Output> {
-    if !crate::execution::processes_allowed(){return Err(io::Error::new(io::ErrorKind::PermissionDenied,"external processes are disabled for this job"));}
+    if !crate::execution::program_allowed(command.get_program()){return Err(io::Error::new(io::ErrorKind::PermissionDenied,"this external program is not permitted for this job"));}
     let started = Instant::now();
     let structured = std::env::var("GOAT_LOG_FORMAT").as_deref() == Ok("json");
     let embedded = crate::execution::directory();

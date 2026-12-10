@@ -8,6 +8,7 @@ import type { DetectProfileResponse, PrinterProfile, ProjectBed } from '@/api/ty
 import { isStlName } from './printers';
 
 const SETTINGS_ENTRY = 'Metadata/project_settings.config';
+const OBJECT_SETTINGS = 'Metadata/model_settings.config';
 /** Точки ближе друг к другу считаются одной (OrcaBed.EPSILON). */
 const EPSILON = 1e-6;
 const RECTANGLE_CORNERS = 4;
@@ -15,17 +16,30 @@ const RECTANGLE_CORNERS = 4;
 type Settings = Record<string, unknown>;
 type Point = [number, number];
 
-/** project_settings.config проекта; null — файла нет или он не JSON-объект. */
-export function readProjectSettings(archive: Uint8Array): Settings | null {
-  const entries = unzipSync(archive, { filter: (entry) => entry.name === SETTINGS_ENTRY });
-  const raw = entries[SETTINGS_ENTRY];
-  if (!raw) return null;
-  try {
-    const settings: unknown = JSON.parse(strFromU8(raw));
-    return settings && typeof settings === 'object' && !Array.isArray(settings) ? (settings as Settings) : null;
-  } catch {
-    return null;
-  }
+/** Routing hint only, not a second support model. The worker resolves the actual build
+ * object's overrides. If object/part metadata could enable Hybrid, defer to it rather
+ * than silently choosing the less dense browser prediction. Never inflate mesh XML here. */
+function needsProbeServer(settings: Settings, overrides: string): boolean {
+  const text = (v: unknown) => String(Array.isArray(v) ? v[0] : v).trim();
+  const needsProbes = (enable: unknown, style: unknown) =>
+    ['true', '1'].includes(text(enable)) && text(style) === 'tree_hybrid';
+  if (needsProbes(settings.enable_support, settings.support_style)) return true;
+  if (!/support_style|enable_support|&#/.test(overrides)) return false;
+  // Read only the small settings XML. Multiple objects are ambiguous for this hint;
+  // the worker selects the actual one by build-item ID. No object name or paint tag is a setting.
+  if (typeof DOMParser === 'undefined') return true;
+  const xml = new DOMParser().parseFromString(overrides, 'application/xml');
+  if (xml.querySelector('parsererror')) return true;
+  return Array.from(xml.getElementsByTagNameNS('*', 'object')).some((object) => {
+    let style = settings.support_style;
+    let enable = settings.enable_support;
+    for (const metadata of object.children) {
+      if (metadata.localName !== 'metadata') continue;
+      if (metadata.getAttribute('key') === 'support_style') style = metadata.getAttribute('value');
+      if (metadata.getAttribute('key') === 'enable_support') enable = metadata.getAttribute('value');
+    }
+    return needsProbes(enable, style);
+  });
 }
 
 /** Список строк ["0x0","256x0",…] или одна строка "0x0,256x0,…"; null — не точки. */
@@ -96,10 +110,30 @@ export function matchProfile(printerModel: string, profiles: PrinterProfile[]): 
 
 export async function detectInBrowser(file: File, profiles: PrinterProfile[]): Promise<DetectProfileResponse> {
   if (isStlName(file.name)) return { profileId: null, printerModel: null, kind: 'stl', projectBed: null };
-  const settings = readProjectSettings(new Uint8Array(await file.arrayBuffer()));
-  if (!settings) throw new Error('В 3MF нет настроек слайсера (Metadata/project_settings.config)');
+  let oversizedOverrides = false;
+  const entries = unzipSync(new Uint8Array(await file.arrayBuffer()), {
+    filter: (entry) => {
+      if (entry.name !== OBJECT_SETTINGS) return entry.name === SETTINGS_ENTRY;
+      oversizedOverrides = entry.originalSize > 8 * 1024 * 1024;
+      return !oversizedOverrides;
+    },
+  });
+  const raw = entries[SETTINGS_ENTRY];
+  if (!raw) throw new Error('В 3MF нет настроек слайсера (Metadata/project_settings.config)');
+  const settings: Settings = JSON.parse(strFromU8(raw));
+  if (!settings || typeof settings !== 'object' || Array.isArray(settings))
+    throw new Error('Некорректные настройки 3MF');
+  const needsSupportProbes =
+    oversizedOverrides ||
+    needsProbeServer(settings, entries[OBJECT_SETTINGS] ? strFromU8(entries[OBJECT_SETTINGS]) : '');
   const printerModel =
     typeof settings.printer_model === 'string' && settings.printer_model.trim() ? settings.printer_model.trim() : null;
   const profileId = printerModel ? matchProfile(printerModel, profiles) : null;
-  return { profileId, printerModel, kind: '3mf', projectBed: profileId === null ? projectBed(settings) : null };
+  return {
+    profileId,
+    printerModel,
+    kind: '3mf',
+    projectBed: profileId === null ? projectBed(settings) : null,
+    ...(needsSupportProbes ? { needsSupportProbes: true } : {}),
+  };
 }

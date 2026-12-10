@@ -58,7 +58,8 @@ pub fn slice_project(
         &output_dir,
         &input,
     );
-    let output = goat_packer::process_output::bounded_output(&mut command)?;
+    let output = goat_packer::process_output::bounded_output(&mut command)
+        .map_err(|e| format!("cannot run {} slicer at {}: {e}", profile.slicer_kind, profile.slicer_path))?;
     let log_path = work_dir.join(format!("{label}_slice.log"));
     fs::write(&log_path, [&output.stdout[..], &output.stderr[..]].concat())?;
     if !output.status.success() {

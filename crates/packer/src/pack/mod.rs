@@ -54,7 +54,7 @@ use std::time::Instant;
 /// Bumped on any change that can make `pack` or `refine` return another outcome for the same
 /// prints, rules, tower and options (a member, the ranking, the checks, the ladder): cached
 /// packing results (`colored_3mf_packer`'s `pack-<key>.json`) then miss.
-pub const PACK_VERSION: u32 = 2;
+pub const PACK_VERSION: u32 = 3;
 
 /// The members `pack` runs on fixed rotation classes. `Mixed` needs a footprint that may
 /// turn freely, so only the legacy search runs it.
@@ -303,9 +303,8 @@ fn fixed_context<'a>(
         body_rule: rules.body_rule,
         support_overlap_mm: options.support_overlap_mm,
     };
-    let masks = prints
-        .iter()
-        .map(|print| KindShapes::new(print, mask_rules).rasterize(options.resolution))
+    let masks = KindShapes::for_plate(prints, mask_rules)
+        .map(|s| s.rasterize(options.resolution))
         .collect();
     let mut ctx = Ctx::new(masks, (0..prints.len()).collect(), zones, grid);
     if let Some(spec) = tower {

@@ -42,7 +42,8 @@ export default function PackScene({
   const { job, running } = pack;
   // Ссылка на layout стабильна между опросами (structural sharing react-query) — сцена не перестраивается зря.
   const jobLayout = job?.layout;
-  const placed = useMemo(() => sceneLayout(jobLayout), [jobLayout]);
+  const referenceAngle = job?.pack?.orientationDeg ?? 0;
+  const placed = useMemo(() => sceneLayout(jobLayout, referenceAngle), [jobLayout, referenceAngle]);
   const mode = running ? 'running' : job?.status === 'SUCCEEDED' ? 'done' : 'idle';
   /** Идёт перебор раскладок, позиций ещё нет: на столе мелькают проекции модели. */
   const searching = running && job?.stage?.id === 'packing' && placed.placements.length === 0;

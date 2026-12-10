@@ -67,11 +67,17 @@ fn project_settings_and_request_modes_are_validated_before_queueing() {
         ..Default::default()
     };
     assert!(r.validate().is_ok());
+    assert!(!r.auto_orient);
+    r.auto_orient = true;
+    assert!(r.validate().is_ok());
+    assert_eq!(serde_json::to_value(&r).unwrap()["autoOrient"], true);
     r.pack_job_id = Some("previous".into());
     assert!(r.validate().is_err());
     r.file_id = None;
     assert!(r.validate().is_err());
     r.kind = Kind::Schedule;
+    assert!(r.validate().is_err(), "angle search is pack-only");
+    r.auto_orient = false;
     assert!(r.validate().is_ok());
     r.time_window_hours = Some(f64::NAN);
     assert!(r.validate().is_err());
@@ -207,6 +213,7 @@ fn cold_web_jobs_forecast_window_schedule_and_ams_without_child_processes() {
         let live = Live::default();
         let task = Task {
             request,
+            sandboxed: false,
             profile: profile.clone(),
             dir: dir.clone(),
             original: "cube.3mf".into(),
@@ -296,15 +303,22 @@ fn cold_web_jobs_forecast_window_schedule_and_ams_without_child_processes() {
 }
 
 #[test]
-fn web_context_refuses_even_an_attempt_to_start_a_command() {
+fn web_context_without_slicer_capability_refuses_commands() {
     let dir = tempfile::tempdir().unwrap();
     let cx = Execution {
         on_event: Arc::new(|_| {}),
         cancelled: Arc::new(AtomicBool::new(false)),
         deadline: Instant::now() + Duration::from_secs(5),
         directory: dir.path().into(),
-        allow_processes: false,
+        slicer_program: None,
     };
+    let mut allowed = cx.clone();
+    allowed.slicer_program = Some(dir.path().join("slicer"));
+    allowed.enter(|| {
+        assert!(goat_packer::execution::program_allowed(dir.path().join("slicer").as_os_str()));
+        assert!(!goat_packer::execution::program_allowed(dir.path().join("other").as_os_str()));
+        assert!(!goat_packer::execution::program_allowed(std::ffi::OsStr::new("slicer")));
+    });
     cx.enter(|| {
         let e = goat_packer::process_output::bounded_output(&mut std::process::Command::new(
             dir.path().join("not-installed"),

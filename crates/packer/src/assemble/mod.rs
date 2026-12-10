@@ -12,6 +12,9 @@
 //! model and its meshes), `metadata` (settings, cut information, plate JSON), `bed` and
 //! `preview` (thumbnails), `format` (numbers and ids).
 
+/// Optional measured support data is for the single input object only, never the clones.
+pub const MEASURED_SUPPORT_ENTRY: &str = "Metadata/goat_measured_supports.json";
+
 mod archive;
 mod bed;
 mod core_model;

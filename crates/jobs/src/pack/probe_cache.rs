@@ -13,12 +13,12 @@ use crate::pack::probe::ClassProbe;
 
 /// Bumped whenever what a probe stores, or how it is read from G-code, changes: old entries
 /// then miss instead of feeding stale geometry to the packer.
-pub const MODEL_VERSION: u32 = 1;
+pub const MODEL_VERSION: u32 = 2; // The producer build is recorded from the probe G-code.
 
 /// SHA-256 hex of everything the probe of `rotation_deg` at `centre` depends on: the mesh of
 /// every part with its paint, the item transform, the whole project settings, the slicer
 /// binary, the rotation and where the probe object stands.
-pub fn cache_key(job: &Job, rotation_deg: f64, centre: Point) -> String {
+pub fn cache_key(job: &Job, rotation_deg: f64, centre: Point) -> AppResult<String> {
     let mut hash = Sha256::new();
     hash.update(MODEL_VERSION.to_le_bytes());
     hash_mesh(&mut hash, &job.mesh);
@@ -26,6 +26,24 @@ pub fn cache_key(job: &Job, rotation_deg: f64, centre: Point) -> String {
         hash.update(value.to_le_bytes());
     }
     hash_bytes(&mut hash, &settings_identity(&job.settings_bytes));
+    // A project-level style does not describe per-object/per-part paint overrides, layer
+    // ranges and profiles. The probe copy preserves these entries. Never reuse yesterday's
+    // contours after changing one of them, even on a byte-identical mesh.
+    let mut archive = zip::ZipArchive::new(fs::File::open(&job.args.source_3mf)?)?;
+    for name in ["Metadata/model_settings.config", "Metadata/layer_config_ranges.xml",
+                 "Metadata/layer_heights_profile.txt", "Metadata/custom_gcode_per_layer.xml"] {
+        if let Some(i) = archive.index_for_name(name) {
+            let mut entry = archive.by_index(i)?;
+            hash_bytes(&mut hash, name.as_bytes());
+            hash.update(entry.size().to_le_bytes());
+            std::io::copy(&mut entry, &mut hash)?;
+        }
+    }
+    hash_bytes(&mut hash, job.profile.slicer_kind.as_bytes());
+    // In a worker, slicer_path is a socket client, not the actual runner binary.
+    if let Ok(build) = std::env::var("GOAT_PROBE_SLICER_BUILD") {
+        hash_bytes(&mut hash, build.as_bytes());
+    }
     // The probe copy is edited when the gap is forced; hashed only then, so a plate that
     // slices with its project's own value keeps the keys (and cache entries) it always had.
     if job.own_gap.edits_project() {
@@ -38,7 +56,7 @@ pub fn cache_key(job: &Job, rotation_deg: f64, centre: Point) -> String {
     for value in [rotation_deg, centre.x, centre.y] {
         hash.update(value.to_le_bytes());
     }
-    format!("{:x}", hash.finalize())
+    Ok(format!("{:x}", hash.finalize()))
 }
 
 /// The project settings as the slicer reads them: JSON with sorted keys and without

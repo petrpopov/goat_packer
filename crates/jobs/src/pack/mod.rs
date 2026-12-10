@@ -17,9 +17,12 @@ mod class_print;
 mod from_model;
 mod gaps;
 mod job;
+#[cfg(test)]
+mod hybrid_tests;
 mod learn;
 mod loops_ops;
 mod margins;
+mod measured;
 mod model;
 mod order;
 mod orientation;
@@ -58,6 +61,7 @@ use verify::PlateRun;
 pub fn run(mut args: Args) -> AppResult<ColoredPackReport> {
     args.cache_missed = Default::default();
     let job = Job::open(args)?;
+    measured::check_export(&job)?;
     progress::plan(&stage_plan(&job));
     // `--finish-state`: the plate was packed by an earlier run; its plan and layout come back
     // from the state file and only the verification runs.
@@ -85,11 +89,15 @@ fn stage_plan(job: &Job) -> Vec<Stage> {
     let verify = finishing || job.args.verify;
     let mut stages = Vec::new();
     if !finishing {
-        // `Auto` plans the model; a refused project announces its probe stage when it starts.
+        // Known live-probe styles start at ProbeSlice. A model refusal can discover it later.
         stages.push(match job.args.support_source {
-            args::SupportSource::Probe => Stage::ProbeSlice,
-            args::SupportSource::Model | args::SupportSource::Auto => Stage::Modelling,
+            _ if model::starts_with_probes(job) => Stage::ProbeSlice,
+            _ if job.model_settings().is_ok_and(|s| !s.enable_support) => Stage::Geometry,
+            _ => Stage::Modelling,
         });
+        if !matches!(job.args.orientation, args::Orientation::Turn(_)) {
+            stages.push(Stage::Orientation);
+        }
         stages.push(Stage::Packing);
     }
     if !verify && job.window_s.is_some() { stages.push(Stage::Estimating); }

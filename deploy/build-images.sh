@@ -6,7 +6,7 @@ set -eu
 version=${1:?usage: deploy/build-images.sh <version>}
 cd "$(dirname "$0")/.."
 build() { docker build --platform linux/amd64 --build-arg APT_MIRROR="${APT_MIRROR:-}" "$@" .; }
-# Only data here. Never download or run an exporter to build or start the web application.
+# STL conversion stays data-only; the worker uses a separate sandbox for support probes.
 if [ -n "${GOAT_STL_TEMPLATES:-}" ]; then
   templates=$GOAT_STL_TEMPLATES
   test -s "$templates/orca/custom.3mf" || { echo 'missing custom STL template' >&2; exit 1; }
@@ -15,6 +15,11 @@ else
   docker image inspect "$tag" >/dev/null 2>&1 || { echo "Missing $tag. Supply GOAT_STL_TEMPLATES or prepare the data once with deploy/build-stl-templates.sh on a build host." >&2; exit 1; }
   templates=docker-image://$tag
 fi
+for kind in bambu orca; do
+  base=$(sh deploy/build-slicer-base.sh "$kind")
+  build -f deploy/Dockerfile.runner --build-arg SLICER_IMAGE="$base" -t "goat-packer-runner-$kind:$version"
+done
+build -f deploy/Dockerfile.backend --target supervisor -t "goat-packer-sandbox:$version"
 build -f deploy/Dockerfile.backend --target api -t "goat-packer-api:$version"
 build -f deploy/Dockerfile.backend --build-context "stl-templates=$templates" --target worker -t "goat-packer-worker:$version"
 build -f deploy/Dockerfile.frontend --build-arg GOAT_VERSION="$version" \

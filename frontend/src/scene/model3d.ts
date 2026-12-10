@@ -70,7 +70,7 @@ interface ComponentRef {
 }
 interface ModelFile {
   objects: Map<string, MeshObject | ComponentRef[]>;
-  items: { objectId: string }[];
+  items: { objectId: string; transform: Matrix }[];
 }
 
 function parseModelXml(xml: string): ModelFile {
@@ -99,13 +99,16 @@ function parseModelXml(xml: string): ModelFile {
       objects.set(id, refs);
     }
   }
-  const items = [...xml.matchAll(/<item\b([^>]*)\/?>/g)].map((m) => ({ objectId: attrs(m[1]).objectid }));
+  const items = [...xml.matchAll(/<item\b([^>]*)\/?>/g)].map((m) => {
+    const a = attrs(m[1]);
+    return { objectId: a.objectid, transform: parseMatrix(a.transform) };
+  });
   return { objects, items };
 }
 
 /**
  * Первый объект сборки со всеми компонентами (цветные части лежат в 3D/Objects/*.model).
- * Трансформ самого build item не применяется: модель всё равно центрируется на столе.
+ * Поворот и масштаб build item входят в геометрию пакера; центрируем уже после них.
  */
 function parse3mf(buffer: ArrayBuffer): Float32Array {
   const files = unzipSync(new Uint8Array(buffer), { filter: (f) => f.name.toLowerCase().endsWith('.model') });
@@ -139,7 +142,7 @@ function parse3mf(buffer: ArrayBuffer): Float32Array {
       );
     }
   };
-  emit(rootPath, first.objectId, IDENTITY, 0);
+  emit(rootPath, first.objectId, first.transform, 0);
   if (!out.length) throw new Error('В 3MF нет треугольников');
   return Float32Array.from(out);
 }

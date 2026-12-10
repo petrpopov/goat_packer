@@ -67,7 +67,11 @@ impl LayerGrid {
             return Err(SupportError::unsupported(
                 "layer_height_profile",
                 "variable",
-                "variable layer heights switch Bambu to Tree Hybrid and are refused by Orca (spec 01 §1.2.1)",
+                if settings.is_tree_hybrid() {
+                    "the Tree Hybrid envelope needs fixed layer heights"
+                } else {
+                    "variable layer heights switch Bambu to Tree Hybrid and are refused by Orca (spec 01 §1.2.1)"
+                },
             ));
         }
         let min_height = settings

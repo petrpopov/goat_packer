@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import type { JobStage } from '../src/api/types';
 import {
   looksLikeJson,
+  packProgress,
   remainingText,
   sceneClip,
   stageElapsed,
@@ -259,4 +260,26 @@ test('native schedule has exactly two steps and never promises a slice', () => {
   const start = stripStage(stage({ id: 'estimating', visited: ['estimating'], planned }));
   const end = stripStage(stage({ id: 'scheduling', visited: planned, planned }));
   expect([start.step, start.steps, end.step, end.steps]).toEqual([1, 2, 2, 2]);
+});
+
+
+test('legacy auto-orient: the 29th turn does not inflate the list or restart its clock', () => {
+  const history = Array.from({ length: 57 }, (_, i) => ({
+    id: i % 2 === 0 ? 'modelling' : 'packing', attempt: 1 + Math.floor(i / 2),
+    startedAtMs: i * 1000, endedAtMs: i === 56 ? null : (i + 1) * 1000,
+  }));
+  const raw = stage({ ...history[56], elapsedSeconds: 2, history, label: 'predicting supports (rotation 310°)...',
+    planned: ['modelling', 'packing', 'assembling', 'writing'], visited: ['modelling', 'packing'],
+  });
+  const s = packProgress(raw, true);
+  expect(stripStage(s)).toEqual({ label: 'Подбор угла', sublabel: 'поворот 310°', step: 1, steps: 3 });
+  expect(stageRows(s, { running: true, failed: false, elapsedNow: s.elapsedSeconds, finishedAtMs: null })
+    .map(r => [r.label, r.seconds])).toEqual([['Подбор угла', 58], ['Сборка проекта', null], ['Запись результата', null]]);
+  expect(packProgress(raw, false)).toBe(raw);
+});
+
+test('new native orientation steps share the localized browser label, without grouping its explicit plan', () => {
+  const raw = stage({ id: 'orientation', planned: ['geometry','orientation','packing','assembling','writing'],
+    visited: ['geometry', 'orientation'], stepDetail: { step: 2, steps: 4, phase: 'screen', turn_deg: 35 } });
+  expect(stripStage(packProgress(raw, true))).toEqual({ label: 'Подбор угла', sublabel: 'угол 35° · вариант 3 из 4', step: 2, steps: 5 });
 });

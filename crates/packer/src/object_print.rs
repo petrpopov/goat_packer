@@ -3,7 +3,7 @@
 //! is a statement about kinds (`keepout::matrix`), so a kind is the unit the packer masks,
 //! dilates and compares.
 
-use crate::geometry::{Point, Rect, rotate_loops};
+use crate::geometry::{Point, Rect, rotate_loops, rotate_point};
 use serde::{Deserialize, Serialize};
 use std::ops::RangeInclusive;
 
@@ -113,12 +113,25 @@ pub struct ObjectPrint {
 }
 
 impl ObjectPrint {
+    /// Empty bands carry height indices, not material.
+    pub fn has_support_material(&self) -> bool {
+        !self.support_base.is_empty() || self.support.iter().chain(&self.interface).any(|b| !b.is_empty())
+    }
+
+    /// Scene instances apply the full placement angle. Undo the reference class's angle
+    /// on the shared preview contour (about the frame origin, not its turned bbox centre).
+    pub fn preview_outline(&self) -> Loops {
+        self.silhouette.iter().chain(&self.support_base).map(|ring| {
+            ring.iter().map(|&p| rotate_point(p, -self.rotation_deg)).collect()
+        }).collect()
+    }
+
     /// The print turned rigidly by `angle_deg` (counter-clockwise) about its frame origin,
     /// part boxes rebuilt from the turned hulls (or the turned box corners when there is no
     /// hull per box). Exact for a legacy footprint; for a modelled class only an estimate of
     /// the class at `rotation_deg + angle_deg`, because tree supports are not
-    /// rotation-equivariant (roof line angle, bed-edge obstacle): the plate orientation search
-    /// screens turns with it and models only the turns it keeps.
+    /// rotation-equivariant (roof line angle, bed-edge obstacle). Never use a rigid turn of
+    /// modelled supports as a finalist or as the published plate.
     pub fn turned(&self, angle_deg: f64) -> ObjectPrint {
         if angle_deg == 0.0 {
             return self.clone();

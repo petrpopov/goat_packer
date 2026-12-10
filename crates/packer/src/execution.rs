@@ -16,8 +16,9 @@ pub struct Execution {
     pub cancelled: Arc<AtomicBool>,
     pub deadline: Instant,
     pub directory: PathBuf,
-    /// False in every HTTP worker, including the local server.
-    pub allow_processes: bool,
+    /// The one executable the operator authorizes for a native packing job. Other embedded
+    /// jobs have no subprocess capability; standalone CLI callers keep their own policy.
+    pub slicer_program: Option<PathBuf>,
 }
 thread_local! { static CURRENT: RefCell<Option<Execution>> = const { RefCell::new(None) }; }
 impl Execution {
@@ -60,6 +61,8 @@ pub fn directory() -> Option<PathBuf> {
     CURRENT.with_borrow(|cx| cx.as_ref().map(|cx| cx.directory.clone()))
 }
 
-pub fn processes_allowed() -> bool {
-    CURRENT.with_borrow(|cx| cx.as_ref().is_none_or(|cx| cx.allow_processes))
+pub fn program_allowed(program: &std::ffi::OsStr) -> bool {
+    CURRENT.with_borrow(|cx| cx.as_ref().is_none_or(|cx| {
+        cx.slicer_program.as_ref().is_some_and(|p| p.is_absolute() && p.as_os_str() == program)
+    }))
 }

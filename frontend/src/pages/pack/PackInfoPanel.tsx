@@ -27,12 +27,12 @@ export default function PackInfoPanel({
       {job.status === 'RETRY_WAIT' || job.status === 'LOST' ? (
         <p className="hint info-note">{job.phaseMessage ?? 'Задача запущена заново'}: этапы начнутся сначала.</p>
       ) : null}
-      {job.stage ? (
+      {pack.stage ? (
         <StageList
-          stage={job.stage}
+          stage={pack.stage}
           running={pack.running}
           failed={job.status === 'FAILED'}
-          elapsedNow={stageElapsed(job.stage, job.receivedAtMs, now)}
+          elapsedNow={stageElapsed(pack.stage, job.receivedAtMs, now)}
           finishedAt={job.finishedAt}
           layoutObjects={pack.objectCount}
           layoutPreliminary={pack.countPreliminary}

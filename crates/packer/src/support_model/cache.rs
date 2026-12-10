@@ -20,8 +20,8 @@ use crate::embedded_mesh::ObjectMesh;
 use crate::object_print::Realization;
 
 /// Bumped on any change of what the generator computes: old entries then miss.
-/// 9: the distinct graphs are drawn as one union (`bands::union_realization`).
-pub const MODEL_VERSION: u32 = 9;
+/// 10: a separate envelope for explicit Bambu Tree Hybrid (`hybrid`).
+pub const MODEL_VERSION: u32 = 10;
 
 /// The ensemble of one (object, settings, flavour, rotation).
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
@@ -30,7 +30,7 @@ pub struct Ensemble {
     /// How many distinct branch graphs the members produced.
     #[serde(default)]
     pub graphs: usize,
-    /// The realizations the envelope unites: the distinct graphs drawn together, one.
+    /// One realization: distinct Organic graphs drawn together, or a Tree Hybrid reach envelope.
     pub realizations: Vec<Realization>,
 }
 

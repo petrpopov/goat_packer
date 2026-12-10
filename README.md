@@ -13,7 +13,7 @@ A second tool schedules a day of printing across several printers.
 
 ## Workspace and web application
 
-`crates/packer` is the embeddable engine, `crates/jobs` the file-oriented library, `apps/cli` the command-line tools, and `apps/server` the Axum API and native worker. The CLI and web server **call the same Rust library directly**. The web worker never starts a slicer: it forecasts time/material, validates the selected geometry, and uses release templates for STL. Real slicing remains an explicit offline CLI operation. The React/TypeScript client lives in `frontend/`.
+`crates/packer` is the embeddable engine, `crates/jobs` the file-oriented library, `apps/cli` the command-line tools, and `apps/server` the Axum API and native worker. The CLI and web server **call the same Rust library directly**. Native packing measures enabled Tree Hybrid supports with single-object slicer probes and otherwise uses the support model where possible. Time/material forecasting, schedules and STL templates do not need a slicer. Full-plate G-code verification is an explicit CLI operation. The React/TypeScript client lives in `frontend/`.
 
 ```sh
 cargo run --release -p goat-server                 # loopback API, no database
@@ -55,6 +55,8 @@ configured in the printer profile for probing/final slicing.
 | `--output` | — | packed 3MF to write |
 | `--work-dir` | `<output>.work` | scratch dir for slicer runs |
 | `--rotations` | `0,180` | rotation classes the layout may use, degrees about the object's centre; supports are probed per class |
+| `--support-source` | `auto` (native) | `auto`: live probes for enabled Tree Hybrid or on model refusal; `model`: predictions only; `probe`: always measure; `offline`: optional matching measurements or the model, never a slicer |
+| `--export-probes` | off | on a native Hybrid `probe` run, write a **single-object** input 3MF with reusable observations; `--probe-library DIR` optionally installs them for the original file too |
 | `--cache-dir` | off | keeps the support probes between runs (key: meshes, paint, project settings, slicer binary, rotation); a hit runs no slicer |
 | `--verify` | off | slice the assembled plate and check it (support contacts, GUI rules, bed, tower); learns once and repacks, leftovers are fatal. `--finish-state` implies it; a time window alone does not |
 | `--finish-state` | — | verify the plate of a saved `<output>.state.json` without packing again |
@@ -63,7 +65,7 @@ configured in the printer profile for probing/final slicing.
 | `--attempts` | `16000` | deterministic search effort; stops when the finite strategy portfolio is exhausted |
 | `--layout` | `dense` | `dense`: every packing method, the most copies (edges filled off the lattice where that fits more); `grid`: regular rows and lattices only, faster |
 | `--prefer-regular` | `0` | a regular layout ranks as N copies more than an irregular one |
-| `--orientation` | `0` | turn every rotation class by N degrees; `auto` screens every 5° with the fast support model and packs the best turn beside 0° (slow on a cold cache) |
+| `--orientation` | `0` | turn all classes by N degrees; `auto` ranks a 5° grid geometrically and screens up to 4 turns with angle-specific supports; `exhaustive` screens the whole grid. Both fully pack 0° and the best screened turn at job precision |
 | `--precision` | `precise` | `fast`: the support union drawn on a raster and one resolution level |
 | `--support-margins` | slicer's calibrated | `FIRST_LAYER:BAND` growth of the predicted supports, mm |
 | `--support-overlap-mm` | unlimited | how far printed supports (patch past the body) of different objects may overlap, mm; `0` = supports may touch but not overlap. Bodies still keep `--clearance` from anything foreign; no-op without detected supports |
@@ -75,7 +77,9 @@ configured in the printer profile for probing/final slicing.
 | `--prep-min` | `0` | fixed per-plate preparation time (bed swap, loading), minutes |
 | `--no-centre` | off | with a time window: keep the packing order instead of gathering objects around the plate centre |
 
-The web app uses modelled supports and does not run a slicer. The CLI defaults to `--support-source auto` (fallback to probes on unsupported settings); `--support-source model` disables the fallback. Every output is checked against the packer's geometry. The adjacent state and report record the count, supports, tower, layout and `final_sliced`. Only explicit CLI verification checks the final G-code.
+The native web worker and CLI both use `--support-source auto`. Upload an ordinary single-object 3MF: for enabled Tree Hybrid the worker slices one copy per rotation class 3–8 times, then packs the measured contours. No calibration or specially prepared file is needed. The browser offers the server for these jobs before the upload. Every output is checked against the packer's geometry. The adjacent state and report record the count, supports, tower, layout and `final_sliced`. Only explicit CLI verification checks the final G-code.
+
+[Bambu Studio 02.09 Tree Hybrid](docs/tree-hybrid.md) is supported without a slicer for automatic trees on the build plate with fixed layer heights. Packing reserves the estimated feet, branches and interfaces; the output keeps `tree_hybrid`. In the optional CLI `offline` mode, pass a one-object `--export-probes` 3MF; the packer reuses the measured contours at matching rotations, not a saved layout.
 
 ### Supports and the prime tower
 

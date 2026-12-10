@@ -24,6 +24,7 @@ interface PlaceInput {
   profileId: string | null;
   precision: PackPrecision;
   stl: boolean;
+  needsSupportProbes: boolean;
   custom: boolean;
 }
 
@@ -34,6 +35,7 @@ function storedPlace(): ComputePlace | null {
 
 /** Почему этот запуск нельзя посчитать в браузере; null — можно. */
 function localBlocker(input: PlaceInput, capabilityReason: string | null): string | null {
+  if (input.needsSupportProbes) return 'для измерения поддержек Tree Hybrid нужна пробная нарезка на сервере';
   if (capabilityReason) return capabilityReason;
   if (input.stl) return 'STL пока превращается в проект только на сервере';
   if (input.custom) return 'свой стол пока считается только на сервере';
@@ -44,14 +46,14 @@ function localBlocker(input: PlaceInput, capabilityReason: string | null): strin
 export function useComputePlace(input: PlaceInput) {
   const [capability, setCapability] = useState<Capability | null>(null);
   useEffect(() => {
-    if (serverMode && input.ready && capability === null) setCapability(localCapability());
-  }, [input.ready, capability]);
+    if (serverMode && input.ready && !input.needsSupportProbes && capability === null) setCapability(localCapability());
+  }, [input.ready, input.needsSupportProbes, capability]);
   const blocker = localBlocker(input, capability && !capability.ok ? capability.reason : null);
   const checking = serverMode && capability === null;
   const [remeasure, setRemeasure] = useState(0);
   const benchmark = useQuery({
     queryKey: ['local-benchmark', remeasure],
-    enabled: capability?.ok === true && input.ready,
+    enabled: capability?.ok === true && input.ready && blocker === null,
     queryFn: ({ signal }) => (remeasure === 0 ? cachedBenchmark() : null) ?? measureBenchmark(signal),
     staleTime: Infinity,
     retry: false,

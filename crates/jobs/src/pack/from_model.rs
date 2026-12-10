@@ -1,5 +1,5 @@
 //! The modelling step without a slicer (`--support-source model`): per rotation class the
-//! supports come from the support model's ensemble, grown by the flavour's calibrated margins,
+//! supports come from the Organic ensemble or the Tree Hybrid envelope, grown by their margins,
 //! the landing from the first-layer model and the prime tower from the tower model.
 
 use goat_packer::{
@@ -11,17 +11,16 @@ use goat_packer::{
         cache::{EnvelopePart, envelope_key, load_envelope, store_envelope},
         envelope::{envelope, envelope_banded},
         flavour::Flavour,
+        hybrid,
         precision::Precision,
         predict::{PredictInput, Prediction, predict},
-        settings::{ProjectConfig, SupportSettings},
-        SupportError,
+        settings::{SupportSettings, check_supported},
     },
 };
 
 use rayon::prelude::*;
 
 use crate::AppResult;
-use crate::pack::args::SupportSource;
 use crate::pack::job::Job;
 use crate::pack::model::{ClassSummary, Modelled};
 use crate::pack::plan::plan_of;
@@ -29,7 +28,7 @@ use crate::pack::tower::tower_spec;
 
 /// Predicts every rotation class of `rotations` and builds the plan.
 pub fn modelled_plate(job: &Job, rotations: &[f64]) -> AppResult<Modelled> {
-    modelled_plate_at(job, rotations, job.args.precision)
+    modelled_plate_at(job, rotations, job.args.precision, true)
 }
 
 /// `modelled_plate` drawn at `precision` whatever the job asks for: the plate orientation
@@ -38,24 +37,24 @@ pub fn modelled_plate_at(
     job: &Job,
     rotations: &[f64],
     precision: Precision,
+    announce_classes: bool,
 ) -> AppResult<Modelled> {
-    let config = ProjectConfig::load(&job.args.source_3mf)?;
-    // Settings the model cannot read are a refusal like any unsupported one (`Auto` probes).
-    let mut settings = SupportSettings::from_config(&config)
-        .map_err(|reason| SupportError::unsupported("project settings", "", &reason))?;
-    // The output 3MF carries the first-layer gap this job forced (`own_gap`): the supports
-    // are predicted with the value the slicer will read, as the probe copies are sliced.
-    if job.own_gap.edits_project() {
-        settings.first_layer_gap = job.own_gap.first_layer_mm;
+    let settings = job.model_settings()?;
+    if let Some(measured) = super::measured::plate(job, rotations)? {
+        if announce_classes {
+            progress::stage(Stage::Modelling, "Tree Hybrid: using saved single-object support measurements", None, None);
+        }
+        return Ok(measured);
     }
     let builds = job.flavour.support_builds();
-    let margins = match job.args.support_margins {
-        Some((first_layer_mm, band_mm)) => Margins {
+    let fixed_margins = job
+        .args
+        .support_margins
+        .map(|(first_layer_mm, band_mm)| Margins {
             first_layer_mm,
             band_mm,
-        },
-        None => job.flavour.margins(),
-    };
+        })
+        .or_else(|| settings.is_tree_hybrid().then_some(hybrid::MARGINS));
     let count = rotations.len();
     // The classes are independent (own stage A, memo and cache entry): in parallel, so one
     // class's sequential stretches (stage A, the last descents, drawing tails) fill the other's
@@ -65,8 +64,23 @@ pub fn modelled_plate_at(
         .par_iter()
         .enumerate()
         .map(|(index, &rotation)| {
-            let class = Class { rotation, index, count, precision };
-            model_class(job, &settings, &builds, margins, class)
+            if announce_classes {
+                let (stage, action) = if settings.enable_support {
+                    (Stage::Modelling, "predicting supports")
+                } else {
+                    (Stage::Geometry, "preparing model geometry")
+                };
+                progress::stage_step(
+                    stage,
+                    &format!("{action} (rotation {rotation}°)..."),
+                    Some(1),
+                    &StageDetail::new(index, count)
+                        .with("rotation_deg", rotation)
+                        .with("class", index + 1)
+                        .with("classes", count),
+                );
+            }
+            model_class(job, settings, &builds, fixed_margins, rotation, precision)
         })
         .collect::<AppResult<_>>()?;
     // Wall time: the classes overlap, their own seconds would count it twice.
@@ -75,20 +89,15 @@ pub fn modelled_plate_at(
     let tower = tower_spec(job, &[])?;
     Ok(Modelled {
         plan: plan_of(job, prints, tower),
-        source: SupportSource::Model,
+        source: super::args::SupportSource::Model.as_str(),
         summaries,
         probe_seconds: 0.0,
-        model_seconds: seconds,
+        model_seconds: if settings.enable_support {
+            seconds
+        } else {
+            0.0
+        },
     })
-}
-
-/// Which class `model_class` predicts: its rotation, its place among `count` classes and the
-/// precision it is drawn at.
-struct Class {
-    rotation: f64,
-    index: usize,
-    count: usize,
-    precision: Precision,
 }
 
 /// One rotation class: every build's prediction, the class print and its summary.
@@ -96,19 +105,30 @@ fn model_class(
     job: &Job,
     settings: &SupportSettings,
     builds: &[Flavour],
-    margins: Margins,
-    class: Class,
+    fixed_margins: Option<Margins>,
+    rotation: f64,
+    precision: Precision,
 ) -> AppResult<(ObjectPrint, ClassSummary)> {
-    let Class { rotation, index, count, precision } = class;
-    progress::stage_step(
-        Stage::Modelling,
-        &format!("predicting supports (rotation {rotation}°)..."),
-        Some(1),
-        &StageDetail::new(index, count)
-            .with("rotation_deg", rotation)
-            .with("class", index + 1)
-            .with("classes", count),
-    );
+    if !settings.enable_support {
+        // Rafts and section-changing options still matter, even with no trees.
+        for &build in builds {
+            check_supported(settings, build)?;
+        }
+        let print = body_and_landing(job, rotation)?;
+        return Ok((
+            print,
+            ClassSummary {
+                rotation_deg: rotation,
+                model: None,
+                measured_with: None,
+                runs: 0,
+                saturated: true,
+                cached: false,
+                growth_mm2: Vec::new(),
+                landing_outside_model_mm2: 0.0,
+            },
+        ));
+    }
     let mut predictions = Vec::new();
     for &build in builds {
         let orders = job
@@ -125,23 +145,28 @@ fn model_class(
             orders: &orders,
             precision,
         })?;
-        if !settings.enable_support {
-            println!("supports are off in the project: none predicted (rotation {rotation}°)");
+        let method = if settings.is_tree_hybrid() {
+            "Tree Hybrid reach envelope".to_owned()
         } else {
-            println!(
-                "support model {}, rotation {rotation}°: {} distinct graphs of {} members in {:.1} s{}",
-                build.name(),
+            format!(
+                "{} distinct graphs of {} members",
                 prediction.ensemble.graphs,
-                prediction.ensemble.members.len(),
-                prediction.seconds,
-                if prediction.cached { " (cache)" } else { "" }
-            );
-        }
+                prediction.ensemble.members.len()
+            )
+        };
+        println!(
+            "support model {}, rotation {rotation}°: {method} in {:.1} s{}",
+            build.name(),
+            prediction.seconds,
+            if prediction.cached { " (cache)" } else { "" }
+        );
         predictions.push((build, prediction));
     }
-    let print = class_print(job, rotation, &predictions, margins)?;
+    let print = class_print(job, rotation, &predictions, fixed_margins)?;
     let summary = ClassSummary {
         rotation_deg: rotation,
+        measured_with: None,
+        model: settings.is_tree_hybrid().then(|| hybrid::METHOD.to_owned()),
         runs: predictions
             .iter()
             .map(|(_, prediction)| prediction.ensemble.members.len())
@@ -161,20 +186,10 @@ fn class_print(
     job: &Job,
     rotation: f64,
     predictions: &[(Flavour, Prediction)],
-    margins: Margins,
+    fixed_margins: Option<Margins>,
 ) -> AppResult<ObjectPrint> {
-    let layer_height = job
-        .settings
-        .number("layer_height")
-        .ok_or("the project has no layer_height")?;
-    let first_height = job
-        .settings
-        .number("initial_layer_print_height")
-        .unwrap_or(0.0);
-    let bands = BodyBands::printed(layer_height.max(first_height));
-    let mut print = body_print(&job.mesh, rotation, &bands);
-    print.landing = landing(&job.mesh, &job.settings, job.build, rotation)?.loops;
-    let grown = class_envelope(job, predictions, margins)?;
+    let mut print = body_and_landing(job, rotation)?;
+    let grown = class_envelope(job, predictions, fixed_margins)?;
     print.support_base = grown.base;
     print.support = grown.above_base;
     print.interface = grown.interface;
@@ -187,12 +202,27 @@ fn class_print(
         .iter()
         .map(|(_, prediction)| prediction.ensemble.graphs)
         .sum();
-    print.provenance.margins = margins;
+    print.provenance.margins = fixed_margins.unwrap_or_else(|| job.flavour.margins());
     print.provenance.cache_key = predictions
         .iter()
         .map(|(_, prediction)| prediction.cache_key.as_str())
         .collect::<Vec<_>>()
         .join("+");
+    Ok(print)
+}
+
+fn body_and_landing(job: &Job, rotation: f64) -> AppResult<ObjectPrint> {
+    let layer_height = job
+        .settings
+        .number("layer_height")
+        .ok_or("the project has no layer_height")?;
+    let first_height = job
+        .settings
+        .number("initial_layer_print_height")
+        .unwrap_or(0.0);
+    let bands = BodyBands::printed(layer_height.max(first_height));
+    let mut print = body_print(&job.mesh, rotation, &bands);
+    print.landing = landing(&job.mesh, &job.settings, job.build, rotation)?.loops;
     Ok(print)
 }
 
@@ -202,22 +232,13 @@ fn class_print(
 fn class_envelope(
     job: &Job,
     predictions: &[(Flavour, Prediction)],
-    margins: Margins,
+    fixed_margins: Option<Margins>,
 ) -> AppResult<Realization> {
-    let fixed = job.args.support_margins.is_some();
     let first_layer_mm = |build: Flavour| {
-        if fixed {
-            margins.first_layer_mm
-        } else {
-            build.first_layer_margin_mm()
-        }
+        fixed_margins.map_or_else(|| build.first_layer_margin_mm(), |m| m.first_layer_mm)
     };
     let band_mm = |build: Flavour, band: usize| {
-        if fixed {
-            margins.band_mm
-        } else {
-            build.band_margin_mm(band)
-        }
+        fixed_margins.map_or_else(|| build.band_margin_mm(band), |m| m.band_mm)
     };
     // Supports off: no ensemble key, nothing worth caching.
     let key = job

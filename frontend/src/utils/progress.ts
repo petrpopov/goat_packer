@@ -1,6 +1,7 @@
 /** Этапы упаковки для шкалы и строки статуса (протокол stage-событий colored_3mf_packer). */
 
 import type { JobStage, PackStageId, StageSpan } from '../api/types';
+import { stepLabel } from './stageDetail';
 import { formatDuration } from './format';
 
 /** Канонический порядок этапов; необязательные — те, в которые пакер заходит не всегда. */
@@ -8,6 +9,8 @@ const ORDER: { id: PackStageId; label: string; optional: boolean }[] = [
   // У прежних задач без плана остаются исторические этапы нарезки.
   { id: 'probe_slice', label: 'Пробная нарезка 1 объекта', optional: false },
   { id: 'modelling', label: 'Модель поддержек', optional: true },
+  { id: 'geometry', label: 'Геометрия модели', optional: true },
+  { id: 'orientation', label: 'Подбор угла', optional: true },
   { id: 'packing', label: 'Раскладка', optional: false },
   { id: 'sample_slice', label: 'Пробная нарезка нескольких объектов', optional: true },
   { id: 'estimating', label: 'Оценка времени печати', optional: true },
@@ -19,6 +22,42 @@ const ORDER: { id: PackStageId; label: string; optional: boolean }[] = [
   { id: 'window_slice', label: 'Подбор под окно времени', optional: true },
   { id: 'writing', label: 'Запись результата', optional: false },
 ];
+
+/** Older auto-orient workers interleaved model/pack spans until assembly. Present that
+ * initial block as one timed operation, without hiding any subsequent verification/repack. */
+export function packProgress(stage: JobStage, autoOrient: boolean): JobStage {
+  if (stage.stepDetail) return { ...stage, label: stepLabel(stage.id, stage.stepDetail) ?? stage.label };
+  if (!autoOrient || stage.planned?.includes('orientation')) return stage;
+  const search = (id: string) => id === 'modelling' || id === 'packing';
+  const history = stage.history ?? [];
+  if (!history.length || !search(history[0].id)) return stage;
+  const next = history.findIndex((span) => !search(span.id));
+  const end = next < 0 ? history.length : next;
+  const first = history[0],
+    last = history[end - 1];
+  const grouped = [
+    { ...first, id: 'orientation', endedAtMs: last.endedAtMs, note: 'включая итоговую раскладку' },
+    ...history.slice(end),
+  ];
+  const current = next < 0;
+  const angle = /(?:rotation|turn|поворот)\s+(-?[\d.,]+)°/i.exec(stage.label ?? stage.detail ?? '')?.[1];
+  return {
+    ...stage,
+    history: grouped,
+    visited: [...new Set(grouped.map((span) => span.id))],
+    planned: stage.planned && [...new Set(stage.planned.map((id) => (search(id) ? 'orientation' : id)))],
+    ...(current
+      ? {
+          id: 'orientation',
+          startedAtMs: first.startedAtMs,
+          attempt: 1,
+          elapsedSeconds: stage.elapsedSeconds + (stage.startedAtMs - first.startedAtMs) / 1000,
+          expectedSeconds: null,
+          label: angle ? `поворот ${angle}°` : 'сравнение раскладок',
+        }
+      : {}),
+  };
+}
 
 /** Оставшееся время этапа: «осталось ≈ 3 мин»; null — у пакера нет оценки. */
 export function remainingText(elapsedSeconds: number, expectedSeconds: number | null): string | null {
@@ -108,8 +147,7 @@ function stagePlan(stage: JobStage) {
   // этапы канонического порядка.
   const planned = stage.planned?.length ? new Set(stage.planned) : null;
   const remaining = ORDER.filter(
-    (step, index) =>
-      index > from && !visited.includes(step.id) && (planned ? planned.has(step.id) : !step.optional)
+    (step, index) => index > from && !visited.includes(step.id) && (planned ? planned.has(step.id) : !step.optional)
   );
   const label =
     (repeat ? REPEAT_LABEL[stage.id as PackStageId] : undefined) ??

@@ -44,6 +44,9 @@ const QUIET_RUNS: usize = 2;
 pub struct ClassProbe {
     pub rotation_deg: f64,
     pub runs: usize,
+    /// Slicer build actually observed in every probe G-code header, not inferred from the 3MF.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub producer: Option<String>,
     /// The last `QUIET_RUNS` runs added nothing (false: the run limit stopped it).
     pub saturated: bool,
     /// First-layer body the slicer printed (unioned over the runs).
@@ -100,8 +103,10 @@ impl ClassStep {
 /// The probe of `rotation_deg`: from the cache when `--cache-dir` has it, else sliced.
 pub fn probe_class(job: &Job, rotation_deg: f64, class: ClassStep) -> AppResult<ClassProbe> {
     let centre = probe_centre(job);
-    let key = cache_key(job, rotation_deg, centre);
-    if let Some(dir) = &job.args.cache_dir
+    let key = cache_key(job, rotation_deg, centre)?;
+    // An export attests to this exact archive, including per-object overrides that old
+    // native cache keys did not cover. Never relabel an old hit as a fresh observation.
+    if job.args.export_probes.is_none() && let Some(dir) = &job.args.cache_dir
         && let Some(mut hit) = load(dir, &key)
     {
         progress::stage_step(
@@ -135,6 +140,7 @@ fn slice_class(
         ..ClassProbe::default()
     };
     while probe.runs < MAX_RUNS && !is_saturated(&probe.growth_mm2) {
+        goat_packer::execution::checkpoint();
         let run = probe.runs + 1;
         // The first line keeps its wording: the webapp's text fallback (no JSON events) starts
         // the probe stage on "probing prime tower position".
@@ -145,7 +151,19 @@ fn slice_class(
         };
         progress::stage_step(Stage::ProbeSlice, &message, Some(1), &class.detail(rotation_deg, run, false));
         let label = format!("probe_{}_{}", rotation_deg.to_string().replace('.', "_"), run);
-        let slice = slice_project(&job.profile, &project, 1, &job.args.work_dir, &label)?;
+        // An HTTP job retains its result for download, not 3–8 G-code files per angle.
+        // The socket client still runs from the job root; scratch is inside its one mounted job.
+        // CLI probe logs/files remain available in the requested work directory.
+        let dir = job.args.work_dir.as_path();
+        #[cfg(not(target_family = "wasm"))]
+        let scratch = goat_packer::execution::observed()
+            .then(|| tempfile::Builder::new().prefix("slice-").tempdir_in(&job.args.work_dir))
+            .transpose()?;
+        #[cfg(not(target_family = "wasm"))]
+        let dir = scratch.as_ref().map_or(dir, |t| t.path());
+        let slice = slice_project(&job.profile, &project, 1, dir, &label)?;
+        let producer = super::measured::producer(&slice.gcode);
+        if run == 1 { probe.producer = producer; } else if probe.producer != producer { probe.producer = None; }
         let realization = realization_from_gcode(&slice.gcode, None, (centre.x, centre.y), probe.runs as u32)
             .map_err(|error| format!("probe slice {label}: {error}"))?;
         let growth = probe.absorb(&realization, tower_layers(&slice.gcode));
@@ -157,7 +175,7 @@ fn slice_class(
 }
 
 /// Enough runs, and the last `QUIET_RUNS` of them added less than `SATURATION_MM2` each.
-fn is_saturated(growth_mm2: &[f64]) -> bool {
+pub(super) fn is_saturated(growth_mm2: &[f64]) -> bool {
     growth_mm2.len() >= MIN_RUNS
         && growth_mm2[growth_mm2.len() - QUIET_RUNS..]
             .iter()

@@ -27,3 +27,15 @@ describe('sceneLayout', () => {
     expect(sceneLayout({ ...layout, bed: [] }).bed).toBeNull();
   });
 });
+
+test('a saved class contour is unturned once, independently of copy order; new contours already are local', () => {
+  const placements: PackLayout['placements'] = [[0, 0, 215], [12, 14, 35]];
+  const angle = 35 * Math.PI / 180;
+  const rotated: PackLayout = { ...layout, placements, footprint: [[[8*Math.cos(angle), 8*Math.sin(angle)]]] };
+  const legacy = sceneLayout(rotated, 35);
+  expect(legacy.footprintLoops![0][0][0]).toBeCloseTo(8);
+  expect(legacy.footprintLoops![0][0][1]).toBeCloseTo(0);
+  expect(legacy.placements.map(p => p.angleDeg)).toEqual([215, 35]);
+  const current: PackLayout = { ...layout, placements, footprint_frame: 'object' };
+  expect(sceneLayout(current, 35).footprintLoops).toEqual(layout.footprint);
+});

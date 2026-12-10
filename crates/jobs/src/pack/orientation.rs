@@ -5,32 +5,27 @@
 //! 49 as a lattice at classes 0/180, 52 at 5/185, 51 at 325/145, and the count jumps between
 //! neighbouring 5-degree turns (49..53 over the sweep), so the turn is searched, not derived.
 //!
-//! Every turn is screened with its own supports, modelled at `Precision::Fast`, packed by the
-//! lattice family at the coarse resolution with a small lattice budget. The classes turned
-//! rigidly (`ObjectPrint::turned`) would cost no model, but tree supports are not
-//! rotation-equivariant (the roof lines stay in the bed frame; the U1 support base at 5
-//! degrees differs from the turned 0-degree one by up to 0.65 mm) and the lattice count
-//! swings with that: the rigid screen gave 5° 47 copies where its own model packs 52. The
-//! best screened turn is then modelled at the job's precision and packed by the whole
-//! pipeline beside the unturned plate, and the better real pack wins: the unturned plate is
-//! always packed, so the search never returns fewer copies than a fixed turn of 0 would.
+//! `auto` estimates every turn from the base classes' lattice vectors and bed edges, then
+//! screens a bounded shortlist with *angle-specific* fast supports. Trees are not rotation-
+//! equivariant: rigidly turning the base alone missed the U1's 5° peak. `exhaustive` keeps
+//! the old fast-model screen of every turn. Both publish only real packs at job precision,
+//! including turn zero; a geometrical estimate can never become a placement.
+
+mod screen;
+mod shortlist;
 
 use goat_packer::{
-    PackOptions,
-    pack::{Member, PackOutcome, pack_members},
+    pack::{Member, PackOutcome},
     progress::{self, Stage, StageDetail},
-    support_model::precision::Precision,
 };
 use serde::{Deserialize, Serialize};
 
 use crate::AppResult;
-use crate::pack::args::{SupportSource, turned_rotations};
+use crate::pack::args::{Orientation, SupportSource, turned_rotations};
 use crate::pack::from_model::modelled_plate_at;
 use crate::pack::gaps::GapVariant;
 use crate::pack::job::Job;
-use crate::pack::model::{Modelled, model_plate};
-use crate::pack::pack_cache::cached;
-use crate::pack::plan::PackPlan;
+use crate::pack::model::{Modelled, model_plate, probed_plate};
 use crate::pack::prepare::pack_variants;
 
 /// Step between screened turns, degrees. 10 degrees misses the best U1 turn (5/185: 52 regular
@@ -60,10 +55,18 @@ pub struct TurnCount {
 pub struct OrientationReport {
     /// The turn of the published plate.
     pub turn_deg: f64,
-    /// The rigidly turned classes' lattice count per screened turn.
+    /// Approximate, single-class lattice counts before testing supports. Empty in exhaustive
+    /// mode and in states written before the geometric screen.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub estimated: Vec<TurnCount>,
+    /// Lattice screen counts. For live probes only, the screen rigidly turns the baseline;
+    /// its finalists in `packed` are independently sliced at their actual angles.
     pub screened: Vec<TurnCount>,
     /// The turns modelled and packed in full, with their counts.
     pub packed: Vec<TurnCount>,
+    /// Full packs that failed at this angle (e.g. a long part on a narrow bed).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub failures: Vec<String>,
     pub screen_seconds: f64,
 }
 
@@ -79,14 +82,41 @@ pub struct Found {
 /// turns in full, and keeps the best pack.
 pub fn search(job: &Job) -> AppResult<Found> {
     let base = model_plate(job, &job.args.rotations)?;
-    if base.source != SupportSource::Model {
-        return Err("--orientation auto screens every turn with the support model, and the \
-                    model does not cover this project: pack with a fixed --orientation"
-            .into());
-    }
+    // Never use a rigidly turned probe for the final pack. Use it only to rank potential
+    // turns, so an auto job needs at most one extra set of single-object slices.
+    let live = base.source == SupportSource::Probe.as_str();
     let started = std::time::Instant::now();
     let turns = screen_turns(&job.args.rotations);
-    let screened = screen(job, &turns)?;
+    let (estimated, trials) = if job.args.orientation == Orientation::Exhaustive {
+        (Vec::new(), turns)
+    } else {
+        progress::stage_step(
+            Stage::Orientation,
+            "estimating plate turns from lattice geometry...",
+            None,
+            &StageDetail::new(0, 1).with("phase", "estimate"),
+        );
+        let plan = &base.plan;
+        let scores = goat_packer::pack::lattice::turn_score::estimate_turns(
+            &plan.prints,
+            &plan.rules,
+            &plan.options(&job.args),
+            &turns,
+        );
+        let estimated: Vec<_> = turns
+            .into_iter()
+            .zip(scores)
+            .map(|(turn_deg, count)| TurnCount { turn_deg, count })
+            .collect();
+        let roof = (live || job.model_settings()?.enable_support)
+            .then(|| job.flavour.flavour.roof_line_angle_degrees());
+        let trials = shortlist::trial_turns(&estimated, &plan.prints[0].silhouette, roof);
+        (estimated, trials)
+    };
+    let screen::Screen {
+        counts: screened,
+        mut fast_finalist,
+    } = screen::screen(job, &trials, &base)?;
     let screen_seconds = started.elapsed().as_secs_f64();
     let finalists = finalists(&screened);
     eprintln!(
@@ -102,32 +132,75 @@ pub fn search(job: &Job) -> AppResult<Found> {
     );
     let mut best: Option<(f64, Modelled, PackOutcome, Vec<GapVariant>)> = None;
     let mut packed = Vec::new();
-    let mut base = Some(base);
-    for turn in finalists {
-        let model = match base.take().filter(|_| turn == 0.0) {
-            Some(model) => model,
-            None => model_plate(job, &turned_rotations(&job.args.rotations, turn)?)?,
+    let mut models = vec![(0., base)];
+    let mut failures = Vec::new();
+    for &turn in finalists.iter().skip(1) {
+        progress::stage_step(
+            Stage::Orientation,
+            &format!("preparing finalist at {turn}°..."),
+            None,
+            &StageDetail::new(trials.len(), trials.len() + 1)
+                .with("phase", "finalist")
+                .with("turn_deg", turn),
+        );
+        let rotations = turned_rotations(&job.args.rotations, turn)?;
+        let model = match fast_finalist.take() {
+            Some(model) => Ok(model),
+            None if live => probed_plate(job, &rotations),
+            None => modelled_plate_at(
+                job,
+                &rotations,
+                job.args.precision,
+                false,
+            ),
         };
-        let (modelled, outcome, variants) = pack_variants(job, model)?;
-        eprintln!("orientation: turn {turn}° packs {}", outcome.placements.len());
+        match model {
+            Ok(model) => models.push((turn, model)),
+            // Some angles cannot even be sliced on this bed. Keep the measured baseline.
+            Err(error) if live => failures.push(format!("turn {turn}°: {error}")),
+            Err(error) => return Err(error),
+        }
+    }
+    for (index, (turn, model)) in models.into_iter().enumerate() {
+        let (modelled, outcome, variants) =
+            match pack_variants(job, model, Some((index, finalists.len(), turn))) {
+                Ok(packed) => packed,
+                Err(error) => {
+                    // A long part may fit at only one angle. Never discard a valid baseline
+                    // because its challenger couldn't pack (or vice versa).
+                    let message = format!("turn {turn}°: {error}");
+                    eprintln!("orientation: {message}");
+                    failures.push(message);
+                    continue;
+                }
+            };
+        eprintln!(
+            "orientation: turn {turn}° packs {}",
+            outcome.placements.len()
+        );
         packed.push(TurnCount {
             turn_deg: turn,
             count: outcome.placements.len(),
         });
         // Strictly better only: on a tie the earlier turn stays, and turn 0 comes first.
-        if best.as_ref().is_none_or(|(_, _, held, _)| outranks(&outcome, held)) {
+        if best
+            .as_ref()
+            .is_none_or(|(_, _, held, _)| outranks(&outcome, held))
+        {
             best = Some((turn, modelled, outcome, variants));
         }
     }
-    let (turn_deg, modelled, outcome, variants) = best.expect("turn 0 is always packed");
+    let (turn_deg, modelled, outcome, variants) = best.ok_or_else(|| failures.join("; "))?;
     Ok(Found {
         modelled,
         outcome,
         variants,
         report: OrientationReport {
             turn_deg,
+            estimated,
             screened,
             packed,
+            failures,
             screen_seconds,
         },
     })
@@ -161,38 +234,6 @@ fn same_set(rotations: &[f64], turn: f64) -> bool {
         .all(|&r| rotations.iter().any(|&q| close(r + turn, q)))
 }
 
-/// The lattice count of every turn, its classes modelled at `Precision::Fast`.
-fn screen(job: &Job, turns: &[f64]) -> AppResult<Vec<TurnCount>> {
-    turns
-        .iter()
-        .enumerate()
-        .map(|(index, &turn)| {
-            progress::stage_step(
-                Stage::Packing,
-                &format!("screening plate turn {turn}°..."),
-                None,
-                &StageDetail::new(index, turns.len()).with("turn_deg", turn),
-            );
-            let rotations = turned_rotations(&job.args.rotations, turn)?;
-            let plan: PackPlan = modelled_plate_at(job, &rotations, Precision::Fast)?.plan;
-            let options = PackOptions {
-                resolutions: vec![job.args.resolution],
-                attempts: SCREEN_EFFORT,
-                ..plan.options(&job.args)
-            };
-            // Cached like a full pack: a rerun over the same model screens in seconds.
-            let count = cached(&job.args, &plan, &options, &SCREEN_MEMBERS, || {
-                pack_members(&plan.prints, &plan.rules, plan.tower.as_ref(), &options, &SCREEN_MEMBERS)
-            })
-            .map_or(0, |outcome| outcome.placements.len());
-            Ok(TurnCount {
-                turn_deg: turn,
-                count,
-            })
-        })
-        .collect()
-}
-
 /// Turn 0, then the `FINALISTS` best screened other turns (more copies first, then the
 /// smaller turn).
 fn finalists(screened: &[TurnCount]) -> Vec<f64> {
@@ -208,28 +249,4 @@ fn finalists(screened: &[TurnCount]) -> Vec<f64> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_screen_stops_at_the_symmetry_of_the_classes() {
-        assert_eq!(screen_turns(&[0.0, 180.0]).len(), 36);
-        assert_eq!(screen_turns(&[0.0, 90.0, 180.0, 270.0]).len(), 18);
-        assert_eq!(screen_turns(&[0.0]).len(), 72);
-        assert_eq!(screen_turns(&[10.0, 190.0])[1], 5.0);
-    }
-
-    #[test]
-    fn turn_zero_is_always_packed_then_the_best_screened_turn() {
-        let screened: Vec<TurnCount> = [(0.0, 49), (5.0, 52), (10.0, 52), (20.0, 50)]
-            .into_iter()
-            .map(|(turn_deg, count)| TurnCount { turn_deg, count })
-            .collect();
-        assert_eq!(finalists(&screened), vec![0.0, 5.0]);
-        let flat: Vec<TurnCount> = [(0.0, 49), (5.0, 48)]
-            .into_iter()
-            .map(|(turn_deg, count)| TurnCount { turn_deg, count })
-            .collect();
-        assert_eq!(finalists(&flat), vec![0.0, 5.0], "a worse screen still gets its real pack");
-    }
-}
+mod tests;

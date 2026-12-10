@@ -274,6 +274,123 @@ fn the_thread_classes_tile_every_thread_count_and_a_class_repeats_its_run() {
 }
 
 #[test]
+fn tree_hybrid_reserves_the_whole_shelf_and_keeps_the_foot_out_of_upper_bands() {
+    let mesh = cantilever();
+    let cfg = settings(r#", "support_style": "tree_hybrid""#);
+    let dir = tempfile::tempdir().unwrap();
+    let input = PredictInput {
+        mesh: &mesh,
+        settings: &cfg,
+        flavour: Flavour::Bambu0209,
+        rotation_deg: 0.0,
+        cache_dir: Some(dir.path()),
+        orders: &BOTH,
+        precision: Precision::Precise,
+    };
+    let cold = predict(&input).unwrap();
+    assert!(!cold.cached && cold.ensemble.members.is_empty() && cold.ensemble.graphs == 0);
+    let [r] = cold.ensemble.realizations.as_slice() else {
+        panic!("one reach envelope")
+    };
+    // The box centre is x=17; x=10 in the input frame is well under the horizontal arm,
+    // not in the supporting post (x=-17..-7). Demand material there, not just a nonempty box.
+    let covers = |area: &Loops, x, y| goat_packer::point_in_footprint(area, x, y);
+    for (x, y) in [(0., -3.), (6., 0.), (14., 3.)] {
+        assert!(covers(&r.base, x, y));
+        assert!(r.above_base[..4].iter().all(|band| covers(band, x, y)));
+        assert!(r.interface.iter().any(|roof| covers(roof, x, y)));
+    }
+    assert!(
+        r.above_base[5..].iter().all(Vec::is_empty),
+        "no branches above the shelf"
+    );
+    assert!(area_mm2(&r.base) > area_mm2(&r.above_base[0]));
+    assert!(r.interface[0].is_empty());
+
+    let warm = predict(&PredictInput {
+        precision: Precision::Fast,
+        orders: &[],
+        ..input
+    })
+    .unwrap();
+    assert!(warm.cached && warm.ensemble == cold.ensemble);
+    let turned = predict(&PredictInput {
+        rotation_deg: 90.0,
+        ..input
+    })
+    .unwrap();
+    assert_ne!(turned.cache_key, cold.cache_key);
+    let roof = &turned.ensemble.realizations[0].interface;
+    assert!(roof.iter().any(|band| covers(band, 0., 12.)));
+    assert!(!roof.iter().any(|band| covers(band, 12., 0.)));
+
+    let mut wider = cfg.clone();
+    wider.first_layer_expansion += 4.0;
+    let wider = predict(&PredictInput {
+        settings: &wider,
+        ..input
+    })
+    .unwrap();
+    let wide = &wider.ensemble.realizations[0];
+    assert!(area_mm2(&wide.base) > area_mm2(&r.base));
+    assert_eq!(
+        wide.above_base, r.above_base,
+        "the flange is first layer only"
+    );
+}
+
+#[test]
+fn tree_hybrid_does_not_invent_supports_or_bypass_other_refusals() {
+    use goat_packer::support_model::settings::check_supported;
+    let cfg = settings(r#", "support_style": "tree_hybrid""#);
+    let mesh = ObjectMesh::from_plate_parts(vec![cuboid([0.; 3], [8., 8., 4.])]).unwrap();
+    let input = PredictInput {
+        mesh: &mesh,
+        settings: &cfg,
+        flavour: Flavour::Bambu0209,
+        rotation_deg: 45.0,
+        cache_dir: None,
+        orders: &[],
+        precision: Precision::Fast,
+    };
+    let solid = predict(&input).unwrap();
+    let r = &solid.ensemble.realizations[0];
+    assert!(r.base.is_empty() && r.support.iter().chain(&r.interface).all(Vec::is_empty));
+    let mut variable = cfg.clone();
+    variable.layer_ranges = vec![(1., 3., Some(0.16))];
+    let error = predict(&PredictInput { settings: &variable, ..input }).unwrap_err();
+    assert_eq!(error.setting(), Some("layer_height_profile"));
+    for flavour in [Flavour::Bambu0208, Flavour::Orca250, Flavour::Snapmaker240] {
+        assert_eq!(
+            check_supported(&cfg, flavour).unwrap_err().setting(),
+            Some("support_style")
+        );
+    }
+    for (key, value) in [
+        ("raft_layers", "1"),
+        ("tree_support_branch_diameter", "0.000001"),
+        ("support_on_build_plate_only", "0"),
+        ("support_type", "tree(manual)"),
+        ("support_style", "tree_slim"),
+        ("independent_support_layer_height", "1"),
+        ("support_filament", "2"),
+    ] {
+        let settings = settings(&format!(
+            r#", "support_style": "tree_hybrid", "{key}": "{value}""#
+        ));
+        assert_eq!(
+            predict(&PredictInput {
+                settings: &settings,
+                ..input
+            })
+            .unwrap_err()
+            .setting(),
+            Some(key)
+        );
+    }
+}
+
+#[test]
 fn unsupported_settings_are_named_before_any_geometry() {
     let raft = settings(r#", "raft_layers": "2""#);
     let error = predict(&PredictInput {

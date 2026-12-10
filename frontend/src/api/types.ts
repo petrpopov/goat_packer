@@ -31,6 +31,8 @@ export interface SlicerOption {
 
 /** Ответ /api/profiles/detect. printerModel — принтер, записанный в файле (для понятных ошибок). */
 export interface DetectProfileResponse {
+  /** Browser-side route hint: only a native job can measure the supports of a new upload. */
+  needsSupportProbes?: boolean;
   profileId: string | null;
   printerModel: string | null;
   /** 'stl' — сетка без настроек слайсера: принтер выбирает пользователь. Нет поля — старый бэкенд, 3MF. */
@@ -74,6 +76,8 @@ export type PackStageId =
   | 'probe_slice'
   | 'estimating'
   | 'scheduling'
+  | 'geometry'
+  | 'orientation'
   | 'modelling'
   | 'packing'
   | 'sample_slice'
@@ -111,6 +115,7 @@ export interface JobStage {
   detail: string | null;
   /** Все заходы в этапы по порядку (у старых задач поля нет). */
   history?: StageSpan[];
+  stepDetail?: import('../utils/stageDetail').StageDetail | null;
   /** Живая подпись шага внутри этапа («поворот 180° · прогон 3 (до 8)»); null — пакер шагов не шлёт. */
   label?: string | null;
   /** Этапы, намеченные пакером на этот запуск; пусто/нет — план не известен (старый пакер). */
@@ -146,12 +151,17 @@ export interface PackJobInfo {
   time?: PackTimeInfo | null;
   /** У модели обнаружены поддержки — поворот заблокирован; нет поля — старый пакер. */
   supportsDetected?: boolean | null;
+  /** Откуда взяты контуры: 'model', 'probe' (в том числе из кэша) или 'saved_probe'. */
+  supportSource?: string | null;
+  supportModel?: string | null;
   /** Допустимое перекрытие поддержек, мм; null — без ограничений. */
   supportOverlapMm?: number | null;
   /** Башня очистки, которую поставил пакер; null/нет поля — башни нет (или старый бэкенд). */
   tower?: PackTowerInfo | null;
   /** Сборка слайсера, на которую рассчитан стол («Bambu Studio 02.09.01.70»); нет поля — старый пакер. */
   targetSlicer?: string | null;
+  /** Добавочный поворот пластины при автоподборе; null у фиксированного угла. */
+  orientationDeg?: number | null;
   /** Расчёт поддержек: precise|fast; нет поля — старый пакер. */
   precision?: PackPrecision | null;
 }
@@ -219,6 +229,8 @@ export interface PackLayout {
   tower: number[] | null;
   /** Замкнутые кольца even-odd, крупнейшее первым. */
   footprint: [number, number][][];
+  /** Новые контуры до поворота; старые события присылали контур первого класса. */
+  footprint_frame?: 'object';
   /** [x_mm, y_mm, angle_deg] — центр габарита модели и поворот против часовой. */
   placements: [number, number, number][];
   /** Допуск упрощения контура (RDP), мм. */
@@ -232,6 +244,7 @@ export interface PackParamsView {
   layout: 'dense' | 'grid' | 'search';
   /** Расчёт поддержек; нет поля — старый бэкенд (точный). */
   precision?: PackPrecision;
+  autoOrient?: boolean;
   /** Спецификация чистки сопла пакера; '' — выключена. */
   nozzleClean: string;
   edgeMargin: number | null;

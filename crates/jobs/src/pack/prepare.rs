@@ -38,10 +38,10 @@ pub fn prepare_plate(job: &Job) -> AppResult<PackState> {
     let (modelled, outcome, variants, orientation) = match job.args.orientation {
         Orientation::Turn(_) => {
             let model = model_plate(job, &job.args.rotations)?;
-            let (modelled, outcome, variants) = pack_variants(job, model)?;
+            let (modelled, outcome, variants) = pack_variants(job, model, None)?;
             (modelled, outcome, variants, None)
         }
-        Orientation::Auto => {
+        Orientation::Auto | Orientation::Exhaustive => {
             let found = search(job)?;
             (found.modelled, found.outcome, found.variants, Some(found.report))
         }
@@ -64,7 +64,7 @@ pub fn prepare_plate(job: &Job) -> AppResult<PackState> {
         summary: PackSummary {
             probes: modelled.summaries,
             model_seconds: modelled.model_seconds,
-            support_source: modelled.source.as_str().to_owned(),
+            support_source: modelled.source.to_owned(),
             ..PackSummary::default()
         },
     };
@@ -80,21 +80,38 @@ pub fn prepare_plate(job: &Job) -> AppResult<PackState> {
 pub fn pack_variants(
     job: &Job,
     mut model: Modelled,
+    finalist: Option<(usize, usize, f64)>,
 ) -> AppResult<(Modelled, PackOutcome, Vec<GapVariant>)> {
     // Supports may cross the bed edge only where the layout has a first copy that the
     // slicer's clip is taken at (`keepout::clip`): pack once with supports inside, then once
     // per open edge, and keep the layout with the most copies (supports inside on ties).
     let mut variants = Vec::new();
     let mut best: Option<(usize, PackPlan, PackOutcome)> = None;
-    let configurations = clip_configurations(&model.plan.rules);
-    let mut steps = PackSteps::new(configurations.len(), job.args.foreign_gaps.len(), ladder(&job.args));
+    // With no support material neither opening an edge nor changing its gap can help.
+    // Keep the safer requested pair, as for a tied ladder; never discard body/tower rules.
+    let supported = model.plan.prints.iter().any(|p| p.has_support_material());
+    let configurations = if supported {
+        clip_configurations(&model.plan.rules)
+    } else {
+        vec![[false; 4]]
+    };
+    let mut pairs = job.args.foreign_gaps.as_slice();
+    if !supported
+        && let Some(safest) = pairs.iter().max_by(|a, b| {
+            a.band_mm.total_cmp(&b.band_mm).then(a.base_mm.total_cmp(&b.base_mm))
+        })
+    {
+        pairs = std::slice::from_ref(safest);
+    }
+    let mut steps = PackSteps::new(configurations.len(), pairs.len(), ladder(&job.args));
+    steps.finalist = finalist;
     for (configuration, sides) in configurations.into_iter().enumerate() {
         let mut plan = model.plan.clone();
         plan.rules.support_clip_sides = sides;
         let label = clip_label(&plan.rules);
         steps.configuration = configuration;
         let (mut found, mut outcomes): (Vec<_>, Vec<_>) =
-            pack_foreign_pairs(job, &plan, &steps).into_iter().unzip();
+            pack_foreign_pairs(job, &plan, &steps, pairs).into_iter().unzip();
         for (variant, outcome) in found.iter_mut().zip(&mut outcomes) {
             variant.clip_edge.clone_from(&label);
             let usable = outcome.as_ref().is_none_or(|outcome| first_copy_exists(&plan, outcome));
@@ -172,8 +189,9 @@ fn pack_foreign_pairs(
     job: &Job,
     plan: &PackPlan,
     steps: &PackSteps,
+    pairs: &[goat_packer::ForeignGaps],
 ) -> Vec<(GapVariant, Option<PackOutcome>)> {
-    let mut packed = pack_coarse_pairs(job, plan, steps);
+    let mut packed = pack_coarse_pairs(job, plan, steps, pairs);
     let counts: Vec<Option<usize>> =
         packed.iter().map(|(v, o)| o.as_ref().map(|_| v.count)).collect();
     for (slot, rung) in refine_rungs(&counts).into_iter().enumerate() {
@@ -212,10 +230,9 @@ fn pack_coarse_pairs(
     job: &Job,
     plan: &PackPlan,
     steps: &PackSteps,
+    pairs: &[goat_packer::ForeignGaps],
 ) -> Vec<(GapVariant, Option<PackOutcome>)> {
-    job.args
-        .foreign_gaps
-        .iter()
+    pairs.iter()
         .enumerate()
         .map(|(rung, &foreign)| {
             progress::stage_step(
@@ -359,9 +376,7 @@ fn log_outcome(outcome: &PackOutcome) {
 /// support once, and every copy as the placement it is (class rotation about its origin).
 pub fn show_layout(state: &PackState, source: LayoutSource) {
     let plan: &PackPlan = &state.plan;
-    let outline = plan.prints.first().map(|print| {
-        print.silhouette.iter().chain(&print.support_base).cloned().collect::<Vec<_>>()
-    });
+    let outline = plan.prints.first().map(|print| print.preview_outline());
     let placements: Vec<PackedPlacement> = state
         .placements
         .iter()
@@ -427,7 +442,7 @@ mod tests {
             ForeignGaps { base_mm: 0.0, band_mm: 0.25 },
         ];
         let steps = PackSteps::new(1, job.args.foreign_gaps.len(), ladder(&job.args));
-        let packed = pack_foreign_pairs(&job, &supported_plan(&job), &steps);
+        let packed = pack_foreign_pairs(&job, &supported_plan(&job), &steps, &job.args.foreign_gaps);
         let counts: Vec<usize> = packed.iter().map(|(variant, _)| variant.count).collect();
         assert!(counts[0] < counts[1], "a 6 mm base gap costs copies: {counts:?}");
         // No band supports here: the band gap does not matter, so the two loose rungs tie and

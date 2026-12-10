@@ -17,7 +17,7 @@ const OTHER_BASE_GENERATORS: [&str; 3] = ["honeycomb", "lightning", "hollow"];
 pub fn check_supported(settings: &SupportSettings, flavour: Flavour) -> Result<(), SupportError> {
     check_plate_independent(settings)?;
     if settings.enable_support {
-        check_support_style(settings)?;
+        check_support_style(settings, flavour)?;
         check_support_geometry(settings)?;
         check_flavour_specific(settings, flavour)?;
     }
@@ -104,18 +104,38 @@ fn check_plate_independent(settings: &SupportSettings) -> Result<(), SupportErro
     )
 }
 
-fn check_support_style(settings: &SupportSettings) -> Result<(), SupportError> {
+fn check_support_style(settings: &SupportSettings, flavour: Flavour) -> Result<(), SupportError> {
+    if settings.is_tree_hybrid() {
+        refuse(
+            flavour != Flavour::Bambu0209,
+            "support_style",
+            &settings.support_style,
+            "the Tree Hybrid envelope is calibrated for Bambu Studio 02.09 only",
+        )?;
+        refuse(
+            !settings.branch_diameter.is_finite() || flavour.grid().length(settings.branch_diameter) < 2,
+            "tree_support_branch_diameter",
+            &settings.branch_diameter.to_string(),
+            "Tree Hybrid needs a positive trunk diameter",
+        )?;
+        return refuse(
+            settings.support_type != "tree(auto)",
+            "support_type",
+            &settings.support_type,
+            "the Tree Hybrid envelope requires automatic tree supports",
+        );
+    }
     refuse(
         !settings.support_type.starts_with("tree("),
         "support_type",
         &settings.support_type,
-        "only organic tree supports are modelled (spec 01 §1.2.1)",
+        "expected organic tree supports, or Bambu Studio 02.09 automatic Tree Hybrid",
     )?;
     refuse(
         !ORGANIC_STYLES.contains(&settings.support_style.as_str()),
         "support_style",
         &settings.support_style,
-        "only organic tree supports are modelled (spec 01 §1.2.1)",
+        "expected organic tree supports, or Bambu Studio 02.09 automatic Tree Hybrid",
     )
 }
 

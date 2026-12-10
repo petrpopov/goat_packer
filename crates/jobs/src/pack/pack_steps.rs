@@ -30,6 +30,7 @@ pub fn ladder(args: &Args) -> Vec<f64> {
 /// leaves its steps unused (the bar jumps), so the total is an upper bound.
 #[derive(Clone, Debug)]
 pub struct PackSteps {
+    pub finalist: Option<(usize, usize, f64)>,
     configurations: usize,
     rungs: usize,
     levels: Vec<f64>,
@@ -44,6 +45,7 @@ impl PackSteps {
             rungs: rungs.max(1),
             levels,
             configuration: 0,
+            finalist: None,
         }
     }
 
@@ -68,18 +70,23 @@ impl PackSteps {
         resolution_mm: f64,
         foreign: ForeignGaps,
     ) -> StageDetail {
-        StageDetail::new(
-            self.configuration * self.per_configuration() + step,
-            self.total(),
-        )
-        .with("phase", phase)
-        .with("variant", self.configuration * self.rungs + rung + 1)
-        .with("variants", self.configurations * self.rungs)
-        .with("base_mm", foreign.base_mm)
-        .with("band_mm", foreign.band_mm)
-        .with("resolution_mm", resolution_mm)
-        .with("level", level + 1)
-        .with("levels", self.levels.len())
+        let step = self.configuration * self.per_configuration() + step;
+        let detail = match self.finalist {
+            Some((index, count, turn)) => {
+                StageDetail::new(index * self.total() + step, count * self.total())
+                    .with("turn_deg", turn)
+            }
+            None => StageDetail::new(step, self.total()),
+        };
+        detail
+            .with("phase", phase)
+            .with("variant", self.configuration * self.rungs + rung + 1)
+            .with("variants", self.configurations * self.rungs)
+            .with("base_mm", foreign.base_mm)
+            .with("band_mm", foreign.band_mm)
+            .with("resolution_mm", resolution_mm)
+            .with("level", level + 1)
+            .with("levels", self.levels.len())
     }
 
     /// The coarse pack of `rung` (0-based) at the ladder's first `resolution_mm`.

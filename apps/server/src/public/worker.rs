@@ -97,6 +97,7 @@ async fn compute(
         None
     };
     let task = Task {
+        sandboxed: s.cfg.production,
         request: r,
         profile: serde_json::from_str(&j.profile_json)?,
         original: j.original_name.clone(),

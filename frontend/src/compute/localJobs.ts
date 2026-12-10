@@ -84,6 +84,9 @@ export function packInfo(
   if (!reportBytes) return null;
   const report = JSON.parse(new TextDecoder().decode(reportBytes)) as Record<string, unknown>;
   if (typeof report.object_count !== 'number' || report.object_count < 0) return null;
+  const supportModel = Array.isArray(report.probes)
+    ? report.probes.find((probe) => typeof probe?.model === 'string')?.model
+    : null;
   const timing = report.time as { source: 'model'; window_hours: number; margin_pct: number; real_change_s: number | null; samples: { count: number }[]; chosen_count: number; corrected_s: number } | null;
   return {
     objectCount: report.object_count,
@@ -93,9 +96,18 @@ export function packInfo(
       realChangeSeconds: timing.real_change_s, chosenCount: timing.chosen_count, correctedSeconds: timing.corrected_s,
       fullCount: timing.samples.reduce((n, sample) => Math.max(n, sample.count), timing.chosen_count) } : null,
     supportsDetected: typeof report.supports_detected === 'boolean' ? report.supports_detected : null,
+    ...(typeof report.support_source === 'string' ? { supportSource: report.support_source } : {}),
+    ...(supportModel ? { supportModel } : {}),
     supportOverlapMm: typeof report.support_overlap_mm === 'number' ? report.support_overlap_mm : null,
     tower: towerOf(report),
     targetSlicer: typeof report.target_slicer === 'string' && report.target_slicer ? report.target_slicer : null,
+    orientationDeg:
+      typeof report.orientation === 'object' &&
+      report.orientation &&
+      'turn_deg' in report.orientation &&
+      typeof report.orientation.turn_deg === 'number'
+        ? report.orientation.turn_deg
+        : null,
     precision: typeof report.precision === 'string' ? (report.precision as PackPrecision) : null,
   };
 }
@@ -118,6 +130,7 @@ export function localParamsView(form: FormData): PackParamsView {
     clearance: numberOrNull(form, 'clearance') ?? 0,
     layout: text('layout') === 'grid' ? 'grid' : 'dense',
     precision: text('precision') === 'fast' ? 'fast' : 'precise',
+    autoOrient: text('autoOrient') === 'true',
     nozzleClean: text('nozzleClean').toLowerCase() === 'off' ? '' : text('nozzleClean'),
     edgeMargin: numberOrNull(form, 'edgeMargin'),
     towerWidth: numberOrNull(form, 'towerWidth'),

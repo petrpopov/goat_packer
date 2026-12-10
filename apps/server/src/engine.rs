@@ -53,6 +53,7 @@ impl Live {
                 }
                 a.stage["expectedSeconds"] = v["expected_s"].clone();
                 a.stage["objects"] = v["objects"].clone();
+                a.stage["stepDetail"] = v["detail"].clone();
                 a.stage["detail"] = v["message"].clone();
                 a.stage["label"] = v["message"].clone();
                 a.phase = match id.as_str() {
@@ -61,7 +62,7 @@ impl Live {
                     Some("modelling" | "probe_slice") => "probe",
                     Some("assembling") => "assembling",
                     Some("writing") => "writing",
-                    Some("packing") => "packing",
+                    Some("packing" | "geometry" | "orientation") => "packing",
                     Some("repacking") => "repacking",
                     _ => "slicing",
                 }
@@ -96,6 +97,8 @@ impl Live {
 pub struct Task {
     pub request: JobRequest,
     pub profile: V,
+    /// A production worker may invoke only the image's fixed socket client, never a desktop binary.
+    pub sandboxed: bool,
     pub original: String,
     pub dir: PathBuf,
     pub cache: Option<PathBuf>,
@@ -147,19 +150,36 @@ impl Task {
         timeout: Duration,
     ) -> anyhow::Result<V> {
         let sink = live.clone();
+        let mut profile: PrinterProfile = serde_json::from_value(self.profile.clone())?;
+        let program = if self.request.kind == Kind::Pack
+            && matches!(profile.slicer_kind.as_str(), "bambu" | "orca")
+        {
+            // Profiles are trusted catalog snapshots, never a path from the uploaded project.
+            if self.sandboxed {
+                profile.slicer_path = format!("/opt/slicers/{}/AppRun", profile.slicer_kind);
+            } else if let Ok(path) = std::env::var(format!(
+                "GOAT_{}_SLICER",
+                profile.slicer_kind.to_ascii_uppercase()
+            )) {
+                profile.slicer_path = path;
+            }
+            Some(PathBuf::from(&profile.slicer_path))
+        } else {
+            None
+        };
         let cx = Execution {
             on_event: Arc::new(move |v| sink.event(v)),
             cancelled,
             deadline: Instant::now() + timeout,
             directory: self.dir.clone(),
-            allow_processes: false,
+            slicer_program: program,
         };
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             rayon::ThreadPoolBuilder::new()
                 .num_threads(threads)
                 .build_scoped(
                     |thread| cx.enter(|| thread.run()),
-                    |pool| pool.install(|| self.execute()),
+                    |pool| pool.install(|| self.execute(&profile)),
                 )
         }));
         fs::write(
@@ -175,13 +195,12 @@ impl Task {
             Err(_) => anyhow::bail!("Ошибка вычисления"),
         }
     }
-    fn execute(&self) -> goat_jobs::AppResult<V> {
+    fn execute(&self, p: &PrinterProfile) -> goat_jobs::AppResult<V> {
         goat_packer::execution::checkpoint();
         let d = &self.dir;
         let r = &self.request;
         let path = d.join("profile.json");
-        let p: PrinterProfile = serde_json::from_value(self.profile.clone())?;
-        fs::write(&path, serde_json::to_vec(&p)?)?;
+        fs::write(&path, serde_json::to_vec(p)?)?;
         let project = d.join("input.3mf");
         if stl(&self.original) {
             let templates = std::env::var_os("GOAT_STL_TEMPLATES")
@@ -210,13 +229,16 @@ impl Task {
         match r.kind {
             Kind::Pack => {
                 let mut a = pack::Args::new(project, path, d.join("packed.3mf"));
-                a.support_source = pack::args::SupportSource::Model;
+                a.support_source = pack::args::SupportSource::Auto;
                 a.work_dir = d.join("work");
                 a.layout = if r.layout == "grid" {
                     pack::Layout::Grid
                 } else {
                     pack::Layout::Dense
                 };
+                if r.auto_orient {
+                    a.orientation = pack::args::Orientation::Auto;
+                }
                 a.clearance = r.clearance;
                 a.attempts = r.attempts as usize;
                 a.edge_margin = r.edge_margin;
@@ -241,7 +263,7 @@ impl Task {
                 }
                 let o = pack::run(a)?;
                 Ok(
-                    json!({"objectCount":o.object_count,"profileId":p.id,"clearanceMm":r.clearance,"supportsDetected":o.supports_detected,"supportOverlapMm":o.support_overlap_mm,"targetSlicer":o.target_slicer,"precision":o.precision,"tower":o.tower.map(|t|json!({"anchorXMm":t.anchor.x,"anchorYMm":t.anchor.y,"widthMm":t.size[0],"depthMm":t.size[1]})),"time":o.time.map(|t|json!({"source":t.source,"windowHours":t.window_hours,"marginPct":t.margin_pct,"realChangeSeconds":t.real_change_s,"chosenCount":t.chosen_count,"fullCount":t.samples.iter().map(|s|s.count).max().unwrap_or(t.chosen_count),"correctedSeconds":t.corrected_s}))}),
+                    json!({"objectCount":o.object_count,"profileId":p.id,"clearanceMm":r.clearance,"supportsDetected":o.supports_detected,"supportSource":o.support_source,"supportModel":o.probes.iter().find_map(|p|p.model.as_deref()),"supportOverlapMm":o.support_overlap_mm,"targetSlicer":o.target_slicer,"precision":o.precision,"orientationDeg":o.orientation.as_ref().map(|s| s.turn_deg),"tower":o.tower.map(|t|json!({"anchorXMm":t.anchor.x,"anchorYMm":t.anchor.y,"widthMm":t.size[0],"depthMm":t.size[1]})),"time":o.time.map(|t|json!({"source":t.source,"windowHours":t.window_hours,"marginPct":t.margin_pct,"realChangeSeconds":t.real_change_s,"chosenCount":t.chosen_count,"fullCount":t.samples.iter().map(|s|s.count).max().unwrap_or(t.chosen_count),"correctedSeconds":t.corrected_s}))}),
                 )
             }
             Kind::Calibration => {
@@ -260,7 +282,7 @@ impl Task {
                 let o = schedule::run(
                     schedule::Args {
                         printers: vec![schedule::PrinterInput {
-                            profile: p,
+                            profile: p.clone(),
                             source: project,
                             preparation_minutes: r.prep_min,
                             preparation_sweep_minutes: vec![r.prep_min],

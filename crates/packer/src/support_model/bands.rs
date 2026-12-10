@@ -110,7 +110,7 @@ fn realization_of(
             layers_by_band[band].push(index);
         }
     }
-    let loops = |rings: &Rings| to_loops(&exterior(rings), stage.derived.grid, stage.frame_shift);
+    let loops = |rings: &Rings| exterior_loops(stage, rings);
     let band_union = |indices: &[usize], layers: &[Rings]| {
         loops(&union_all(indices.iter().map(|&i| &layers[i])))
     };
@@ -131,6 +131,11 @@ fn realization_of(
         result.interface.push(band_union(indices, &roof_layers));
     }
     result
+}
+
+/// Filled islands back in the rotation class's input frame (also used by Tree Hybrid).
+pub(super) fn exterior_loops(stage: &StageA, rings: &Rings) -> Loops {
+    to_loops(&exterior(rings), stage.derived.grid, stage.frame_shift)
 }
 
 /// The outer ring of every island: holes are filled.

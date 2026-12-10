@@ -41,7 +41,7 @@ export function localPackArgs(form: FormData): string[] {
     '--attempts',
     DEFAULT_ATTEMPTS,
     '--support-source',
-    'model',
+    'offline',
   ];
   const option = (flag: string, value: string | null) => {
     if (value !== null) args.push(flag, value);
@@ -49,6 +49,7 @@ export function localPackArgs(form: FormData): string[] {
   option('--edge-margin', field(form, 'edgeMargin'));
   option('--tower-width', field(form, 'towerWidth'));
   option('--layout', field(form, 'layout'));
+  if (field(form, 'autoOrient') === 'true') option('--orientation', 'auto');
   const precision = field(form, 'precision');
   if (precision !== null && precision !== DEFAULT_PRECISION) option('--precision', precision);
   const nozzle = field(form, 'nozzleClean');

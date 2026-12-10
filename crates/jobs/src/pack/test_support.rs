@@ -61,6 +61,8 @@ pub fn test_args(work_dir: &Path) -> Args {
         rotations: vec![0.0, 180.0],
         orientation: crate::pack::args::Orientation::Turn(0.0),
         prefer_regular: 0,
+        export_probes: None,
+        probe_library: None,
         cache_dir: None,
         cache_missed: Default::default(),
         support_source: Default::default(),
@@ -127,6 +129,8 @@ pub fn test_job(dir: &Path) -> Job {
         args,
         profile,
         rules,
+        measured: Default::default(),
+        model_settings: Default::default(),
         settings_bytes: Vec::new(),
         settings: ProjectSettings::from_json(&serde_json::json!({
             "layer_height": "0.2",

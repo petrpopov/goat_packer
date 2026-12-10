@@ -3,9 +3,10 @@ import { strToU8, zipSync } from 'fflate';
 import type { PrinterProfile } from '../src/api/types';
 import { benchmarkSeconds } from '../src/compute/benchmark';
 import { JOB_PER_BENCHMARK, WASM_JOB_FACTOR, type ServerCompute, placeEstimate } from '../src/compute/estimate';
-import { packInfo } from '../src/compute/localJobs';
+import { localParamsView, packInfo } from '../src/compute/localJobs';
 import { LocalProgress } from '../src/compute/localProgress';
 import { LOCAL_PATHS, localPackArgs } from '../src/compute/packArgs';
+import { DEFAULT_PACK_FORM, packFormData, packRequestParts, valuesFromParams } from '../src/pages/pack/packFormValues';
 import { bedExclusions, detectInBrowser, matchProfile, projectBed } from '../src/utils/projectDetection';
 
 const server = (patch: Partial<ServerCompute> = {}): ServerCompute => ({
@@ -54,6 +55,8 @@ describe('localPackArgs', () => {
     form.append('clearance', '0.7');
     form.append('nozzleClean', 'off');
     form.append('layout', 'grid');
+    form.append('autoOrient', 'true');
+    expect(localParamsView(form).autoOrient).toBe(true);
     form.append('precision', 'fast');
     form.append('edgeMargin', '4');
     form.append('supportOverlapMm', '0.5');
@@ -72,11 +75,13 @@ describe('localPackArgs', () => {
       '--attempts',
       '16000',
       '--support-source',
-      'model',
+      'offline',
       '--edge-margin',
       '4',
       '--layout',
       'grid',
+      '--orientation',
+      'auto',
       '--precision',
       'fast',
       '--support-overlap-mm',
@@ -84,6 +89,25 @@ describe('localPackArgs', () => {
       '--cache-dir',
       LOCAL_PATHS.cacheDir,
     ]);
+  });
+  test('orientation choice survives submission and repacking an opened job', () => {
+    const values = { ...DEFAULT_PACK_FORM, autoOrient: true };
+    const parts = packRequestParts(values, {
+      nozzleCleanAvailable: false,
+      ams: { on: false, seconds: '', available: false },
+    });
+    const form = (autoOrient: boolean) =>
+      packFormData(
+        new File(['mesh'], 'part.3mf'),
+        { ...values, autoOrient },
+        { kind: 'profile', profileId: 'test_bed' },
+        parts
+      );
+    expect(form(false).has('autoOrient')).toBe(false);
+    expect(form(true).get('autoOrient')).toBe('true');
+    const params = localParamsView(form(true));
+    expect(valuesFromParams(params, DEFAULT_PACK_FORM).autoOrient).toBe(true);
+    expect(valuesFromParams({ ...params, autoOrient: undefined }, values).autoOrient).toBe(false);
   });
   test('defaults the CLI already has are not passed', () => {
     const form = new FormData();
@@ -93,6 +117,8 @@ describe('localPackArgs', () => {
     const args = localPackArgs(form);
     expect(args).not.toContain('--precision');
     expect(args).not.toContain('--nozzle-clean');
+    expect(args).not.toContain('--orientation');
+    expect(localParamsView(form).autoOrient).toBe(false);
   });
 });
 
@@ -116,6 +142,19 @@ describe('printer detection in the browser', () => {
     ).toEqual({ printableArea: [0, 0, 256, 256], exclusionRectangles: [[0, 0, 18, 28]], printableHeight: 250 });
     expect(projectBed({ printable_area: '0x0,10x0,5x8' })).toBeNull();
     expect(bedExclusions(['0x0'])).toEqual([]);
+  });
+  test('an ordinary Hybrid upload, including object overrides, needs the native probe worker', async () => {
+    const needsServer = async (enable: unknown, style: unknown, overrides = '') => {
+      const entries = {
+        'Metadata/project_settings.config': strToU8(JSON.stringify({ enable_support: enable, support_style: style })),
+        'Metadata/model_settings.config': strToU8(overrides),
+      };
+      return (await detectInBrowser(new File([zipSync(entries)], 'new.3mf'), profiles)).needsSupportProbes === true;
+    };
+    expect(await needsServer(['1'], 'tree_hybrid')).toBe(true);
+    expect(await needsServer(false, 'tree_hybrid')).toBe(false);
+    expect(await needsServer(true, 'tree_organic')).toBe(false);
+    expect(await needsServer(false, 'default', '<object id="7"><metadata key="support_style" value="tree_hybrid"/><metadata key="enable_support" value="1"/></object>')).toBe(true);
   });
   test('a 3MF is read without leaving the browser', async () => {
     const settings = { printer_model: 'Bambu Lab P1S', printable_area: ['0x0', '256x0', '256x256', '0x256'] };
@@ -164,6 +203,7 @@ test('packInfo reads the report like JobReportParser.parsePack', () => {
   const report = strToU8(
     JSON.stringify({
       object_count: 43,
+      orientation: { turn_deg: 15 },
       precision: 'precise',
       target_slicer: 'Bambu Studio 02.09.01.70',
       tower: { anchor: { x: 220, y: 210 }, size: [20, 11.2] },
@@ -171,6 +211,7 @@ test('packInfo reads the report like JobReportParser.parsePack', () => {
   );
   expect(packInfo(report, 'p1s', 0.7)).toEqual({
     objectCount: 43,
+    orientationDeg: 15,
     profileId: 'p1s',
     clearanceMm: 0.7,
     time: null,
@@ -180,6 +221,8 @@ test('packInfo reads the report like JobReportParser.parsePack', () => {
     targetSlicer: 'Bambu Studio 02.09.01.70',
     precision: 'precise',
   });
+  const hybrid = { object_count: 3, probes: [{ model: 'tree_hybrid_envelope', runs: 0 }] };
+  expect(packInfo(strToU8(JSON.stringify(hybrid)), 'test', 0.7)?.supportModel).toBe('tree_hybrid_envelope');
   expect(packInfo(strToU8('{}'), 'p1s', 0.7)).toBeNull();
 });
 
@@ -187,7 +230,7 @@ test('browser windows use the strict model and preserve the time report', () => 
   const form = new FormData();
   for (const [k,v] of Object.entries({timeWindowHours:'12',timeMarginPct:'8',amsCorrection:'true',changeSeconds:'92'})) form.set(k,v);
   const args=localPackArgs(form);
-  for (const [flag,value] of [['--time-window-hours','12'],['--time-margin-pct','8'],['--change-seconds','92'],['--support-source','model']]) expect(args[args.indexOf(flag)+1]).toBe(value);
+  for (const [flag,value] of [['--time-window-hours','12'],['--time-margin-pct','8'],['--change-seconds','92'],['--support-source','offline']]) expect(args[args.indexOf(flag)+1]).toBe(value);
   expect(args).toContain('--ams-correction'); expect(args).not.toContain('--verify');
   const report={object_count:4,time:{source:'model',window_hours:12,margin_pct:8,real_change_s:92,chosen_count:4,corrected_s:40600,samples:[{count:1},{count:4},{count:8}]}};
   expect(packInfo(strToU8(JSON.stringify(report)), 'test', 0.7)?.time).toMatchObject({source:'model',chosenCount:4,fullCount:8,correctedSeconds:40600});

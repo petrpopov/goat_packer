@@ -109,7 +109,7 @@ async fn form(mut m: Multipart, max: i64) -> Result<Form> {
                 params[&key] = match key.as_str() {
                     "clearance" | "attempts" | "edgeMargin" | "towerWidth" | "timeWindowHours"
                     | "turnaroundMin" | "prepMin" | "changeSeconds" | "timeMarginPct"
-                    | "supportOverlapMm" | "amsCorrection" => {
+                    | "supportOverlapMm" | "amsCorrection" | "autoOrient" => {
                         serde_json::from_str(&text).map_err(Error::bad)?
                     }
                     _ => text.into(),
@@ -203,6 +203,7 @@ async fn start(State(s): State<S>, Path(kind): Path<String>, m: Multipart) -> Re
         jobs.insert(id.clone(), job.clone());
     }
     let task = Task {
+        sandboxed: false,
         request: r,
         profile,
         original,

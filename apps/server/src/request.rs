@@ -43,6 +43,7 @@ pub struct JobRequest {
     pub custom_bed: Option<Bed>,
     pub layout: String,
     pub precision: String,
+    pub auto_orient: bool,
     pub clearance: f64,
     pub attempts: u64,
     pub edge_margin: Option<f64>,
@@ -72,6 +73,7 @@ impl Default for JobRequest {
             custom_bed: None,
             layout: "dense".into(),
             precision: "precise".into(),
+            auto_orient: false,
             clearance: 0.7,
             attempts: 16000,
             edge_margin: None,
@@ -122,7 +124,7 @@ impl JobRequest {
                 return Err(Error::bad("Значение вне допустимого диапазона"));
             }
         }
-        if (r.tower_width.is_some() || r.slicer.is_some() || r.custom_bed.is_some())
+        if (r.auto_orient || r.tower_width.is_some() || r.slicer.is_some() || r.custom_bed.is_some())
             && r.kind != Kind::Pack
         {
             return Err(Error::bad("Настройка доступна только для упаковки"));

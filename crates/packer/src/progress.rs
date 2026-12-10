@@ -10,6 +10,8 @@ use serde_json::json;
 pub enum Stage {
     /// The support model predicting supports and tower (no slicer call).
     Modelling,
+    Geometry,
+    Orientation,
     Estimating,
     Scheduling,
     ProbeSlice,
@@ -27,6 +29,8 @@ impl Stage {
         match self {
             Stage::Estimating => "estimating",
             Stage::Scheduling => "scheduling",
+            Stage::Geometry => "geometry",
+            Stage::Orientation => "orientation",
             Stage::Modelling => "modelling",
             Stage::ProbeSlice => "probe_slice",
             Stage::Packing => "packing",
@@ -267,6 +271,7 @@ pub fn layout_event(
             "bed": rect_json(&bed),
             "keepouts": keepouts.iter().map(rect_json).collect::<Vec<_>>(),
             "tower": tower.as_ref().map(rect_json),
+            "footprint_frame": "object",
             "footprint": simplified_loops(loops, epsilon_mm),
             "placements": placements_json,
             "epsilon_mm": epsilon_mm,

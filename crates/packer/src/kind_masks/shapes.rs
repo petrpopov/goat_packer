@@ -51,9 +51,25 @@ pub struct KindShapes {
 
 impl KindShapes {
     pub fn new(print: &ObjectPrint, rules: MaskRules) -> KindShapes {
+        Self::with_support_pairs(print, rules, true)
+    }
+
+    /// All classes must agree: a body without branches can still meet a *different*
+    /// class's supports. The general constructor retains those masks for unknown peers.
+    pub(crate) fn for_plate(
+        prints: &[ObjectPrint],
+        rules: MaskRules,
+    ) -> impl Iterator<Item = KindShapes> {
+        let supports = prints.iter().any(ObjectPrint::has_support_material);
+        prints
+            .iter()
+            .map(move |print| Self::with_support_pairs(print, rules, supports))
+    }
+
+    fn with_support_pairs(print: &ObjectPrint, rules: MaskRules, supports: bool) -> KindShapes {
         assert!(rules.clearance_mm.is_finite() && rules.clearance_mm >= 0.0);
         assert!(rules.foreign.check().is_ok(), "{:?}", rules.foreign);
-        let (keys, slots) = mask_layout(rules.body_rule, print.band_count());
+        let (keys, slots) = mask_layout(rules.body_rule, print.band_count(), supports);
         // Growing is i_overlay's outline, ~10 µs per vertex; masks are independent, and an
         // indexed parallel collect keeps their order.
         let grown = keys
@@ -118,7 +134,11 @@ impl KindShapes {
 
 /// The mask keys the pair rules need for a print with `bands` bands, and the slots that pair
 /// them across two objects (both ways for two different kinds).
-fn mask_layout(body_rule: BodyRule, bands: usize) -> (Vec<MaskKey>, Vec<(usize, usize)>) {
+fn mask_layout(
+    body_rule: BodyRule,
+    bands: usize,
+    supports: bool,
+) -> (Vec<MaskKey>, Vec<(usize, usize)>) {
     let mut keys: Vec<MaskKey> = Vec::new();
     let mut index_of = |key: MaskKey| match keys.iter().position(|known| *known == key) {
         Some(index) => index,
@@ -129,6 +149,9 @@ fn mask_layout(body_rule: BodyRule, bands: usize) -> (Vec<MaskKey>, Vec<(usize, 
     };
     let mut slots = Vec::new();
     for rule in pair_rules(body_rule) {
+        if !supports && (rule.a.is_support() || rule.b.is_support()) {
+            continue;
+        }
         let banded = is_band_kind(rule.a) || is_band_kind(rule.b);
         for band in 0..if banded { bands } else { 1 } {
             let key = |kind| MaskKey {

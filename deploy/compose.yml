@@ -54,8 +54,8 @@ services:
       REQUIRE_CHALLENGE: ${REQUIRE_CHALLENGE:-true}
       # false — без лимитов частоты, активных задач, бюджета и личной квоты (сайт закрыт SSO, чужих нет); общий потолок диска остаётся.
       ADMISSION_LIMITS: ${ADMISSION_LIMITS:-true}
-      # Бюджет нативной модели поддержек и геометрической упаковки на слот.
-      WORKER_MEMORY_MIB: ${WORKER_MEMORY_MIB:-2048}
+      # Бюджет на слот, включая однообъектную пробу во внешнем слайсере.
+      WORKER_MEMORY_MIB: ${WORKER_MEMORY_MIB:-8192}
       JOB_TIMEOUT_SECONDS: ${JOB_TIMEOUT_SECONDS:-1800}
       GLOBAL_COMPUTE_SECONDS: ${GLOBAL_COMPUTE_SECONDS:-72000}
       MAX_QUEUE: ${MAX_QUEUE:-20}
@@ -82,6 +82,8 @@ services:
     pull_policy: never
     environment:
       <<: *app-env
+      # The executable seen by the worker is a client. Invalidate probes when its runner changes.
+      GOAT_PROBE_SLICER_BUILD: ${GOAT_VERSION}
       PROBE_CACHE_ENABLED: ${PROBE_CACHE_ENABLED:-true}
       ADMIN_LOGIN: ''
       ADMIN_PASSWORD: ''
@@ -90,6 +92,7 @@ services:
       MAX_PARALLEL: ${WORKER_SLOTS:-1}
     volumes:
       - job-scratch:/scratch
+      - slicer-control:/run/goat:ro
     cpus: ${EXECUTION_CPU_BUDGET:-2}
     mem_limit: ${EXECUTION_MEMORY_MIB:-8192}m
     read_only: true
@@ -99,7 +102,30 @@ services:
       test: [CMD-SHELL, 'curl -fsS http://localhost:19190/api/v2/health || exit 1']
       interval: 10s
       retries: 12
-    depends_on: {api: {condition: service_healthy}}
+    depends_on: {api: {condition: service_healthy}, sandbox: {condition: service_healthy}}
+  sandbox:
+    <<: *runtime
+    image: goat-packer-sandbox:${GOAT_VERSION}
+    pull_policy: never
+    environment:
+      RUNNER_BAMBU_IMAGE: goat-packer-runner-bambu:${GOAT_VERSION}
+      RUNNER_ORCA_IMAGE: goat-packer-runner-orca:${GOAT_VERSION}
+      JOB_VOLUME: ${JOB_VOLUME:-goat-packer-jobs}
+      JOB_TIMEOUT_SECONDS: ${JOB_TIMEOUT_SECONDS:-1800}
+      WORKER_CPUS: ${WORKER_CPUS:-2}
+      WORKER_MEMORY_MIB: ${WORKER_MEMORY_MIB:-8192}
+      SANDBOX_SLOTS: ${WORKER_SLOTS:-1}
+    network_mode: none
+    volumes:
+      - ${DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock
+      - slicer-control:/run/goat
+    healthcheck:
+      test: [CMD-SHELL, 'test -S /run/goat/slicer.sock']
+      interval: 10s
+      retries: 12
+    mem_limit: 96m
+    read_only: true
+    cap_drop: [ALL]
   gateway:
     <<: *runtime
     image: goat-packer-gateway:${GOAT_VERSION:?set GOAT_VERSION (e.g. v0.1.0)}
@@ -132,3 +158,4 @@ volumes:
   object-data:
   job-scratch:
     name: ${JOB_VOLUME:-goat-packer-jobs}
+  slicer-control:

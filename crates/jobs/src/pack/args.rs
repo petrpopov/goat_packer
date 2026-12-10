@@ -45,7 +45,7 @@ const MAX_TIME_MARGIN_PCT: f64 = 50.0;
 /// Where the supports of a plate come from (`--support-source`).
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum SupportSource {
-    /// The model, or probes when the model refuses the project's settings (raft, normal
+    /// Live probes for enabled Tree Hybrid; otherwise the model, with probes on refusal (raft, normal
     /// supports, ...; `SupportError::Unsupported`). The default since 2026-11-04: probes
     /// only see the thread class and platform of the machine that slices them, and the
     /// v0.6.x P1S plates they packed conflicted in every macOS slice.
@@ -53,7 +53,9 @@ pub enum SupportSource {
     Auto,
     /// Probe slices of one object per rotation class (the slicer is called).
     Probe,
-    /// The clean-room model of the slicers' tree supports (no slicer call).
+    /// Saved angle-specific observations if supplied, otherwise the model. Never slices.
+    Offline,
+    /// Always predict geometry, ignoring external measurements (no support slicer call).
     Model,
 }
 
@@ -63,6 +65,7 @@ impl SupportSource {
             SupportSource::Auto => "auto",
             SupportSource::Probe => "probe",
             SupportSource::Model => "model",
+            SupportSource::Offline => "offline",
         }
     }
 }
@@ -100,6 +103,8 @@ pub enum Orientation {
     Turn(f64),
     /// `--orientation auto`: the packer searches the turn (`orientation`).
     Auto,
+    /// `--orientation exhaustive`: screen every turn with its own fast support model.
+    Exhaustive,
 }
 
 #[derive(Clone, Debug)]
@@ -127,15 +132,15 @@ pub struct Args {
     /// `--rotations`: the rotation classes (degrees about the frame centre, in `[0, 360)`) the
     /// layout may use; the first is class 0. Supports are predicted per class.
     pub rotations: Vec<f64>,
-    /// `--orientation auto|DEG` (default 0): the turn of the whole plate. How a lattice meets
+    /// `--orientation auto|exhaustive|DEG` (default 0): the turn of the whole plate. How a lattice meets
     /// the bed edges decides its count: U1 goat at 0.5 mm margins, classes 0/180 pack 49 as a
     /// lattice, 5/185 pack 52 (2026-11-17).
     pub orientation: Orientation,
     /// `--prefer-regular N` (default 0): a regular layout ranks as N copies more than it has
     /// (`PackOptions::prefer_regular`).
     pub prefer_regular: usize,
-    /// `--support-source`: the support model with a probe fallback (default), probes or the
-    /// model alone.
+    /// `--support-source`: `auto` (live Hybrid probes, otherwise model with live probes on refusal), `offline` (saved
+    /// Hybrid observations or model), `model` (prediction only), or live `probe`.
     pub support_source: SupportSource,
     /// `--support-orders`: which readings of the slicers' merge order the support model runs
     /// (`along`, `against`); `None` = each build's own (`Flavour::default_orders`: `along`,
@@ -150,6 +155,11 @@ pub struct Args {
     pub slicer_flavour: Option<String>,
     /// `--support-margins FIRST_LAYER:BAND` (mm): replaces the flavour's calibrated margins.
     pub support_margins: Option<(f64, f64)>,
+    /// Native probe runs can export a calibrated copy of the one-object source.
+    pub export_probes: Option<PathBuf>,
+    /// Optional, explicitly provisioned library of measured Hybrid profiles. Read-only
+    /// except when a native probe run explicitly exports its measurements.
+    pub probe_library: Option<PathBuf>,
     /// `--cache-dir`: where the per-class support probes are kept between runs.
     pub cache_dir: Option<PathBuf>,
     /// Per-invocation cache telemetry, shared by this job's orientation/rung variants only.
@@ -300,7 +310,7 @@ impl Args {
             max_objects: 0, layout: Layout::default(), edge_margin: None, nozzle_clean: None,
             time: TimeOptions::default(), rotations: vec![0.0, 180.0], orientation: Orientation::Turn(0.0),
             prefer_regular: 0, support_source: SupportSource::default(), support_orders: None,
-            precision: Precision::default(), slicer_flavour: None, support_margins: None, cache_dir: None, cache_missed: Default::default(),
+            precision: Precision::default(), slicer_flavour: None, support_margins: None, export_probes: None, probe_library: None, cache_dir: None, cache_missed: Default::default(),
             verify: false, support_overlap_mm: None, foreign_gaps: vec![ForeignGaps::default()],
             foreign_gap_floor: ForeignGaps::default(), keep_own_gap: false, tower_width: Some(DEFAULT_TOWER_WIDTH_MM),
             finish_state: None, slicer: None,
@@ -368,6 +378,8 @@ pub fn parse_args_from(mut args: impl Iterator<Item = String>) -> AppResult<Args
                     .parse()
                     .map_err(|error| format!("--prefer-regular {value:?}: {error}"))?;
             }
+            "--export-probes" => job.export_probes = Some(PathBuf::from(value)),
+            "--probe-library" => job.probe_library = Some(PathBuf::from(value)),
             "--cache-dir" => job.cache_dir = Some(PathBuf::from(value)),
             "--support-orders" => job.support_orders = Some(parse_orders(&value)?),
             "--precision" => {
@@ -383,6 +395,7 @@ pub fn parse_args_from(mut args: impl Iterator<Item = String>) -> AppResult<Args
             "--support-margins" => job.support_margins = Some(parse_margins(&value)?),
             "--support-source" => {
                 job.support_source = match value.as_str() {
+                    "offline" => SupportSource::Offline,
                     "auto" => SupportSource::Auto,
                     "probe" => SupportSource::Probe,
                     "model" => SupportSource::Model,
@@ -439,14 +452,16 @@ pub fn parse_args_from(mut args: impl Iterator<Item = String>) -> AppResult<Args
     Ok(job)
 }
 
-/// `auto` or a turn in degrees.
+/// Bounded search, exhaustive screening or a fixed turn in degrees.
 fn parse_orientation(text: &str) -> AppResult<Orientation> {
-    if text == "auto" {
-        return Ok(Orientation::Auto);
+    match text {
+        "auto" => return Ok(Orientation::Auto),
+        "exhaustive" => return Ok(Orientation::Exhaustive),
+        _ => {}
     }
     let turn: f64 = text
         .parse()
-        .map_err(|error| format!("--orientation expects auto or degrees; got {text:?}: {error}"))?;
+        .map_err(|error| format!("--orientation expects auto, exhaustive or degrees; got {text:?}: {error}"))?;
     if !turn.is_finite() {
         return Err(format!("--orientation must be finite; got {text:?}").into());
     }
@@ -690,6 +705,9 @@ mod tests {
         let auto = parse_with(&["--orientation", "auto", "--rotations", "10,190"]).unwrap();
         assert_eq!(auto.orientation, Orientation::Auto);
         assert_eq!(auto.rotations, vec![10.0, 190.0]);
+        let all = parse_with(&["--orientation", "exhaustive"]).unwrap();
+        assert_eq!(all.orientation, Orientation::Exhaustive);
+        assert_eq!(all.rotations, defaults.rotations);
         assert_eq!(parse_with(&["--prefer-regular", "2"]).unwrap().prefer_regular, 2);
         for bad in ["", "x", "inf"] {
             assert!(parse_with(&["--orientation", bad]).is_err(), "{bad:?}");

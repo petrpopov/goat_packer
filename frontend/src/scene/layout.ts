@@ -17,13 +17,21 @@ export interface SceneLayout {
 }
 
 /** layout-событие пакера → пропсы сцены. Порядок копий — порядок пакера (от центра). */
-export function sceneLayout(layout: PackLayout | null | undefined): SceneLayout {
+export function sceneLayout(layout: PackLayout | null | undefined, legacyAngle = 0): SceneLayout {
   if (!layout) return { placements: [], footprintLoops: null, tower: null, bed: null };
   const [x0, y0, x1, y1] = layout.tower ?? [];
   const [bx0, by0, bx1, by1] = layout.bed;
+  // Old web jobs used classes 0/180 plus the chosen plate turn. Copy order need not
+  // start with the first class, so use the reported turn, not placements[0].
+  const a = ((layout.footprint_frame === 'object' ? 0 : -legacyAngle) * Math.PI) / 180;
+  const c = Math.cos(a),
+    s = Math.sin(a);
+  const loops = a
+    ? layout.footprint.map((ring) => ring.map(([x, y]): [number, number] => [c * x - s * y, s * x + c * y]))
+    : layout.footprint;
   return {
     placements: layout.placements.map(([x, y, angleDeg]) => ({ x, y, angleDeg })),
-    footprintLoops: layout.footprint.length ? layout.footprint : null,
+    footprintLoops: loops.length ? loops : null,
     tower: layout.tower ? { x0, y0, x1, y1 } : null,
     bed: layout.bed.length === 4 ? { x0: bx0, y0: by0, x1: bx1, y1: by1 } : null,
   };

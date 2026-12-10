@@ -165,7 +165,7 @@ impl Derived {
         } else {
             settings.angle_slow
         };
-        let slow_angle = angle(slow_degrees).clamp(0.0, branch_angle - ANGLE_EPSILON);
+        let slow_angle = angle(slow_degrees).clamp(0.0, (branch_angle - ANGLE_EPSILON).max(0.0));
         let move_fast = (libm::tan(branch_angle) * layer_height as f64) as i64;
         let move_slow = (libm::tan(slow_angle) * layer_height as f64) as i64;
         let tip_layers =

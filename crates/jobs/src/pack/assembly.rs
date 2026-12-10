@@ -205,10 +205,10 @@ mod tests {
         assert_eq!(OwnGap::of_settings(&settings_of(&job.args.output)).unwrap().first_layer_mm, 0.75);
         // The probe cache key follows the forced value, and only then.
         let centre = Point { x: 128.0, y: 128.0 };
-        let forced_key = cache_key(&job, 0.0, centre);
+        let forced_key = cache_key(&job, 0.0, centre).unwrap();
         let mut kept = job;
         kept.own_gap = OwnGap::decide(&settings_of(&kept.args.source_3mf), true).unwrap();
-        assert_ne!(forced_key, cache_key(&kept, 0.0, centre));
+        assert_ne!(forced_key, cache_key(&kept, 0.0, centre).unwrap());
     }
 
     /// `--tower-width`: the job models the forced tower and the output carries it; the

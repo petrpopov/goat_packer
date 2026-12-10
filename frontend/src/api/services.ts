@@ -133,7 +133,7 @@ async function submitServer(kind: 'PACK' | 'SCHEDULE' | 'CALIBRATION', form: For
       'supportOverlapMm',
     ].includes(name)
       ? Number(value)
-      : name === 'amsCorrection'
+      : name === 'amsCorrection' || name === 'autoOrient'
         ? value === 'true'
         : value;
   }

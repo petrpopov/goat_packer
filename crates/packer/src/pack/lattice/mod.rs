@@ -9,6 +9,7 @@ pub mod hnf;
 pub mod residue;
 pub mod single;
 mod span_ops;
+pub mod turn_score;
 pub mod two_block;
 #[cfg(test)]
 mod test_shapes;

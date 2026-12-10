@@ -7,6 +7,8 @@
 import type { JobStage, PackLayout, StageSpan } from '../api/types';
 import { objectsText, pluralRu } from '../utils/format';
 
+import { decimal, stepLabel, type StageDetail } from '../utils/stageDetail';
+
 interface StageBand {
   start: number;
   end: number;
@@ -15,6 +17,8 @@ interface StageBand {
 
 /** Полосы шкалы — как у PackStage.kt (сервер и браузер двигают шкалу одинаково). */
 const BANDS: Record<string, StageBand> = {
+  geometry: { start: 1, end: 15, defaultSeconds: 5 },
+  orientation: { start: 15, end: 19, defaultSeconds: 30 },
   modelling: { start: 1, end: 15, defaultSeconds: 30 },
   packing: { start: 15, end: 24, defaultSeconds: 60 },
   estimating: { start: 24, end: 30, defaultSeconds: 2 },
@@ -27,16 +31,6 @@ const LINEAR_FRACTION = 0.8;
 const TAIL_DECAY = 0.4;
 /** Шаг этапа (уровень сетки раскладки), пока ни один не завершён, с. */
 const STEP_SECONDS = 15;
-
-interface StageDetail {
-  step?: number;
-  steps?: number;
-  rotation_deg?: number;
-  variants?: number;
-  variant?: number;
-  resolution_mm?: number;
-  phase?: string;
-}
 
 interface PackerEvent {
   event?: string;
@@ -52,21 +46,6 @@ export function timeFraction(elapsedSeconds: number, expectedSeconds: number): n
   const ratio = Math.max(0, elapsedSeconds / Math.max(1, expectedSeconds));
   if (ratio <= LINEAR_FRACTION) return ratio;
   return LINEAR_FRACTION + (MAX_FRACTION - LINEAR_FRACTION) * (1 - Math.exp(-(ratio - LINEAR_FRACTION) / TAIL_DECAY));
-}
-
-const decimal = (value: number) => String(Number(value.toFixed(3))).replace('.', ',');
-
-function stepLabel(stage: string, detail: StageDetail): string | null {
-  if (stage === 'modelling')
-    return detail.rotation_deg !== undefined ? `поворот ${decimal(detail.rotation_deg)}°` : null;
-  if (stage !== 'packing') return null;
-  const parts: string[] = [];
-  if ((detail.variants ?? 0) > 1) parts.push(`вариант зазора ${detail.variant ?? 1} из ${detail.variants}`);
-  if (detail.resolution_mm !== undefined) {
-    const grid = `сетка ${decimal(detail.resolution_mm)} мм`;
-    parts.push(detail.phase === 'refine' ? `уточнение · ${grid}` : grid);
-  }
-  return parts.length > 0 ? parts.join(' · ') : null;
 }
 
 export class LocalProgress {
@@ -200,6 +179,10 @@ export class LocalProgress {
   message(): string {
     const sub = this.label ? ` · ${this.label}` : '';
     switch (this.stage) {
+      case 'orientation':
+        return `Подбор угла${sub}`;
+      case 'geometry':
+        return `Геометрия модели${sub}`;
       case 'modelling':
         return `Модель поддержек${sub}`;
       case 'packing':

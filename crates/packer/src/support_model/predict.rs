@@ -1,5 +1,6 @@
 //! The support model as one call (design §5.1): everything the packer needs of an object at one
-//! rotation class, with the cache in front. Stage A runs once, the ensemble members after it;
+//! rotation class, with the cache in front. Stage A runs once, then the Organic ensemble
+//! or the Tree Hybrid reach envelope;
 //! a hit in `--cache-dir` skips both.
 
 use std::path::Path;
@@ -46,8 +47,8 @@ pub fn predict(input: &PredictInput) -> Result<Prediction, SupportError> {
     // Supports off in the project: no member can grow a branch, so neither stage A nor the
     // ensemble runs (a keychain spent 0.3 s per rotation on 20 empty members). The settings
     // checks still run: some refuse a project with or without supports.
+    check_supported(input.settings, input.flavour)?;
     if !input.settings.enable_support {
-        check_supported(input.settings, input.flavour)?;
         return Ok(Prediction {
             ensemble: Ensemble {
                 members: Vec::new(),
@@ -60,15 +61,25 @@ pub fn predict(input: &PredictInput) -> Result<Prediction, SupportError> {
             runs: 0,
         });
     }
-    let overlaps = input.flavour.overlap_readings();
+    // Hybrid has no Organic merge axes or raster draw. In particular the fast orientation
+    // screen and the final pass may reuse the same Hybrid geometry at the *same* angle.
+    let (orders, overlaps, precision) = if input.settings.is_tree_hybrid() {
+        (&[][..], &[][..], Precision::Precise)
+    } else {
+        (
+            input.orders,
+            input.flavour.overlap_readings(),
+            input.precision,
+        )
+    };
     let key = cache_key(
         input.mesh,
         input.settings,
         input.flavour,
         input.rotation_deg,
-        input.orders,
+        orders,
         overlaps,
-        input.precision,
+        precision,
     );
     if let Some(dir) = input.cache_dir
         && let Some(ensemble) = load(dir, &key)
@@ -88,20 +99,28 @@ pub fn predict(input: &PredictInput) -> Result<Prediction, SupportError> {
         flavour: input.flavour,
         bed: None,
     })?;
-    let runs = run_members_with(&stage, input.orders, overlaps);
-    let ensemble = Ensemble {
-        members: runs.iter().map(|run| run.summary()).collect(),
-        graphs: distinct(&runs).len(),
-        realizations: vec![union(&stage, &runs, input.precision)],
+    let ensemble = if input.settings.is_tree_hybrid() {
+        // A reach envelope, not an Organic branch graph or a slicer observation.
+        Ensemble {
+            realizations: vec![super::hybrid::realization(&stage, input.settings)],
+            ..Ensemble::default()
+        }
+    } else {
+        let runs = run_members_with(&stage, orders, overlaps);
+        Ensemble {
+            members: runs.iter().map(|run| run.summary()).collect(),
+            graphs: distinct(&runs).len(),
+            realizations: vec![union(&stage, &runs, precision)],
+        }
     };
     if let Some(dir) = input.cache_dir {
         store(dir, &key, &ensemble).map_err(|error| SupportError::Invalid(error.to_string()))?;
     }
     Ok(Prediction {
+        runs: ensemble.members.len(),
         ensemble,
         cached: false,
         cache_key: key,
         seconds: started.elapsed().as_secs_f64(),
-        runs: runs.len(),
     })
 }

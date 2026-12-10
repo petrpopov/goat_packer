@@ -1,7 +1,7 @@
 //! Everything one run of the packer is given and derives once at startup: the command line,
 //! the printer profile, the plate rules and the facts read from the source project.
 
-use std::fs;
+use std::{fs, sync::OnceLock};
 
 use goat_packer::{
     PlateRules,
@@ -16,6 +16,7 @@ use goat_packer::{
     plate_centre::wipe_tower_anchor,
     print_time::{TimeCorrection, slicer_change_seconds},
     scheduler::object_count_3mf,
+    support_model::{SupportError, settings::{ProjectConfig, SupportSettings}},
     support_model::flavour::{Flavour, ResolvedFlavour},
     tower_model::force_tower_shape,
 };
@@ -41,6 +42,8 @@ pub struct Job {
     /// anything): the support probes depend on all of it.
     pub settings_bytes: Vec<u8>,
     pub settings: ProjectSettings,
+    pub(super) measured: OnceLock<Option<super::measured::Reference>>,
+    pub(crate) model_settings: OnceLock<Result<SupportSettings, SupportError>>,
     /// The slicer GUI the plate is opened in (the project's own, else the profile's).
     pub flavour: ResolvedFlavour,
     pub build: SlicerBuild,
@@ -62,6 +65,20 @@ pub struct Job {
 }
 
 impl Job {
+    /// Includes the build object's overrides. Read once across the stage plan and all turns;
+    /// probe-only and finish-state jobs need not meet the model's settings requirements.
+    pub fn model_settings(&self) -> Result<&SupportSettings, SupportError> {
+        self.model_settings.get_or_init(|| {
+            let config = ProjectConfig::load(&self.args.source_3mf)?;
+            let mut settings = SupportSettings::from_config(&config)
+                .map_err(|why| SupportError::unsupported("project settings", "", &why))?;
+            if self.own_gap.edits_project() {
+                settings.first_layer_gap = self.own_gap.first_layer_mm;
+            }
+            Ok(settings)
+        }).as_ref().map_err(Clone::clone)
+    }
+
     pub fn open(args: Args) -> AppResult<Job> {
         let mut profile = load_printer_profile(&args.profile_path)?;
         if let Some(kind) = &args.slicer {
@@ -128,6 +145,8 @@ impl Job {
         };
         Ok(Job {
             rules,
+            measured: OnceLock::new(),
+            model_settings: OnceLock::new(),
             settings_bytes,
             settings,
             flavour,

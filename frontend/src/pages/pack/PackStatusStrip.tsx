@@ -268,7 +268,7 @@ function useJobStripContent({ jobId, pack, now, infoOpen, onOpenInfo, onRepack, 
   }
 
   if (status === 'RUNNING' || status === 'FINALIZING') {
-    const stage = job.stage;
+    const stage = pack.stage;
     const strip = stage ? stripStage(stage) : null;
     return {
       detail:
@@ -335,6 +335,16 @@ function succeededContent(pack: PackJob, result: PackJobInfo): StripContent {
   const { plateFile } = pack;
   const parts: ReactNode[] = [<>Готово: {objectsText(result.objectCount)} на столе</>];
   if (result.targetSlicer) parts.push(<>рассчитано на {result.targetSlicer}</>);
+  if (result.supportSource === 'probe') {
+    parts.push(<>Поддержки измерены пробной нарезкой одной детали. Готовую пластину проверьте в слайсере.</>);
+  }
+  if (result.supportModel === 'tree_hybrid_measured') {
+    parts.push(<>Tree Hybrid: использованы сохранённые измерения поддержек. Пластина не проверена нарезкой.</>);
+  }
+  if (result.supportModel === 'tree_hybrid_envelope') {
+    parts.push(<>Tree Hybrid: поддержки рассчитаны по модели. Проверьте нарезку в Bambu Studio перед печатью.</>);
+  }
+  if (result.orientationDeg != null) parts.push(<>подобранный угол {result.orientationDeg}°</>);
   if (result.precision === 'fast') parts.push(<>быстрый расчёт</>);
   if (result.time) {
     parts.push(<>{result.time.source === 'model' ? 'прогноз печати' : 'печать'} ≈{formatHoursMinutes(result.time.correctedSeconds)}</>);

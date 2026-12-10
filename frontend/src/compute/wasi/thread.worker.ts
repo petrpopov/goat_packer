@@ -116,10 +116,12 @@ function imports(init: ThreadInit, call: KernelCall): WebAssembly.Imports {
 }
 
 function runMain(init: ThreadInit, call: KernelCall) {
-  const instance = new WebAssembly.Instance(init.module, imports(init, call));
   const started = performance.now();
   let code = 0;
   try {
+    // A missing WASI import fails at instantiation, before _start: report the trap too,
+    // rather than leaving the page waiting forever for a dead worker.
+    const instance = new WebAssembly.Instance(init.module, imports(init, call));
     (instance.exports._start as () => void)();
   } catch (error) {
     if (error instanceof ProcessExit) code = error.code;
@@ -145,8 +147,8 @@ function runPooled(init: ThreadInit, call: KernelCall) {
     Atomics.wait(pool, base, state);
   }
   const tid = pool[base + 1];
-  const instance = new WebAssembly.Instance(init.module, imports(init, call));
   try {
+    const instance = new WebAssembly.Instance(init.module, imports(init, call));
     (instance.exports.wasi_thread_start as (tid: number, arg: number) => void)(tid, pool[base + 2]);
   } catch (error) {
     // Ловушка потока не доходит до главного: он ждёт в Atomics.wait. Сообщаем сами.

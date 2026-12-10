@@ -31,7 +31,7 @@ pub struct ColoredPackReport {
     pub object_count: usize,
     pub clearance_mm: f64,
     pub paint_color_attribute_mentions: usize,
-    /// `probe`: slicer probes of one object per rotation class (a cache hit counts as one).
+    /// `model`, `probe` (native slicer), or `saved_probe` (matched prior observations).
     pub support_source: String,
     /// `--precision`: how the support model drew its ensemble (`precise`, `fast`).
     pub precision: String,
@@ -193,13 +193,12 @@ impl ColoredPackReport {
             },
             precision: args.precision.name().to_owned(),
             slicer_flavour: job.flavour.flavour.name().to_owned(),
-            target_slicer: job
-                .flavour
-                .support_builds()
-                .iter()
-                .map(|build| build.display_name())
-                .collect::<Vec<_>>()
-                .join(" + "),
+            target_slicer: summary.probes.first()
+                .filter(|_| summary.support_source == super::measured::SOURCE)
+                .and_then(|p| p.measured_with.as_ref())
+                .map(|s| s.replace("BambuStudio", "Bambu Studio"))
+                .unwrap_or_else(|| job.flavour.support_builds().iter()
+                    .map(|build| build.display_name()).collect::<Vec<_>>().join(" + ")),
             flavour_approximated: job.flavour.approximated,
             probes: summary.probes.clone(),
             model_seconds: summary.model_seconds,
@@ -221,6 +220,7 @@ impl ColoredPackReport {
                 .into_iter()
                 .chain(floor_warning(args.foreign_gap_floor))
                 .chain(fallback_warning(args.support_source, &summary.support_source))
+                .chain(hybrid_warning(&summary.probes))
                 .collect(),
             class_counts,
             member: summary.member.clone(),
@@ -296,7 +296,7 @@ pub fn write_report(job: &Job, report: &ColoredPackReport) -> AppResult<()> {
     }
     if !report.final_sliced {
         println!(
-            "note: the layout is safe against the measured support envelope plus its margins; a \
+            "note: the layout was checked against its support envelope and margins; a \
              later slice may print different supports. --verify slices the plate and checks it"
         );
     }
@@ -321,9 +321,16 @@ fn margins_of(state: &PackState) -> Margins {
         )
 }
 
-/// `Auto` that ended in probes: the model refused the project (the log names the setting).
+const HYBRID_WARNING: &str = "Tree Hybrid supports are estimated from a geometric envelope, not measured toolpaths; check the sliced plate in Bambu Studio before printing";
+
+fn hybrid_warning(probes: &[ClassSummary]) -> Option<String> {
+    probes.iter().any(|p| p.model.as_deref() == Some(goat_packer::support_model::hybrid::METHOD))
+        .then(|| HYBRID_WARNING.to_owned())
+}
+
+/// `Auto` used probes, either by Hybrid policy or on a model refusal.
 fn fallback_warning(asked: SupportSource, used: &str) -> Option<String> {
     (asked == SupportSource::Auto && used == SupportSource::Probe.as_str()).then(|| {
-        "the support model does not cover this project's settings; supports were probed with the slicer".to_owned()
+        "support contours were measured with single-object slicer probes for this project".to_owned()
     })
 }

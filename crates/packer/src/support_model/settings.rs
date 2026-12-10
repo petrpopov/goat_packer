@@ -75,6 +75,7 @@ pub const SUPPORT_KEYS: &[&str] = &[
     "support_bottom_interface_spacing",
     "support_base_pattern",
     "support_base_pattern_spacing",
+    "support_speed",
     "support_angle",
     "support_filament",
     "support_interface_filament",
@@ -175,8 +176,11 @@ pub struct SupportSettings {
     pub independent_support_layer_height: bool,
     pub on_build_plate_only: bool,
     pub support_expansion: f64,
-    /// `raft_first_layer_expansion`: how far the first-layer support base grows (B reads -1
-    /// as an automatic 2 mm, Orca builds as none).
+    /// First configured support speed (mm/s), used only for the automatic Hybrid foot.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hybrid_speed_mm_s: Option<f64>,
+    /// `raft_first_layer_expansion`: -1 is automatic (2 mm for Bambu Organic, a
+    /// speed/height-dependent foot for Bambu Hybrid, no Organic flange on Orca).
     pub first_layer_expansion: f64,
     // Interfaces and fill.
     pub interface_top_layers: i64,
@@ -280,6 +284,13 @@ impl SupportSettings {
             independent_support_layer_height: flag("independent_support_layer_height", false)?,
             on_build_plate_only: flag("support_on_build_plate_only", false)?,
             support_expansion: number("support_expansion", 0.0)?,
+            hybrid_speed_mm_s: if config.text("support_style").as_deref() == Some("tree_hybrid")
+                && flag("enable_support", false)?
+            {
+                config.number("support_speed")?
+            } else {
+                None
+            },
             first_layer_expansion: number("raft_first_layer_expansion", -1.0)?,
             interface_top_layers: integer("support_interface_top_layers", 3)?,
             interface_bottom_layers: integer("support_interface_bottom_layers", -1)?,
@@ -312,6 +323,11 @@ impl SupportSettings {
         } else {
             self.layer_height
         }
+    }
+
+    /// The explicitly selected Hybrid generator (not the variable-layer automatic switch).
+    pub fn is_tree_hybrid(&self) -> bool {
+        self.support_style == "tree_hybrid"
     }
 
     /// `support_type` is one of the automatic types (`*(auto)`).

@@ -107,6 +107,20 @@ export default function PackForm(props: PackFormProps) {
             </button>
           </div>
         </Field>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={values.autoOrient}
+            onChange={(event) => update('autoOrient', event.target.checked)}
+            disabled={busy}
+          />
+          <span className="check-text">
+            Подбирать угол раскладки
+            <small className="field-hint">
+              Может уместить больше копий. Исходный угол тоже проверяется; расчёт дольше.
+            </small>
+          </span>
+        </label>
         <Field
           label="Расчёт поддержек"
           hint={

@@ -9,7 +9,7 @@ import {
   packTimeFields,
   parseNozzleClean,
   type NozzleCleanMode,
-} from '@/utils/forms';
+} from '../../utils/forms';
 import type { CustomBed, CustomBedInput } from '@/utils/printers';
 
 /** dense — все методы пакера (максимум моделей), grid — только ровные решётки (быстрее). */
@@ -20,6 +20,7 @@ export interface PackFormValues {
   clearance: string;
   layout: PackLayoutMode;
   precision: PackPrecision;
+  autoOrient: boolean;
   cleanMode: NozzleCleanMode;
   globalEvery: string;
   fromZ: string;
@@ -48,6 +49,7 @@ export const DEFAULT_PACK_FORM: PackFormValues = {
   clearance: '0.7',
   layout: 'dense',
   precision: 'precise',
+  autoOrient: false,
   cleanMode: 'off',
   globalEvery: '10',
   fromZ: '',
@@ -73,6 +75,7 @@ export function valuesFromParams(params: PackParamsView, current: PackFormValues
     // Прежнее search (задачи до 2026-11-17) — это dense.
     layout: params.layout === 'grid' ? 'grid' : 'dense',
     precision: params.precision === 'fast' ? 'fast' : 'precise',
+    autoOrient: params.autoOrient ?? false,
     cleanMode: clean.mode,
     globalEvery: clean.mode === 'global' ? clean.every : current.globalEvery,
     fromZ: clean.mode === 'from-z' ? clean.fromZ : current.fromZ,
@@ -191,6 +194,7 @@ export function packFormData(
   form.append('nozzleClean', parts.nozzleSpec);
   form.append('layout', values.layout);
   form.append('precision', values.precision);
+  if (values.autoOrient) form.append('autoOrient', 'true');
   // Пустой отступ = дефолт профиля (у Snapmaker U1 — 4 мм против качания головки). Свой стол
   // несёт отступ в customMargin, второй (из «Дополнительно», там скрыт) не шлём.
   if (target.kind !== 'custom' && values.edgeMargin.trim() !== '') form.append('edgeMargin', values.edgeMargin.trim());

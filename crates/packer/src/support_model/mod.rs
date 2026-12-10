@@ -21,6 +21,7 @@ pub mod envelope;
 pub mod exceedance;
 pub mod flavour;
 pub mod graph;
+pub mod hybrid;
 pub mod layers;
 pub mod memo;
 pub mod merge;
