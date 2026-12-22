@@ -3,6 +3,7 @@
  * скруглённые концы. Новая иконка = новый <symbol> в спрайте, не эмодзи и не текстовый глиф.
  */
 export type IconName =
+  | 'workspace' | 'github' | 'plate' | 'timeline' | 'privacy' | 'play'
   | 'sun'
   | 'moon'
   | 'menu'

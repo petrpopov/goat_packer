@@ -1,5 +1,5 @@
 FROM nginx:stable-alpine
-COPY nginx.conf /etc/nginx/nginx.conf
+COPY nginx.conf traffic.conf /etc/nginx/
 COPY site /site
 USER nginx
 EXPOSE 8080

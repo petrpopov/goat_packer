@@ -1,3 +1,4 @@
+import Analytics, { configured } from '@/privacy/Analytics';
 import { useStore } from 'zustand';
 import { language, tr } from '@/i18n';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
@@ -12,6 +13,7 @@ import { ACCOUNT_CHANGE } from '@/utils/auth';
 import { loginDestination, loginLink } from '@/utils/routes';
 
 // Neither the real scene, the printer catalog nor the benchmark belongs on the public landing page.
+const LegalPage = lazy(() => import('@/privacy/LegalPage'));
 const Workspace = lazy(() => import('@/pages/Workspace'));
 function Redirect({ to }: { to: string }) {
   const navigate = useUiStore((s) => s.navigate);
@@ -82,6 +84,10 @@ function Application() {
   }, []);
   const frame = (child: ReactNode) => <PortalFrame member={Boolean(user)}>{child}</PortalFrame>;
   if (route.name === 'home') return frame(<LandingPage member={Boolean(user)} />);
+  if (route.name === 'privacy' || route.name === 'analytics-consent') {
+    if (!configured) return <Redirect to="/" />;
+    return frame(<Suspense fallback={<Notice text={tr('Загрузка…')} />}><LegalPage policy={route.name === 'privacy'} /></Suspense>);
+  }
   if (route.name === 'notfound')
     return frame(
       <section className="portal-notice">
@@ -103,7 +109,7 @@ function Application() {
     if (id && access) return frame(<SharedJob key={id} id={id} token={access} />);
   }
   return (
-    <Suspense fallback={<Notice text={tr('Открываем кабинет…')} />}>
+    <Suspense fallback={<Notice text={tr('Открываем рабочую область…')} />}>
       <Workspace user={user} />
     </Suspense>
   );
@@ -123,6 +129,7 @@ export default function App() {
   return (
     <>
       <Application />
+      {configured && <Analytics />}
       <ToastHost />
     </>
   );

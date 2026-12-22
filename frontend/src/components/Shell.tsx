@@ -1,4 +1,5 @@
-import ProjectLinks from '@/components/ProjectLinks';
+import { source } from '@/components/ProjectLinks';
+import { configured, openConsent } from '@/privacy/Analytics';
 import LanguageSwitch from '@/components/LanguageSwitch';
 import { tr } from '@/i18n';
 import type { ReactNode } from 'react';
@@ -19,10 +20,10 @@ interface NavItem {
 }
 
 const WORK_ITEMS: NavItem[] = [
-  { path: '/cabinet', get label() { return tr('Кабинет'); }, icon: 'user', match: ['cabinet'] },
+  { path: '/cabinet', get label() { return tr('Рабочая область'); }, icon: 'workspace', match: ['cabinet'] },
   // Открытая задача (/pack/<id>) — пункт «Мои задачи»: «Упаковка» всегда начинает новую.
-  { path: '/pack', get label() { return tr('Упаковка'); }, icon: 'cube', match: ['pack'] },
-  { path: '/schedule', get label() { return tr('Расписание'); }, icon: 'calendar', match: ['schedule'] },
+  { path: '/pack', get label() { return tr('Упаковка'); }, icon: 'plate', match: ['pack'] },
+  { path: '/schedule', get label() { return tr('Расписание'); }, icon: 'timeline', match: ['schedule'] },
 ];
 const JOBS_ITEM: NavItem = { path: '/jobs', get label() { return tr('Мои задачи'); }, icon: 'list', match: ['jobs', 'job'] };
 const ADMIN_ITEM: NavItem = { path: '/admin', get label() { return tr('Администрирование'); }, icon: 'shield', match: ['admin'] };
@@ -84,7 +85,6 @@ export default function Shell({ user, children }: { user?: Session; children: Re
           Goat Packer{standalone && <small className="free-label">Free</small>}
         </a>
         <div className="topbar-spacer" />
-        <ProjectLinks />
         <LanguageSwitch />
         <button
           type="button"
@@ -108,6 +108,14 @@ export default function Shell({ user, children }: { user?: Session; children: Re
               {navLink(ADMIN_ITEM)}
             </>
           )}
+          <div className="nav-utilities">
+            {configured && <button type="button" className="nav-item" onClick={openConsent} data-tip={tr('Cookies и аналитика')} data-tip-pos="right">
+              <Icon name="privacy" /><span className="nav-label">{tr('Cookies и аналитика')}</span>
+            </button>}
+            <a className="nav-item" href={source} target="_blank" rel="noopener noreferrer" data-tip="GitHub" data-tip-pos="right">
+              <Icon name="github" /><span className="nav-label">GitHub</span>
+            </a>
+          </div>
           <div
             className="build-tag"
             data-tip-pos="right"

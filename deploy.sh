@@ -26,11 +26,16 @@ cp "${CARGO_TARGET_DIR:-target}/wasm32-wasip1/release/colored_3mf_packer.wasm" f
   bun install --frozen-lockfile
   bun sample.mjs
   VITE_STANDALONE=true bun test-free.mjs
+  if [[ "$url" == https://goatpacker.top ]]; then
+    set -a
+    source ../deploy/free/analytics.env
+    set +a
+  fi
   VITE_STANDALONE=true VITE_SERVER_MODE=false GOAT_VERSION=Free GOAT_COMMIT="$rev" bun run build
 )
 # Whitelist public artifacts. Never send the repository, env files or private models.
 mkdir -p "$ctx/site/wasm" "$ctx/site/free"
-cp deploy/free/{Dockerfile,nginx.conf} "$ctx/"
+cp deploy/free/{Dockerfile,nginx.conf,traffic.conf} "$ctx/"
 cp -R frontend/dist/{assets,index.html,favicon.svg,icons.svg,LICENSE.txt,THIRD-PARTY.txt} "$ctx/site/"
 cp frontend/dist/free/{catalog.json,goat-tag.3mf,single.wasm} "$ctx/site/free/"
 cp frontend/dist/wasm/packer.wasm "$ctx/site/wasm/"

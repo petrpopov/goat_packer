@@ -1,5 +1,20 @@
 // Source messages are also the fallback when the active locale is Russian.
 export const english = {
+  "Cookies и аналитика": "Cookies & analytics",
+  "Мы сохраняем настройки в браузере. С вашего согласия Umami считает просмотры страниц без cookies. Модели остаются на устройстве. Отказ не ограничит работу сайта.": "We save preferences in your browser. With your consent, Umami counts page views without cookies. Models stay on your device. Declining won’t limit the app.",
+  "Политика обработки данных": "Privacy policy",
+  "Согласие на аналитику": "Analytics consent",
+  "Отозвать согласие": "Withdraw consent",
+  "Отклонить": "Decline",
+  "Согласиться": "Accept",
+  "Оставить включённой": "Keep enabled",
+  "Рабочая область": "Workspace",
+  "Открываем рабочую область…": "Opening workspace…",
+  "Вход в рабочую область": "Sign in to your workspace",
+  "Появится ли облачная версия?": "Will there be a cloud version?",
+  "Если будет спрос, планируем платный Goat Packer Cloud с фоновыми расчётами и хранением истории задач на сервере. Сейчас в Free всё остаётся в этом браузере. Полную версию уже можно развернуть самостоятельно.": "If there’s demand, we plan to offer paid Goat Packer Cloud with background processing and server-side job history. Free keeps your projects in this browser. You can already host the full version yourself.",
+  "Нет. В Free не нужны ни подписка, ни аккаунт.": "No. Free requires neither a subscription nor an account.",
+
   "Открыть файл {0} на компьютере": "Open a {0} file on this device",
   "Введите время вручную. Автоматическая калибровка доступна на своём сервере.": "Enter the time manually. Automatic calibration is available on a self-hosted server.",
 

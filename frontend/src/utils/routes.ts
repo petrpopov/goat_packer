@@ -1,7 +1,7 @@
 /** URL кабинета сохраняют старые ссылки на задачи, в том числе с ключом в #access. */
 export type LoginStep = 'signin' | 'register' | 'code';
 export type Route =
-  | { name: 'home' | 'notfound' | 'cabinet' | 'schedule' | 'calibration' | 'jobs' | 'admin' }
+  | { name: 'home' | 'privacy' | 'analytics-consent' | 'notfound' | 'cabinet' | 'schedule' | 'calibration' | 'jobs' | 'admin' }
   | { name: 'pack'; jobId?: string }
   | { name: 'job'; id: string }
   | { name: 'login'; step: LoginStep };
@@ -10,6 +10,7 @@ const JOB_ID = /^[a-z0-9-]+$/;
 export function parseRoute(pathname: string): Route {
   const [head, tail, extra] = pathname.split('/').filter(Boolean);
   if (extra) return { name: 'notfound' };
+  if (!tail && (head === 'privacy' || head === 'analytics-consent')) return { name: head };
   if (!head) return { name: 'home' };
   if (head === 'login') {
     // Старые адреса восстановления ведут к действующему способу — коду администратора.
@@ -46,7 +47,7 @@ export function loginDestination(search: string, hash = ''): string {
   const next = new URLSearchParams(search).get('next') ?? '/cabinet';
   const [path, query] = next.split('?');
   const route = parseRoute(path);
-  if (['home', 'login', 'notfound'].includes(route.name) || routePath(route) !== path) return '/cabinet';
+  if (['home', 'login', 'notfound', 'privacy', 'analytics-consent'].includes(route.name) || routePath(route) !== path) return '/cabinet';
   const job = route.name === 'job' || (route.name === 'pack' && route.jobId);
   const access = job && /^#access=[a-zA-Z0-9_-]{1,128}$/.test(hash) ? hash : '';
   return path + (job && query === 'debug=true' ? '?debug=true' : '') + access;

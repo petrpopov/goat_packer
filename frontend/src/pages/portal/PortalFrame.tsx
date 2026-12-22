@@ -1,3 +1,4 @@
+import { configured, openConsent } from '@/privacy/Analytics';
 import ProjectLinks from '@/components/ProjectLinks';
 import LanguageSwitch from '@/components/LanguageSwitch';
 import { tr } from '@/i18n';
@@ -25,7 +26,7 @@ export function EntryLink({ member, small = false }: { member: boolean; small?: 
       className={`btn ${small ? 'portal-entry' : 'btn-primary portal-primary'}`}
       href={standalone ? '/pack' : ready ? '/cabinet' : loginLink(small ? 'signin' : 'register', next)}
     >
-      {standalone ? tr('Открыть упаковщик') : ready ? (serverMode ? tr('В кабинет') : tr('Открыть инструменты')) : small ? tr('Войти') : tr('Создать аккаунт')}
+      {standalone ? tr('Открыть упаковщик') : ready ? (serverMode ? tr('Рабочая область') : tr('Открыть инструменты')) : small ? tr('Войти') : tr('Создать аккаунт')}
       <Icon name="arrow-right" />
     </PortalLink>
   );
@@ -80,9 +81,15 @@ export default function PortalFrame({ member, children }: { member: boolean; chi
             <b>{tr('Портал')}</b>
             <PortalLink href="/#news">{tr('Новости')}</PortalLink>
             <PortalLink href="/#faq">{tr('Частые вопросы')}</PortalLink>
-            <PortalLink href="/cabinet">{standalone ? tr('Рабочий стол') : tr('Личный кабинет')}</PortalLink>
+            <PortalLink href="/cabinet">{tr('Рабочая область')}</PortalLink>
           </nav>
         </div>
+        {configured && <nav className="portal-wrap privacy-links" aria-label={tr('Cookies и аналитика')}>
+          <button type="button" onClick={openConsent}>{tr('Cookies и аналитика')}</button>
+          <PortalLink href="/privacy">{tr('Политика обработки данных')}</PortalLink>
+          <PortalLink href="/analytics-consent">{tr('Согласие на аналитику')}</PortalLink>
+          <a href="mailto:info@goatpacker.top">info@goatpacker.top</a>
+        </nav>}
       </footer>
     </div>
   );

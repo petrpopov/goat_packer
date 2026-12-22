@@ -53,7 +53,7 @@ export default function LoginPage({ step, next }: { step: LoginStep; next: strin
           <i />
           Goat Packer
         </p>
-        <h1>{register ? tr('Создать аккаунт') : reset ? tr('Новый пароль') : tr('Вход в кабинет')}</h1>
+        <h1>{register ? tr('Создать аккаунт') : reset ? tr('Новый пароль') : tr('Вход в рабочую область')}</h1>
         <p className="auth-sub">
           {register
             ? tr('Логин и пароль откроют упаковщик и расписание.')

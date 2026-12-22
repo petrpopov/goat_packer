@@ -53,7 +53,7 @@ export default function CabinetPage({ user }: { user?: Session }) {
         {standalone ? 'Goat Packer Free' : user ? tr('Аккаунт') : tr('Локальная версия')}
         {user && <span className="mono">/ {user.login}</span>}
       </p>
-      <h1>{user ? tr('Личный кабинет') : tr('Рабочий стол')}</h1>
+      <h1>{tr('Рабочая область')}</h1>
       <div className="cabinet-tools">
         {tools.map((t) => (
           <PortalLink className="cabinet-tool" href={`/${t.id}`} key={t.id}>

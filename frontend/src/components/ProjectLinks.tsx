@@ -3,7 +3,7 @@ import Icon from './Icon';
 
 const repository = 'https://github.com/petrpopov/goat_packer';
 const revision = typeof __GOAT_BUILD__ === 'undefined' ? '' : __GOAT_BUILD__.commit;
-const source = /^[a-f0-9]{7,40}$/i.test(revision) ? `${repository}/tree/${revision}` : repository;
+export const source = /^[a-f0-9]{7,40}$/i.test(revision) ? `${repository}/tree/${revision}` : repository;
 
 export default function ProjectLinks({ notices = false }: { notices?: boolean }) {
   const codeLabel = tr('Исходный код на GitHub');
