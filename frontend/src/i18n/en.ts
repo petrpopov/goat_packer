@@ -1,5 +1,7 @@
 // Source messages are also the fallback when the active locale is Russian.
 export const english = {
+  "Начать бесплатно": "Start for free",
+
   "Файлы для скачивания": "Downloads",
 
   "Стол готов к планированию": "Your plate is ready to schedule",

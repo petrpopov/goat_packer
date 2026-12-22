@@ -26,7 +26,7 @@ export function EntryLink({ member, small = false }: { member: boolean; small?: 
       className={`btn ${small ? 'portal-entry' : 'btn-primary portal-primary'}`}
       href={standalone ? (small ? '/cabinet' : '/pack') : ready ? '/cabinet' : loginLink(small ? 'signin' : 'register', next)}
     >
-      {standalone ? (small ? tr('Рабочая область') : tr('Открыть упаковщик')) : ready ? (serverMode ? tr('Рабочая область') : tr('Открыть инструменты')) : small ? tr('Войти') : tr('Создать аккаунт')}
+      {standalone ? (small ? tr('Начать бесплатно') : tr('Открыть упаковщик')) : ready ? (serverMode ? tr('Рабочая область') : tr('Открыть инструменты')) : small ? tr('Войти') : tr('Создать аккаунт')}
       <Icon name="arrow-right" />
     </PortalLink>
   );
@@ -81,7 +81,7 @@ export default function PortalFrame({ member, children }: { member: boolean; chi
             <b>{tr('Портал')}</b>
             <PortalLink href="/#news">{tr('Новости')}</PortalLink>
             <PortalLink href="/#faq">{tr('Частые вопросы')}</PortalLink>
-            <PortalLink href="/cabinet">{tr('Рабочая область')}</PortalLink>
+            <PortalLink href="/cabinet">{standalone ? tr('Начать бесплатно') : tr('Рабочая область')}</PortalLink>
           </nav>
         </div>
         {configured && <nav className="portal-wrap privacy-links" aria-label={tr('Cookies и аналитика')}>
