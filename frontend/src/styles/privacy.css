@@ -10,7 +10,7 @@
 .consent-panel p { margin: 4px 0 7px; color: var(--muted); line-height: 1.45; }
 .consent-panel a, .legal-page a { color: var(--accent); text-underline-offset: .2em; }
 .consent-panel a { font-size: 13px; }
-.choice-actions { display: grid; grid-template-columns: repeat(2,1fr); gap: 9px; }
+.choice-actions { flex: none; max-width: 100%; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; }
 /* Both choices have equal sizing, visual weight, focus treatment and click cost. */
 .choice-actions .btn { padding: 6px 13px; min-height: 40px; white-space: normal; font-weight: 600; border: 1px solid transparent; box-shadow: none; }
 .choice-actions .btn:not(.btn-primary) { background: var(--inverse); color: var(--inverse-ink); }
