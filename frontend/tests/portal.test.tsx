@@ -43,22 +43,40 @@ test('source and license are accessible without signing in or leaving the curren
   expect(renderToStaticMarkup(<ProjectLinks />)).not.toContain('THIRD-PARTY');
 });
 
-test('the hero uses the U1 footprint and the public render set, not a production 3MF', async () => {
-  const { copies, printer } = await import('../src/pages/portal/u1');
-  const { bedSpec } = await import('../src/scene/bed');
-  expect(printer.id).toBe('snapmaker_u1');
-  expect(copies).toHaveLength(52);
-  const { usable } = bedSpec(printer);
-  for (const [x, y, angle] of copies) {
-    expect(x > usable.x0 && x < usable.x1 && y > usable.y0 && y < usable.y1).toBe(true);
-    expect([5, 185]).toContain(angle);
+test('the showcase uses the packer contours, tabs and real project placements', async () => {
+  const { plates } = await import('../src/pages/portal/plates');
+  const expected = [
+    ['snapmaker_u1', 52, 43],
+    ['p1s', 54, 31],
+    ['bambu_a2l', 94, 24],
+  ] as const;
+  for (const [i, plate] of plates.entries()) {
+    const [file, count, points] = expected[i];
+    const raw = await Bun.file(new URL('../../profiles/' + file + '.json', import.meta.url)).json();
+    expect(plate.bed.plate).toEqual(raw.plate_outline);
+    expect(plate.bed.plate).toHaveLength(points);
+    expect(plate.copies).toHaveLength(count);
+    expect(plate.rotations).toHaveLength(2);
+    for (const [x, y, a] of plate.copies) {
+      const { usable } = plate.bed;
+      expect(x > usable.x0 && x < usable.x1 && y > usable.y0 && y < usable.y1).toBe(true);
+      expect(plate.rotations).toContain(a);
+    }
+    for (const [x, y] of plate.bed.plate)
+      expect(Math.hypot(x - plate.cx, y - plate.cy) * plate.scale).toBeLessThan(197);
   }
-  for (let i=0;i<36;i++) {
+  // Three rear notches plus the front lip, not the former U1 octagon.
+  for (const center of [68, 135.5, 203]) {
+    expect(plates[0].bed.plate.some(([x, y]) => Math.abs(x - center) < 1 && y > 271 && y < 274)).toBe(true);
+  }
+  expect(plates[1].bed.exclusions).toHaveLength(1);
+  expect(plates[2].bed.area.x1).toBe(330);
+  for (let i = 0; i < 36; i++) {
     expect(await Bun.file(new URL('../public/showcase/' + i + '.webp', import.meta.url)).exists()).toBe(true);
   }
-  const html = renderToStaticMarkup(<LandingPage member={false}/>);
-  expect(html).toContain('Snapmaker U1');
+  const html = renderToStaticMarkup(<LandingPage member={false} />);
+  for (const entry of plates) expect(html).toContain(entry.name);
   expect(html).toContain('52 копии');
-  expect(html).not.toContain('втулок');
+  expect(html).toContain('Только стол');
   expect(html).not.toContain('input.3mf');
 });

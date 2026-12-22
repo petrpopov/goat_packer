@@ -1,9 +1,12 @@
 // Source messages are also the fallback when the active locale is Russian.
 export const english = {
+  "Только стол": "Plate only",
+  "Стол без моделей: {0}. Поворот стрелками влево и вправо.": "Empty {0} plate. Use the left and right arrow keys to rotate.",
+  "Раскладка на {0}: {1} шт. Поворот стрелками влево и вправо.": "{0}: {1} copies. Use the left and right arrow keys to rotate.",
+
   "Крупный план": "Close-up",
   "{0} копии": "{0} copies",
   "Повернуть": "Rotate",
-  "Раскладка из 52 козочек на Snapmaker U1. Поворот стрелками влево и вправо.": "52 goat figures on a Snapmaker U1. Use the left and right arrow keys to rotate.",
   "Одна козочка крупным планом. Поворот стрелками влево и вправо.": "A close-up of one goat. Use the left and right arrow keys to rotate.",
   "Демо · 1:04": "Watch demo · 1:04",
 

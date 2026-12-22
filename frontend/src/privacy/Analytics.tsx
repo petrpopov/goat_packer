@@ -106,15 +106,15 @@ export default function Analytics() {
         </a>
       </div>
       <div className="choice-actions">
-        <button type="button" className="btn" onClick={() => decide(false)}>
-          {decision?.allowed ? tr('Отозвать согласие') : tr('Отклонить')}
-        </button>
         <button
           type="button"
-          className="btn"
+          className={decision?.allowed ? 'btn' : 'btn btn-primary'}
           onClick={() => (decision?.allowed ? useConsent.setState({ open: false }) : decide(true))}
         >
           {decision?.allowed ? tr('Оставить включённой') : tr('Согласиться')}
+        </button>
+        <button type="button" className="btn" onClick={() => decide(false)}>
+          {decision?.allowed ? tr('Отозвать согласие') : tr('Отклонить')}
         </button>
       </div>
     </aside>

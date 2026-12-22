@@ -36,10 +36,19 @@
 .portal-primary { min-height: 48px; padding: 0 21px; font-size: 16px; gap: 14px; font-weight: 600; }
 .quiet-link { gap: 8px; color: var(--text); font-weight: 500; font-size: 15px; text-decoration: none; }
 .quiet-link:hover, .tool-link:hover { color: var(--accent); }
-.plate-demo { position: relative; justify-self: center; margin: 0; min-width: 0; width: min(108%, 104svh); }
+.plate-demo { position: relative; justify-self: center; margin: 0; min-width: 0; width: min(108%, 98svh); }
 .demo-head,.demo-foot { justify-content:center; gap: 16px; }
-.demo-head { color:var(--text); font-size: 14px; font-weight: 600; }
-.demo-head span+span { color: var(--muted); font: 500 12px var(--font-mono); padding-left: 15px; border-left: 1px solid var(--border-strong); }
+.demo-printers { display:grid; grid-template-columns:repeat(3,1fr); gap:5px; max-width:100%; }
+.demo-printers button {
+  padding: 8px clamp(8px,1.3vw,23px); border: 0; border-bottom: 2px solid transparent;
+  background: none; font: 600 14px/1.35 var(--font-ui); color: var(--muted);
+  cursor: pointer; white-space: nowrap;
+}
+.demo-printers button:hover { color:var(--text); background:var(--hover); }
+.demo-printers [aria-pressed='true'] { color:var(--text); border-color:var(--accent-fill); }
+.demo-printers small { display:block; font: 400 11px/1.5 var(--font-mono); color:var(--dim); margin-top:3px; }
+.demo-goats { filter: brightness(.9) contrast(.9) saturate(.92); }
+.demo-foot button:focus-visible, .demo-printers button:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 .showcase { display: block; width: 100%; aspect-ratio: 414/288; cursor: grab; touch-action: pan-y; user-select: none; }
 .showcase * { pointer-events:none; }
 .showcase:active { cursor: grabbing; }
@@ -136,7 +145,7 @@
   .hero-intro { margin:14px auto 20px; width:min(100%,46ch); text-wrap:balance; }
   .hero-links { justify-content:center; gap:20px; }
   .plate-demo { width:min(106%,570px); }
-  .demo-head { font-size:13px; }
+  .demo-printers button { padding-inline: 8px; }
   .tool-pair,.editorial { grid-template-columns: minmax(0,1fr); gap:24px; }
   .tool-sheet { grid-template-columns: minmax(92px,.9fr) minmax(0,1.1fr); }
   .tool-drawing { border:0; border-right: 1px solid var(--border); }
@@ -162,7 +171,11 @@
   .quiet-link,.portal-primary { font-size:13px; }
   .portal-primary { gap:7px; min-height:43px; padding-inline:12px; }
   .demo-foot { gap:10px; }
-  .demo-switch button { font-size:13px; min-width:85px; padding-inline:7px; }
+  .demo-switch button { font-size:13px; min-width:75px; padding-inline:7px; }
+  .demo-printers button { font-size:clamp(11px,3.3vw,14px); padding: 7px 3px; }
+  .demo-printers small { font-size:clamp(9px,2.6vw,11px); }
+  .demo-turn { justify-content:center; width:36px; }
+  .demo-turn span { display:none; }
   .demo-turn { font-size:13px; }
   .tool-sheet { grid-template-columns:minmax(0,1fr); }
   .tool-drawing { padding:8px; border:0; border-bottom:1px solid var(--border); }
@@ -173,4 +186,5 @@
   .masthead .portal-entry { width:119px; font-size:11px; }
   .hero-links { gap:10px; }
   .hero-links .btn svg { display:none; }
+  .demo-switch button { padding-inline:5px; font-size:12px; min-width:65px; }
 }

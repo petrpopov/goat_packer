@@ -24,6 +24,12 @@ A profile without `source`, or with `source.manual: true` (P1S, A2L, U1), is nev
 `extract` skips its id, `qualify` refuses to write over it. Do not hand-edit generated profiles
 either: fix the tool and re-run.
 
+The three manually maintained display polygons were retraced with
+`goat_packer::bed_outline::outline_from_stl` using each profile’s printable area.
+Sources: Snapmaker Orca's U1 bed and the Bambu Studio P1S (X1 plate) and A2L (H2C plate)
+machine definitions. Only numeric outlines are stored. Both the website and the workspace
+read the same profiles. The outline is for display, not a change to the packing boundary.
+
 ## 1. Extract drafts (anywhere, no slicer)
 
 ```bash

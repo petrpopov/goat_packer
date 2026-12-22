@@ -27,7 +27,8 @@ export interface BedSpec {
 const DIM_OFFSET = 22; // мм от края пластины до размерной линии
 const fmt = (v: number) => String(Math.round(v * 10) / 10);
 
-export function bedSpec(profile: PrinterProfile): BedSpec {
+type BedGeometry = Pick<PrinterProfile, 'printableArea' | 'plateOutline' | 'edgeMarginMm' | 'exclusionRectangles'>;
+export function bedSpec(profile: BedGeometry): BedSpec {
   const [x0, y0, x1, y1] = profile.printableArea;
   const area = { x0, y0, x1, y1 };
   const m = profile.edgeMarginMm;
