@@ -16,7 +16,11 @@ run() {
 check() {
   local url=http://127.0.0.1:$1
   curl -fsS --retry 5 --retry-connrefused --retry-delay 1 "$url/health" | grep -qx goat-free &&
-  curl -fsS "$url/pack" | grep -q '<div id="root"' &&
+  curl -fsS "$url/pack" | grep '<div id="root"' >/dev/null &&
+  curl -fsS "$url/robots.txt" | grep -q '^Sitemap: ' &&
+  curl -fsS "$url/sitemap.xml" | grep -q '/printers</loc>' &&
+  curl -fsS "$url/jobs" | grep -q 'noindex' &&
+  [[ $(curl -s -o /dev/null -w '%{http_code}' "$url/not-a-page") == 404 ]] &&
   curl -fsSI "$url/wasm/packer.wasm" | grep -qi 'content-type: application/wasm' &&
   curl -fsSI "$url/free/schedule.wasm" | grep -qi 'content-type: application/wasm' &&
   curl -fsSI "$url/free/single.wasm" | grep -qi 'content-type: application/wasm' &&

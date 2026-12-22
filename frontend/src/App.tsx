@@ -1,3 +1,4 @@
+import { updateHead } from './seo';
 import Analytics, { configured } from '@/privacy/Analytics';
 import { useStore } from 'zustand';
 import { language, tr } from '@/i18n';
@@ -121,15 +122,10 @@ function Application() {
 export default function App() {
   // Re-render the active workspace without remounting forms or interrupting local jobs.
   const current = useStore(language);
+  const route = useUiStore((s) => s.route);
   useEffect(() => {
-    document.documentElement.lang = current;
-    document.title = current === 'en'
-      ? 'Goat Packer — plate packing and print scheduling'
-      : 'Goat Packer — упаковка стола и расписание печати';
-    document.querySelector('meta[name="description"]')?.setAttribute('content', current === 'en'
-      ? 'Fill your build plate with copies of one model and schedule print batches. Open an STL or 3MF in your browser.'
-      : 'Заполните стол копиями одной модели и составьте расписание печати. Откройте STL или 3MF прямо в браузере.');
-  }, [current]);
+    updateHead(location.pathname, current);
+  }, [current, route]);
   return (
     <>
       <Application />

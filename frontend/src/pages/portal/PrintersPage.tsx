@@ -67,7 +67,7 @@ function Printer({ item }: { item: PrinterDirectoryEntry }) {
 export default function PrintersPage() {
   const [query, setQuery] = useState('');
   const [brand, setBrand] = useState(() => {
-    const initial = new URLSearchParams(location.search).get('brand');
+    const initial = new URLSearchParams(typeof location === 'undefined' ? '' : location.search).get('brand');
     return __PRINTER_BRANDS__.find(([name]) => name === initial)?.[0] ?? '';
   });
   const choose = (next: string) => {
