@@ -66,7 +66,7 @@ export default function PackForm(props: PackFormProps) {
       {standalone && selection.stl && !viewing && (
         <p className="field-hint">
           {tr(
-            'В STL только геометрия. Для раскладки используем базовые параметры без поддержек. Перед печатью проверьте профиль и настройки в слайсере.'
+            'В STL нет настроек печати. Пакер расставит копии без поддержек. Перед печатью проверьте профиль в слайсере.'
           )}
         </p>
       )}
@@ -105,8 +105,8 @@ export default function PackForm(props: PackFormProps) {
           label={tr('Раскладка')}
           hint={
             values.layout === 'grid'
-              ? tr('ровные ряды, быстрее; может уместить меньше')
-              : tr('максимум моделей, раскладка может быть неровной')
+              ? tr('Ровные ряды. Расчёт быстрее, но копий может поместиться меньше.')
+              : tr('Больше копий, но не всегда ровными рядами.')
           }
         >
           <div className="seg" role="group" aria-label={tr('Раскладка')}>
@@ -138,7 +138,7 @@ export default function PackForm(props: PackFormProps) {
           <span className="check-text">
             {tr('Подбирать угол раскладки')}
             <small className="field-hint">
-              {tr('Может уместить больше копий. Исходный угол тоже проверяется; расчёт дольше.')}
+              {tr('Пакер проверит и другие углы. Это дольше, но копий может поместиться больше.')}
             </small>
           </span>
         </label>
@@ -147,8 +147,8 @@ export default function PackForm(props: PackFormProps) {
             label={tr('Расчёт поддержек')}
             hint={
               values.precision === 'fast'
-                ? tr('на треть быстрее; на столе иногда на одну модель меньше')
-                : tr('откалиброванный расчёт — максимум моделей на столе')
+                ? tr('Быстрее примерно на треть. Иногда на стол помещается на одну копию меньше.')
+                : tr('Точная оценка формы поддержек.')
             }
           >
             <div className="seg" role="group" aria-label={tr('Расчёт поддержек')}>
@@ -187,11 +187,11 @@ export default function PackForm(props: PackFormProps) {
               disabled={busy}
             />
             <span className="check-text">
-              {tr('Уложиться в окно печати')}
+              {tr('Ограничить время печати')}
               <small className="field-hint">
                 {values.windowOn
-                  ? tr('число копий подбирается по прогнозу времени с заданным запасом, без нарезки')
-                  : tr('без окна стол заполняется максимально')}
+                  ? tr('Пакер оценит время без нарезки и подберёт число копий с учётом запаса.')
+                  : tr('Без лимита времени — максимум копий.')}
               </small>
             </span>
           </label>
@@ -208,7 +208,7 @@ export default function PackForm(props: PackFormProps) {
                 onCalibrate={standalone ? undefined : props.onCalibrate}
               />
               {standalone && props.ams.on && (
-                <span className="field-hint">{tr('Введите фактическое время одной смены филамента.')}</span>
+                <span className="field-hint">{tr('Укажите, сколько секунд занимает одна смена филамента.')}</span>
               )}
             </div>
           )}
@@ -320,7 +320,7 @@ function SlicerField({
   onChange: (kind: string) => void;
   disabled: boolean;
 }) {
-  const hint = tr('в нём откроете стол: проект и проверки — под него');
+  const hint = tr('Выберите слайсер, в котором откроете готовый проект.');
   if (options.length <= 1) {
     const only = options[0] ?? { kind: value, gui: '' };
     return (

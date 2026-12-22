@@ -54,7 +54,7 @@ export default function CabinetPage({ user }: { user?: Session }) {
             <ToolFigure kind={t.id} />
             <div>
               <h2>{t.title}</h2>
-              <p>{t.id === 'pack' ? tr('Из одной модели в готовый стол') : tr('Из готового стола в план на сутки')}</p>
+              <p>{t.id === 'pack' ? tr('Плотная раскладка копий одной модели') : tr('План печати на день и ночь')}</p>
             </div>
             <Icon name="arrow-right" size={20} />
           </PortalLink>

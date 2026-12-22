@@ -272,8 +272,8 @@ export default function PackPage() {
           <div className="local-note" role="note">
             {job.execution && <><ThreadStatus job={job} /> · </>}
             {isActiveStatus(job.status)
-              ? tr('Расчёт идёт на вашем устройстве. Не закрывайте вкладку до завершения.')
-              : tr('Результат сохранён в этом браузере в разделе «Мои задачи».')}
+              ? tr('Не закрывайте вкладку до конца расчёта.')
+              : tr('Задача и файлы — в разделе «Мои задачи» в этом браузере.')}
           </div>
         ) : null}
         <PackScene

@@ -14,14 +14,14 @@
 
 .page-title {
   margin: 0;
-  font-size: 20px;
+  font-size: 24px;
   font-weight: 600;
   letter-spacing: -0.015em;
 }
 
 .page-subtitle {
   margin: var(--space-2xs) 0 0;
-  font-size: 12.5px;
+  font-size: 15px;
   color: var(--muted);
 }
 
@@ -62,7 +62,7 @@
 /* Подпись группы: обычный регистр, без разрядки (DESIGN.md, No-Shouting Rule). */
 .section-caption {
   margin: 0;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 500;
   color: var(--dim);
 }
@@ -90,13 +90,13 @@
 }
 
 .field-label {
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 500;
   color: var(--text);
 }
 
 .field-hint {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--dim);
 }
 
@@ -117,7 +117,7 @@
   background: var(--panel);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
-  font-size: 13px;
+  font-size: 15px;
   outline: none;
   /* Кольцо фокуса (box-shadow) появляется сразу — переход только у рамки при наведении. */
   transition: border-color var(--dur) var(--ease-out);
@@ -181,7 +181,7 @@ select.input option {
   background: var(--panel);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 500;
   white-space: nowrap;
   text-decoration: none;
@@ -244,7 +244,7 @@ select.input option {
   background: transparent;
   border: 1px solid transparent;
   border-radius: var(--radius);
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 500;
   cursor: pointer;
   transition:
@@ -302,7 +302,7 @@ select.input option {
   gap: var(--space-xs);
   padding: 2px 9px;
   border-radius: var(--radius-pill);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 500;
   white-space: nowrap;
 }
@@ -358,14 +358,14 @@ select.input option {
 }
 
 .progress-percent {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--text);
 }
 
 .progress-message {
   overflow: hidden;
-  font-size: 12px;
+  font-size: 14px;
   color: var(--dim);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -399,7 +399,7 @@ select.input option {
   align-items: baseline;
   justify-content: space-between;
   gap: var(--space-2xs) var(--space-md);
-  font-size: 13px;
+  font-size: 15px;
 }
 
 .stage-status-text {
@@ -408,13 +408,13 @@ select.input option {
 }
 
 .stage-status-time {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--dim);
 }
 
 .stage-detail {
   overflow: hidden;
-  font-size: 12px;
+  font-size: 14px;
   color: var(--dim);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -434,7 +434,7 @@ select.input option {
   border-collapse: separate;
   border-spacing: 0;
   background: var(--panel);
-  font-size: 13px;
+  font-size: 15px;
 }
 
 .table th,
@@ -465,7 +465,7 @@ select.input option {
   padding-block: 9px;
   color: var(--dim);
   background: var(--panel-2);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 500;
   user-select: none;
 }
@@ -502,7 +502,7 @@ td.num {
 }
 
 .kv-label {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--dim);
 }
 
@@ -567,14 +567,14 @@ td.num {
 }
 
 .file-name {
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 500;
   color: var(--text);
   word-break: break-all;
 }
 
 .file-size {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--dim);
 }
 
@@ -603,7 +603,7 @@ td.num {
 
 .job-card-title {
   margin: 0;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 600;
   color: var(--muted);
   overflow-wrap: anywhere;
@@ -622,7 +622,7 @@ td.num {
   color: var(--crit);
   background: var(--crit-soft);
   border-radius: var(--radius-lg);
-  font-size: 13px;
+  font-size: 15px;
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -656,13 +656,13 @@ td.num {
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  font-size: 13px;
+  font-size: 15px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .artifact-size {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--dim);
   white-space: nowrap;
 }
@@ -682,7 +682,7 @@ td.num {
   gap: var(--space-2xs);
   width: fit-content;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   list-style: none;
   cursor: pointer;
@@ -723,7 +723,7 @@ td.num {
   align-items: center;
   gap: 8px;
   margin: 0;
-  font-size: 13px;
+  font-size: 15px;
   color: var(--muted);
 }
 
@@ -760,7 +760,7 @@ td.num {
   max-width: 340px;
   padding: var(--space-sm) var(--space-md);
   border-radius: var(--radius-lg);
-  font-size: 13px;
+  font-size: 15px;
   box-shadow: var(--shadow-float);
   animation: toast-enter 0.15s var(--ease-out);
   pointer-events: auto;
@@ -801,7 +801,7 @@ td.num {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
+  font-size: 15px;
   color: var(--text);
   cursor: pointer;
 }
@@ -818,7 +818,7 @@ td.num {
 /* Оценка времени упакованного стола в карточке результата. */
 .time-summary {
   margin: 0;
-  font-size: 13px;
+  font-size: 15px;
   color: var(--muted);
 }
 
@@ -828,12 +828,12 @@ td.num {
   color: var(--warn);
   background: var(--warn-soft);
   border-radius: var(--radius-lg);
-  font-size: 13px;
+  font-size: 15px;
 }
 
 /* Инструкция калибровки (instructions.md), отрисованная без HTML из файла. */
 .markdown {
-  font-size: 13px;
+  font-size: 15px;
   line-height: 1.55;
   color: var(--text);
 }

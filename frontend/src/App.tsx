@@ -123,8 +123,8 @@ export default function App() {
       ? 'Goat Packer — plate packing and print scheduling'
       : 'Goat Packer — упаковка стола и расписание печати';
     document.querySelector('meta[name="description"]')?.setAttribute('content', current === 'en'
-      ? 'Pack your FDM build plate and schedule print batches. Run in the browser or on the server.'
-      : 'Разложите копии модели по столу FDM-принтера и составьте расписание печати. Расчёт в браузере или на сервере.');
+      ? 'Fill your build plate with copies of one model and schedule print batches. Open an STL or 3MF in your browser.'
+      : 'Заполните стол копиями одной модели и составьте расписание печати. Откройте STL или 3MF прямо в браузере.');
   }, [current]);
   return (
     <>

@@ -17,14 +17,14 @@ output.input { display: flex; align-items: center; color: var(--muted); }
 .side-head h2 { margin: 0; font-size: 15px; font-weight: 600; }
 .action-bar { display: flex; align-items: center; gap: var(--space-lg); }
 .action-bar .title { flex: 1; min-width: 0; }
-.action-bar h1 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -0.015em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.action-bar h1 { margin: 0; font-size: 21px; font-weight: 600; letter-spacing: -0.015em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .action-bar p { margin: 2px 0 0; color: var(--dim); }
 
 /* Сегментированный выбор: дорожка panel-2, выбранный — panel + подъём + волосяное кольцо. */
 .seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 2px; background: var(--panel-2); border-radius: var(--radius); }
 .seg button {
-  height: 26px; padding: 0 var(--space-sm); border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--muted);
-  font: 500 12.5px var(--font-ui); white-space: nowrap; cursor: pointer;
+  min-height: 30px; padding: 0 var(--space-xs); border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--muted);
+  font: 500 14px var(--font-ui); white-space: nowrap; cursor: pointer;
   transition: background-color var(--dur) var(--ease-out), color var(--dur) var(--ease-out);
 }
 .seg button:hover:not(:disabled) { color: var(--text); }
@@ -36,11 +36,11 @@ output.input { display: flex; align-items: center; color: var(--muted); }
 /* Сцена */
 .scene { position: relative; aspect-ratio: 16 / 9.4; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--scene-bg); }
 /* Заглушка вместо сцены (нет WebGL / не загрузился чанк): тот же блок, текст по центру. */
-.scene-fallback { display: grid; place-items: center; padding: var(--space-2xl); color: var(--muted); font-size: 13px; text-align: center; }
+.scene-fallback { display: grid; place-items: center; padding: var(--space-2xl); color: var(--muted); font-size: 15px; text-align: center; }
 .scene canvas { display: block; width: 100% !important; height: 100% !important; }
 .scene-labels { position: absolute; inset: 0; pointer-events: none; }
 .scene-dim { position: absolute; transform: translate(-50%, -50%); padding: 1px var(--space-2xs); border-radius: var(--radius-sm); background: var(--scene-bg); color: var(--muted); font: 500 11.5px var(--font-mono); white-space: nowrap; }
-.scene-legend { position: absolute; top: var(--space-md); right: 14px; display: grid; gap: var(--space-2xs); color: var(--dim); font-size: 12px; pointer-events: none; }
+.scene-legend { position: absolute; top: var(--space-md); right: 14px; display: grid; gap: var(--space-2xs); color: var(--dim); font-size: 14px; pointer-events: none; }
 .scene-legend span { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .scene-count.is-preliminary, .status-strip .l1 .job-id.is-preliminary { opacity: 0.6; }
 .scene-count { justify-self: end; margin-top: var(--space-2xs); color: var(--text); font: 600 22px var(--font-mono); line-height: 1; }
@@ -48,7 +48,7 @@ output.input { display: flex; align-items: center; color: var(--muted); }
 .swatch-keepout { background: var(--scene-keepout); opacity: 0.8; }
 .swatch-footprint { border: 2px solid var(--accent-2); }
 .swatch-tower { background: var(--accent-2-soft); border: 1px dashed var(--accent-2); }
-.scene-tag { position: absolute; color: var(--dim); font-size: 12px; pointer-events: none; }
+.scene-tag { position: absolute; color: var(--dim); font-size: 14px; pointer-events: none; }
 .scene-tag-bl { left: 14px; bottom: var(--space-md); }
 .scene-tag-br { right: 14px; bottom: var(--space-md); text-align: right; }
 
@@ -63,11 +63,11 @@ output.input { display: flex; align-items: center; color: var(--muted); }
 .printer-picker.open .printer-picker-toggle .ic { transform: rotate(180deg); }
 .printer-picker-locked { gap: var(--space-sm); justify-content: space-between; }
 .printer-picker-value { min-width: 0; overflow: hidden; color: var(--text); white-space: nowrap; text-overflow: ellipsis; }
-.printer-picker-note { flex-shrink: 0; color: var(--dim); font-size: 12px; }
+.printer-picker-note { flex-shrink: 0; color: var(--dim); font-size: 14px; }
 .printer-list { position: absolute; top: calc(100% + var(--space-2xs)); left: 0; right: 0; z-index: var(--z-list); max-height: 360px; overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--space-xs) var(--space-xs); border-radius: var(--radius-lg); background: var(--panel); box-shadow: var(--shadow-float); }
 /* Липкий заголовок производителя — внутри прокручиваемого списка, а не страницы: со строкой меню
    (.topbar) он не пересекается, top: 0 — край списка. */
-.printer-group-head { position: sticky; top: 0; z-index: 1; margin: 0 calc(var(--space-xs) * -1); padding: 8px var(--space-lg) var(--space-2xs); background: var(--panel); color: var(--dim); font-size: 12px; font-weight: 500; }
+.printer-group-head { position: sticky; top: 0; z-index: 1; margin: 0 calc(var(--space-xs) * -1); padding: 8px var(--space-lg) var(--space-2xs); background: var(--panel); color: var(--dim); font-size: 14px; font-weight: 500; }
 .printer-option { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: var(--space-2xs) var(--space-sm); border-radius: var(--radius-sm); color: var(--text); cursor: pointer; }
 .printer-option.active { background: var(--hover); }
 .printer-option[aria-selected='true'] { font-weight: 500; }
@@ -96,8 +96,8 @@ output.input { display: flex; align-items: center; color: var(--muted); }
 .status-strip { position: relative; display: flex; align-items: center; gap: var(--space-md); height: 60px; padding-bottom: var(--space-2xs); }
 .status-strip .lines { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .status-strip .l1 { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.status-strip .l2 { margin: 0; font-size: 13px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.status-strip .num { font-family: var(--font-mono); font-size: 12.5px; }
+.status-strip .l2 { margin: 0; font-size: 15px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.status-strip .num { font-family: var(--font-mono); font-size: 14px; }
 .status-strip .err { color: var(--crit); }
 .status-strip .ok { color: var(--ok); }
 /* Заголовок задачи: имя файла сокращается многоточием, номер задачи виден всегда. */
@@ -158,16 +158,16 @@ output.input { display: flex; align-items: center; color: var(--muted); }
 .scene-wrap { position: relative; }
 .scene-pop { position: absolute; z-index: var(--z-pop); top: var(--space-sm); left: var(--space-sm); width: min(360px, calc(100% - 20px)); max-height: calc(100% - 20px); overflow: auto; padding: var(--space-md) var(--space-lg); border-radius: var(--radius-lg); background: var(--panel); box-shadow: var(--shadow-float); }
 .scene-pop-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
-.scene-pop h3 { margin: 0; font-size: 13px; font-weight: 600; }
+.scene-pop h3 { margin: 0; font-size: 15px; font-weight: 600; }
 .scene-pop .icon-btn { width: 26px; height: 26px; }
-.stage-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.stage-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 15px; }
 .stage-list li { display: flex; align-items: center; gap: var(--space-sm); color: var(--muted); }
 .stage-list i { flex: none; width: 8px; height: 8px; border: 1.5px solid var(--border-strong); border-radius: 50%; }
 .stage-list .done i { border-color: var(--signal); background: var(--signal); }
 .stage-list .current { color: var(--text); font-weight: 500; }
 .stage-list .stage-note { color: var(--dim); font: 400 12px var(--font-mono); }
 .stage-list .stage-name { display: grid; gap: 2px; min-width: 0; }
-.stage-list .stage-sub { color: var(--dim); font-size: 12px; font-weight: 400; }
+.stage-list .stage-sub { color: var(--dim); font-size: 14px; font-weight: 400; }
 .stage-list .current i { border-color: var(--signal); box-shadow: 0 0 0 3px var(--accent-soft); }
 .stage-list .t { margin-left: auto; color: var(--dim); font: 12px var(--font-mono); white-space: nowrap; }
 .stage-list .failed { color: var(--crit); }
@@ -175,11 +175,11 @@ output.input { display: flex; align-items: center; color: var(--muted); }
 .stage-list .spin { flex: none; width: 8px; height: 8px; border: 1.5px solid var(--signal); border-right-color: transparent; border-radius: 50%; animation: stage-spin 0.9s linear infinite; }
 @keyframes stage-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .stage-list .spin { animation: none; border-right-color: var(--signal); } }
-.scene-pop .group-title { margin: var(--space-md) 0 var(--space-xs); padding-top: var(--space-sm); border-top: 1px solid var(--border); color: var(--dim); font-size: 12px; }
+.scene-pop .group-title { margin: var(--space-md) 0 var(--space-xs); padding-top: var(--space-sm); border-top: 1px solid var(--border); color: var(--dim); font-size: 14px; }
 .scene-pop .info-note { margin: 0 0 8px; }
 .scene-pop .error-block { margin-top: 8px; }
 .file-list { display: grid; gap: 2px; }
-.file-list a { display: flex; align-items: flex-start; gap: var(--space-sm); padding: 8px var(--space-xs); border-radius: var(--radius); color: var(--text); font-size: 13px; text-decoration: none; }
+.file-list a { display: flex; align-items: flex-start; gap: var(--space-sm); padding: 8px var(--space-xs); border-radius: var(--radius); color: var(--text); font-size: 15px; text-decoration: none; }
 .file-list a:hover { background: var(--hover); }
 .file-list a:focus-visible { background: var(--hover); outline: 2px solid var(--accent); outline-offset: -2px; }
 /* Размер файла — число (Tabular Rule). */
@@ -188,13 +188,13 @@ output.input { display: flex; align-items: center; color: var(--muted); }
 .file-list .name { min-width: 0; overflow-wrap: anywhere; line-height: 1.35; }
 .file-list .ic { flex: none; margin-top: 1px; }
 .repack { display: grid; gap: var(--space-xs); }
-.scene-pop .hint { margin: 8px 0 0; color: var(--dim); font-size: 12px; }
+.scene-pop .hint { margin: 8px 0 0; color: var(--dim); font-size: 14px; }
 .scene-pop .error-details { max-height: 260px; }
 
 /* Заглушки сцены: та же высота, что у стола, — ничего не «выпрыгивает» после выбора файла. */
-.scene-empty { display: grid; place-items: center; padding: var(--space-2xl); color: var(--dim); font-size: 13px; text-align: center; }
+.scene-empty { display: grid; place-items: center; padding: var(--space-2xl); color: var(--dim); font-size: 15px; text-align: center; }
 .scene-busy { position: absolute; inset: 0; z-index: var(--z-raised); display: grid; place-items: center; background: color-mix(in oklab, var(--scene-bg) 60%, transparent); }
-.scene-busy > span { display: flex; align-items: center; gap: var(--space-sm); padding: 8px var(--space-lg); border-radius: var(--radius-pill); background: var(--panel); box-shadow: var(--shadow-lift), 0 0 0 1px var(--border); font-size: 13px; }
+.scene-busy > span { display: flex; align-items: center; gap: var(--space-sm); padding: 8px var(--space-lg); border-radius: var(--radius-pill); background: var(--panel); box-shadow: var(--shadow-lift), 0 0 0 1px var(--border); font-size: 15px; }
 .scene-reset { position: absolute; z-index: 4; left: var(--space-sm); top: var(--space-sm); background: var(--panel); }
 
 /* Загрузка файла под полем: полоса и «1,4 из 2,6 МБ», затем «Определяю принтер…». */
@@ -202,7 +202,7 @@ output.input { display: flex; align-items: center; color: var(--muted); }
 .file-progress .track { position: relative; height: 3px; overflow: hidden; border-radius: 2px; background: var(--panel-2); }
 .file-progress .track i { position: absolute; inset: 0; background: var(--signal); transform-origin: left; transform: scaleX(var(--p, 0)); transition: transform 0.2s linear; }
 .file-progress .track.waiting i { right: auto; width: 28%; transform: none; animation: strip-wait 1.6s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
-.file-progress span { color: var(--dim); font-size: 12px; }
+.file-progress span { color: var(--dim); font-size: 14px; }
 .file-progress .num { font-family: var(--font-mono); }
 fieldset.form-lock { display: grid; gap: var(--space-lg); min-width: 0; margin: 0; padding: 0; border: 0; }
 /* Не даём содержимому вложенных сеток задать ширину колонки по полному имени файла. */
@@ -213,7 +213,7 @@ fieldset.form-lock { display: grid; gap: var(--space-lg); min-width: 0; margin: 
 /* Список задач: вся строка — ссылка. */
 .table tr.row-link { cursor: pointer; }
 .table tr.row-link:hover td { background: var(--hover); }
-.row-sub { margin-top: 2px; color: var(--dim); font-size: 12px; }
+.row-sub { margin-top: 2px; color: var(--dim); font-size: 14px; }
 .row-actions { width: 1%; text-align: right; }
 /* «Мои задачи»: таблицы прямо на странице — без карточки-обёртки и без своей прокрутки (страница прокручивается
    сама; overflow-x у обёртки давал и вертикальную полосу даже при одной строке). Имя файла переносится. */
@@ -240,12 +240,12 @@ fieldset.form-lock { display: grid; gap: var(--space-lg); min-width: 0; margin: 
 .place-radio { width: 14px; height: 14px; margin-top: 2px; border: 1.5px solid var(--border-strong); border-radius: 50%; }
 .place-opt[aria-checked='true'] .place-radio { border: 4px solid var(--accent-fill); }
 .place-body { display: grid; gap: 2px; min-width: 0; }
-.place-title { display: flex; flex-wrap: wrap; gap: var(--space-xs); align-items: baseline; font-weight: 600; font-size: 13px; }
+.place-title { display: flex; flex-wrap: wrap; gap: var(--space-xs); align-items: baseline; font-weight: 600; font-size: 15px; }
 .place-rec { padding: 0 6px; border-radius: var(--radius-pill); background: var(--ok-soft); color: var(--ok); font: 600 11px var(--font-ui); }
 .place-est { font: 500 12.5px var(--font-mono); }
-.place-reason { color: var(--dim); font-size: 12px; }
-.place-measuring { display: flex; gap: var(--space-xs); align-items: center; color: var(--dim); font-size: 12px; }
-.place-why { color: var(--muted); font-size: 12px; }
+.place-reason { color: var(--dim); font-size: 14px; }
+.place-measuring { display: flex; gap: var(--space-xs); align-items: center; color: var(--dim); font-size: 14px; }
+.place-why { color: var(--muted); font-size: 14px; }
 .place-why summary { color: var(--accent); cursor: pointer; }
 .place-why table { width: 100%; margin-top: var(--space-xs); border-collapse: collapse; }
 .place-why th, .place-why td { padding: 3px var(--space-xs) 3px 0; text-align: left; vertical-align: top; }
@@ -255,7 +255,7 @@ fieldset.form-lock { display: grid; gap: var(--space-lg); min-width: 0; margin: 
 .link-btn { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; text-decoration: underline; cursor: pointer; }
 .link-btn:disabled { color: var(--dim); cursor: default; }
 /* Задача, посчитанная в браузере: где лежат её файл и результат. */
-.local-note { margin-top: var(--space-md); padding: var(--space-sm) var(--space-md); border-radius: var(--radius); background: var(--accent-soft); color: var(--accent); font-size: 13px; }
+.local-note { margin-top: var(--space-md); padding: var(--space-sm) var(--space-md); border-radius: var(--radius); background: var(--accent-soft); color: var(--accent); font-size: 15px; }
 
 /* Действия готового стола не должны вытолкнуть название файла и кнопку скачивания
    за край при узкой рабочей области (в том числе рядом с открытой колонкой формы). */
@@ -273,6 +273,6 @@ fieldset.form-lock { display: grid; gap: var(--space-lg); min-width: 0; margin: 
 .job-card-title { overflow-wrap:anywhere; }
 
 .thread-select { display:flex; align-items:center; justify-content:space-between; gap: 8px; }
-.thread-select .input { width: 113px; flex:none; }
+.thread-select .input { width: 127px; flex:none; }
 .thread-select .field-label { margin:0; }
 .thread-mode { display:block; margin-top:3px; }

@@ -4,28 +4,28 @@
   margin-inline: auto; padding: 18px 22px;
   background: var(--panel); color: var(--text); border: 1px solid var(--border-strong);
   border-radius: 12px; box-shadow: 0 12px 50px #0002;
-  display: flex; align-items: center; gap: 24px; font-size: 14px;
+  display: flex; align-items: center; gap: 24px; font-size: 16px;
 }
-.consent-panel strong { font-size: 16px; }
+.consent-panel strong { font-size: 18px; }
 .consent-panel p { margin: 4px 0 7px; color: var(--muted); line-height: 1.45; }
 .consent-panel a, .legal-page a { color: var(--accent); text-underline-offset: .2em; }
-.consent-panel a { font-size: 13px; }
+.consent-panel a { font-size: 15px; }
 .choice-actions { flex: none; max-width: 100%; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; }
 /* Both choices have equal sizing, visual weight, focus treatment and click cost. */
 .choice-actions .btn { padding: 6px 13px; min-height: 40px; white-space: normal; font-weight: 600; border: 1px solid transparent; box-shadow: none; }
 .choice-actions .btn:not(.btn-primary) { background: var(--inverse); color: var(--inverse-ink); }
 .choice-actions .btn:hover:not(:disabled) { filter: brightness(.94); }
 .choice-actions .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-.legal-page { width: min(100%, 750px); margin: 0 auto; padding: clamp(36px,6vw,80px) 0; font-size: 17px; line-height: 1.6; }
+.legal-page { width: min(100%, 750px); margin: 0 auto; padding: clamp(36px,6vw,80px) 0; font-size: var(--reading-size); line-height: 1.6; }
 .legal-page h1 { margin: 0 0 22px; font-size: clamp(32px,4vw,52px); line-height: 1.07; letter-spacing: -.04em; font-weight: 600; }
 .portal .legal-page h2 { font-size: 24px; font-weight: 600; margin: 34px 0 0; letter-spacing: -.02em; }
 .legal-page p { margin: 10px 0 20px; color: var(--muted); }
 .legal-links { display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: center; margin: 24px 0; }
 .privacy-links { display: flex; flex-wrap: wrap; gap: 10px 28px; padding-top: 20px; margin-top: 22px; border-top: 1px solid var(--border); }
-.privacy-links a,.privacy-links button { border: 0; background: none; padding: 0; color: var(--muted); font-size: 14px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.privacy-links a,.privacy-links button { border: 0; background: none; padding: 0; color: var(--muted); font-size: 16px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .privacy-links :is(a,button):hover { color: var(--accent); }
 @media (max-width: 760px) {
-  .consent-panel { padding: 15px; flex-direction: column; align-items: stretch; gap: 14px; font-size: 13px; }
+  .consent-panel { padding: 15px; flex-direction: column; align-items: stretch; gap: 14px; font-size: 15px; }
   .choice-actions .btn { padding: 5px 7px; }
 }
 

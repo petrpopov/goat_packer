@@ -161,7 +161,7 @@ export default function SchedulePage() {
           )}
           {!timesValid && (
             <div className="error-block">
-              {tr('Часы 0–47; начало дня должно быть раньше ночи, а ночь — раньше горизонта.')}
+              {tr('Укажите часы от 0 до 47 по порядку: начало дня, начало ночи, конец расписания.')}
             </div>
           )}
           {/* Колонка формы узкая: поля идут одной колонкой. */}
@@ -178,11 +178,11 @@ export default function SchedulePage() {
             </Field>
             {clockField('dayStart', tr('Начало дня'))}
             {clockField('nightStart', tr('Начало ночи'))}
-            {clockField('horizonEnd', tr('Горизонт'), tr('часы могут быть >24 — это следующий день'))}
+            {clockField('horizonEnd', tr('Конец расписания'), tr('24:00 — полночь, 32:00 — 8 утра следующего дня'))}
             {minutesField(tr('Смена партий, мин'), turnaroundMin, setTurnaroundMin)}
             {minutesField(tr('Подготовка, мин'), prepMin, setPrepMin)}
             <p className="field-hint">
-              {tr('Время и расход для всех размеров партии рассчитываются по модели, без нарезки.')}
+              {tr('Планировщик оценивает время печати и расход материала без нарезки.')}
             </p>
             <AmsCorrectionFields
               available={ams.available}
@@ -200,7 +200,7 @@ export default function SchedulePage() {
         <div className="action-bar">
           <div className="title">
             <h1>{tr('Расписание на сутки')}</h1>
-            <p>{selectedProfile ? selectedProfile.name : tr('Принтер определится по проекту')}</p>
+            <p>{selectedProfile ? selectedProfile.name : tr('Планировщик выберет принтер из 3MF')}</p>
           </div>
           <button type="submit" form={FORM_ID} className="btn btn-primary btn-lg" disabled={!canSubmit}>
             {startMutation.isPending ? <span className="spinner" aria-hidden="true" /> : null}
@@ -209,10 +209,10 @@ export default function SchedulePage() {
         </div>
         {standalone && !jobId && !sourceReady && (
           <div className="card schedule-help">
-            <h2>{tr('Начните с готового стола')}</h2>
+            <h2>{tr('Откройте готовую раскладку')}</h2>
             <p>
               {tr(
-                'Выберите 3MF с одной заполненной пластиной или нажмите «В расписание» после упаковки. Укажите, когда вы можете менять партии. Планировщик подберёт размеры партий и время запуска, включая ночную печать.'
+                'Откройте 3MF с одним заполненным столом или нажмите «В расписание» после упаковки. Укажите, когда вы можете менять партии.'
               )}
             </p>
             <button type="button" className="btn" onClick={() => navigate('/pack')}>
@@ -223,16 +223,16 @@ export default function SchedulePage() {
         <SubmissionNotice pending={startMutation.pending} />
         {standalone && !jobId && sourceReady && selectedProfile && (
           <div className="card schedule-help">
-            <h2>{tr('Стол готов к планированию')}</h2>
+            <h2>{tr('Когда закончить печать?')}</h2>
             <p>
               {tr(
-                'Укажите, когда сможете сменить партию и к какому часу закончить печать. Нажмите «Построить», чтобы получить расписание и 3MF.'
+                'Задайте время смены партий и конец расписания. Нажмите «Построить», чтобы получить расписание и проект 3MF.'
               )}
             </p>
           </div>
         )}
         {standalone && jobActive && (
-          <p className="field-hint">{tr('Расчёт идёт на вашем устройстве. Не закрывайте вкладку до завершения.')}</p>
+          <p className="field-hint">{tr('Не закрывайте вкладку до конца расчёта.')}</p>
         )}
         <JobCard
           jobId={jobId}

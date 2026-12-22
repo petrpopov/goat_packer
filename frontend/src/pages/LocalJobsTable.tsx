@@ -28,7 +28,7 @@ export default function LocalJobsTable() {
   return (
     <section className="page-section">
       <h2>
-        {tr('На этом компьютере')} <span className="field-hint">{tr('— хранятся только в этом браузере, ссылкой не поделиться')}</span>
+        {tr('На этом компьютере')} <span className="field-hint">{tr('— только в этом браузере, без публичных ссылок')}</span>
       </h2>
       <table className="table table-plain">
         <thead>

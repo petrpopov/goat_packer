@@ -19,7 +19,7 @@ export default function SampleProject({ onSelect }: { onSelect: (file: File) => 
   }
   return (
     <button className="btn btn-block" type="button" onClick={() => void load()} disabled={loading}>
-      {tr('Попробовать пример · Snapmaker U1')}
+      {tr('Открыть пример · Snapmaker U1')}
     </button>
   );
 }

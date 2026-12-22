@@ -96,8 +96,8 @@ export default function FileDrop({ file, onFileChange, disabled = false, allowSt
         </>
       ) : (
         <>
-          <span className="file-name">{tr('Перетащите файл')} {kinds} {tr('сюда')}</span>
-          <span className="file-size">{tr('или нажмите для выбора · до')} {MAX_FILE_SIZE_MB} {tr('МБ')}</span>
+          <span className="file-name">{tr('Перетащите {0}', kinds)}</span>
+          <span className="file-size">{tr('или выберите файл до {0} МБ', MAX_FILE_SIZE_MB)}</span>
         </>
       )}
       <input

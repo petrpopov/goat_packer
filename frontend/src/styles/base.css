@@ -1,4 +1,4 @@
-/* База: то, что решено для всех экранов (DESIGN.md + пол Hallmark). Размер текста — 13 px, как в DESIGN.md. */
+/* База: то, что решено для всех экранов (DESIGN.md + пол Hallmark). */
 *,
 *::before,
 *::after {
@@ -20,7 +20,7 @@ body {
   min-height: 100dvh;
   color: var(--text);
   background: var(--bg);
-  font: 400 13px/1.45 var(--font-ui);
+  font: 400 15px/1.45 var(--font-ui);
   letter-spacing: -0.005em;
   font-feature-settings: 'cv11', 'ss01', 'ss03';
   -webkit-font-smoothing: antialiased;

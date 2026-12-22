@@ -104,7 +104,7 @@ export function usePrinterSelection({ file, picked, profiles, bed, setBed }: Sel
       : stl
         ? standalone ? tr('Выберите принтер для раскладки STL') : tr('STL: выберите принтер — проект соберём на сервере')
         : file === null
-          ? tr('можно выбрать заранее — стол появится справа')
+          ? tr('Выберите принтер, чтобы увидеть стол.')
           : undefined;
 
   return {
