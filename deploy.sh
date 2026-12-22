@@ -38,6 +38,7 @@ cp "${CARGO_TARGET_DIR:-target}/wasm32-wasip1/release/colored_3mf_packer.wasm" f
 # Whitelist public artifacts. Never send the repository, env files or private models.
 mkdir -p "$ctx/site/wasm" "$ctx/site/free"
 cp deploy/free/{Dockerfile,nginx.conf,traffic.conf} "$ctx/"
+cp docs/images/goat-packer.png "$ctx/site/goat-packer.png"
 cp -R frontend/dist/{assets,showcase,index.html,favicon.svg,icons.svg,LICENSE.txt,THIRD-PARTY.txt} "$ctx/site/"
 cp frontend/dist/free/{catalog.json,goat-tag.3mf,single.wasm,schedule.wasm} "$ctx/site/free/"
 cp frontend/dist/wasm/packer.wasm "$ctx/site/wasm/"

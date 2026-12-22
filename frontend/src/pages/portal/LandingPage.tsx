@@ -102,6 +102,50 @@ export default function LandingPage({ member }: { member: boolean }) {
         </section>
       )}
       <PrinterOverview />
+      <section id="cli" className="portal-section cli-section">
+        <div className="cli-copy">
+          <h2>{tr('Консольная утилита')}</h2>
+          <p>
+            {tr(
+              'Тот же движок упаковки в терминале. Соберите Goat Packer из исходников и упакуйте 3MF локально — без браузера и сервера.'
+            )}
+          </p>
+          <p className="cli-note">
+            {tr('Нужен Rust. Замените part.3mf и профиль принтера на свои.')}
+          </p>
+          <a
+            className="tool-link cli-docs"
+            href={
+              locale() === 'ru'
+                ? 'https://github.com/petrpopov/goat_packer/blob/master/docs/usage.ru.md'
+                : 'https://github.com/petrpopov/goat_packer/blob/master/docs/usage.md'
+            }
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {tr('Документация CLI на GitHub')}
+            <Icon name="arrow-right" />
+          </a>
+        </div>
+        <div className="cli-terminal">
+          <div className="cli-command">
+            <span className="cli-label">{tr('Сборка')}</span>
+            <pre>
+              <code>{'git clone https://github.com/petrpopov/goat_packer.git\ncd goat_packer\ncargo build --release --locked -p goat-cli'}</code>
+            </pre>
+          </div>
+          <div className="cli-command">
+            <span className="cli-label">{tr('Запуск')}</span>
+            <pre>
+              <code>
+                {
+                  './target/release/colored_3mf_packer --source part.3mf --profile profiles/snapmaker_u1.json --output packed.3mf'
+                }
+              </code>
+            </pre>
+          </div>
+        </div>
+      </section>
       <section id="news" className="portal-section editorial">
         <div className="editorial-title">
           <h2>{tr('Новости')}</h2>

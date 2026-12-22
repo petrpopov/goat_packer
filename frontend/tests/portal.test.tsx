@@ -7,10 +7,12 @@ import LandingPage from '../src/pages/portal/LandingPage';
 
 test('the landing showcases both real tool URLs without mounting an upload or the packing engine', () => {
   const html = renderToStaticMarkup(<LandingPage member={false} />);
-  for (const id of ['tools', 'printers', 'news', 'faq']) expect(html).toContain(`id="${id}"`);
+  for (const id of ['tools', 'printers', 'cli', 'news', 'faq']) expect(html).toContain(`id="${id}"`);
   for (const path of ['/pack', '/schedule', '/printers']) expect(html).toContain(`href="${path}"`);
   expect(html).toContain('aria-label="Пример раскладки"');
   expect(html).toContain('<details>');
+  expect(html).toContain('colored_3mf_packer --source part.3mf');
+  expect(html).toContain('docs/usage.ru.md');
   expect(html).not.toContain('type="file"');
   expect(html).not.toContain('/wasm/');
 });
