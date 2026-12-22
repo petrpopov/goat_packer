@@ -1,53 +1,113 @@
 import { useId } from 'react';
 
-/** Два листа одного чертежа: вид деталей сверху и шкала партий. */
+// Small illustrations share the same perspective and lighting as the full plate.
 export default function ToolFigure({ kind }: { kind: 'pack' | 'schedule' }) {
   const id = useId();
-  if (kind === 'schedule')
-    return (
-      <svg className="tool-figure time-figure" viewBox="0 0 320 144" aria-hidden="true">
-        <path d="M18 29H302 M18 61H302 M18 94H302 M18 125H302" fill="none" stroke="var(--border)" />
-        {[24, 92, 160, 228, 296].map((x, i) => (
-          <g key={x}>
-            <path d={`M${x} 26V125`} stroke="var(--border-strong)" strokeDasharray="2 5" />
-            <text x={x} y="19" textAnchor="middle">
-              {['08', '12', '16', '20', '00'][i]}
-            </text>
-          </g>
-        ))}
-        {[
-          [24, 35, 77],
-          [106, 68, 93],
-          [205, 101, 91],
-        ].map(([x, y, w], i) => (
-          <g key={x}>
-            <rect x={x} y={y} width={w} height="20" rx="2" fill="var(--time-soft)" stroke="var(--time-ink)" />
-            <text x={x + 8} y={y + 14} className="time-mark">
-              0{i + 1}
-            </text>
-          </g>
-        ))}
-      </svg>
-    );
-  const body = 'M-16-18H11Q17-18 17-11V-5Q17 0 11 0H2V11Q2 17-5 17H-16Q-20 17-20 12V-13Q-20-18-16-18Z';
+  const pack = kind === 'pack';
   return (
-    <svg className="tool-figure nest-figure" viewBox="0 0 320 144" aria-hidden="true">
+    <svg className="tool-figure" viewBox="0 0 360 172" aria-hidden="true">
       <defs>
-        <pattern id={id} width="12" height="12" patternUnits="userSpaceOnUse">
-          <path d="M0 12V0H12" fill="none" stroke="var(--border-strong)" strokeWidth=".4" />
+        <linearGradient id={id + 'body'} x2=".8" y2="1">
+          <stop stopColor={pack ? '#344459' : '#1c4048'} />
+          <stop offset="1" stopColor="#18232d" />
+        </linearGradient>
+        <linearGradient id={id + 'rim'}>
+          <stop stopColor="#6c7d91" />
+          <stop offset=".62" stopColor="#233341" />
+          <stop offset="1" stopColor="#728193" />
+        </linearGradient>
+        <pattern id={id + 'mesh'} width="19" height="19" patternUnits="userSpaceOnUse">
+          <path d="M0 19V0H19" stroke="#a8c9dd" opacity=".32" fill="none" />
         </pattern>
       </defs>
-      <rect x="22" y="14" width="274" height="116" fill={`url(#${id})`} stroke="var(--accent-2)" />
-      {Array.from({ length: 10 }, (_, i) => (
-        <g
-          key={i}
-          transform={`translate(${48 + (i % 5) * 52 + (i > 4 ? 9 : 0)} ${i > 4 ? 96 : 50}) rotate(${i % 2 ? 180 : 0})`}
-        >
-          <path d={body} fill="var(--accent-2-soft)" stroke="var(--accent-2)" strokeWidth="1.4" />
-          <circle cx="-9" cy="-8" r="3" stroke="var(--accent-2)" fill="none" />
+      <g transform="translate(179 95) rotate(-13) skewX(26) scale(1 .72)">
+        <rect
+          x="-112"
+          y="-62"
+          width="224"
+          height="142"
+          rx="10"
+          fill="#060d15"
+          opacity=".28"
+          style={{ filter: 'blur(8px)' }}
+        />
+        <rect x="-117" y="-64" width="234" height="140" rx="8" fill={'url(#' + id + 'rim)'} />
+        <rect x="-112" y="-70" width="228" height="140" rx="8" fill={'url(#' + id + 'body)'} stroke="#788595" />
+        <rect
+          x="-104"
+          y="-62"
+          width="212"
+          height="124"
+          rx="4"
+          fill={'url(#' + id + 'mesh)'}
+          stroke="#90abba"
+          strokeWidth=".7"
+        />
+        {pack ? (
+          <path d="M-104 41v21h20M108-42v-20H88" stroke="#ff903f" strokeWidth="3" fill="none" />
+        ) : (
+          <>
+            <path d="M-94-31H98M-94 1H98M-94 33H98" stroke="#a6cfd1" strokeOpacity=".4" strokeDasharray="3 4" />
+            {[
+              [-90, -50, 89, '#ff9947'],
+              [-21, -18, 111, '#5cd8c2'],
+              [-84, 14, 61, '#75b6ff'],
+              [-10, 14, 75, '#ffc177'],
+            ].map(([x, y, w, color], i) => (
+              <g key={i} transform={'translate(' + x + ' ' + y + ')'}>
+                <rect width={w} y="6" height="21" rx="4" fill="#071318" />
+                <rect width={w} height="21" rx="4" fill={String(color)} />
+                <path d="M7 6H21" stroke="#fff" opacity=".7" strokeLinecap="round" strokeWidth="2" />
+              </g>
+            ))}
+          </>
+        )}
+      </g>
+      {pack ? (
+        <>
+          {[
+            [183, 66],
+            [242, 52],
+            [121, 78],
+            [210, 88],
+            [267, 74],
+            [149, 102],
+            [235, 112],
+            [173, 126],
+          ].map(([x, y], i) => (
+            <g transform={'translate(' + (x - 18) + ' ' + (y + 5) + ')'} key={i}>
+              <ellipse rx="25" ry="10" fill="#070e19" opacity=".7" style={{ filter: 'blur(4px)' }} />
+              <image
+                href={'/showcase/' + (i % 3 === 0 ? 33 : 2) + '.webp'}
+                width="86"
+                height="86"
+                x="-43"
+                y="-26"
+                transform="translate(0 -42)"
+              />
+            </g>
+          ))}
+        </>
+      ) : (
+        <g transform="translate(257 104) rotate(12)">
+          <circle cy="7" r="44" fill="#121d28" />
+          <circle r="44" fill="#e1e9ed" stroke="#97b1bf" strokeWidth="2" />
+          <circle r="38" fill="#fcf8ed" stroke="#b4c6cf" />
+          {Array.from({ length: 12 }, (_, i) => (
+            <path key={i} d="M0-30V-34" stroke="#4d6470" strokeWidth="2.4" transform={'rotate(' + 30 * i + ')'} />
+          ))}
+          <path
+            d="M-17-10 0 0 13-21"
+            fill="none"
+            stroke="#1c2a35"
+            strokeWidth="5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path d="M0 0 17 20" stroke="#db5915" strokeWidth="2.5" />
+          <circle r="4" fill="#eb712c" />
         </g>
-      ))}
-      <path d="M18 14h8m-4-4v8m270 112h8m-4-4v8" stroke="var(--accent-2)" />
+      )}
     </svg>
   );
 }

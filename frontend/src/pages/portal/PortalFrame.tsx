@@ -24,9 +24,9 @@ export function EntryLink({ member, small = false }: { member: boolean; small?: 
   return (
     <PortalLink
       className={`btn ${small ? 'portal-entry' : 'btn-primary portal-primary'}`}
-      href={standalone ? '/pack' : ready ? '/cabinet' : loginLink(small ? 'signin' : 'register', next)}
+      href={standalone ? (small ? '/cabinet' : '/pack') : ready ? '/cabinet' : loginLink(small ? 'signin' : 'register', next)}
     >
-      {standalone ? tr('Открыть упаковщик') : ready ? (serverMode ? tr('Рабочая область') : tr('Открыть инструменты')) : small ? tr('Войти') : tr('Создать аккаунт')}
+      {standalone ? (small ? tr('Рабочая область') : tr('Открыть упаковщик')) : ready ? (serverMode ? tr('Рабочая область') : tr('Открыть инструменты')) : small ? tr('Войти') : tr('Создать аккаунт')}
       <Icon name="arrow-right" />
     </PortalLink>
   );

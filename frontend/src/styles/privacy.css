@@ -25,3 +25,12 @@
   .consent-panel { padding: 15px; flex-direction: column; align-items: stretch; gap: 14px; font-size: 13px; }
   .choice-actions .btn { padding: 5px 7px; }
 }
+
+/* On first visit leave the plate controls above the optional analytics notice. */
+@media (min-width: 861px) and (min-height: 640px) {
+  body:has(.consent-panel) .portal-hero { padding-block: 18px 154px; }
+  body:has(.consent-panel) .plate-demo { width: min(107%, max(530px, calc(143svh - 470px))); }
+}
+@media (min-width: 761px) {
+  .consent-panel { width: min(1140px, calc(100% - 32px)); padding: 14px 20px; }
+}

@@ -1,5 +1,12 @@
 // Source messages are also the fallback when the active locale is Russian.
 export const english = {
+  "Крупный план": "Close-up",
+  "{0} копии": "{0} copies",
+  "Повернуть": "Rotate",
+  "Раскладка из 52 козочек на Snapmaker U1. Поворот стрелками влево и вправо.": "52 goat figures on a Snapmaker U1. Use the left and right arrow keys to rotate.",
+  "Одна козочка крупным планом. Поворот стрелками влево и вправо.": "A close-up of one goat. Use the left and right arrow keys to rotate.",
+  "Демо · 1:04": "Watch demo · 1:04",
+
   "Cookies и аналитика": "Cookies & analytics",
   "Мы сохраняем настройки в браузере. С вашего согласия Umami считает просмотры страниц без cookies. Модели остаются на устройстве. Отказ не ограничит работу сайта.": "We save preferences in your browser. With your consent, Umami counts page views without cookies. Models stay on your device. Declining won’t limit the app.",
   "Политика обработки данных": "Privacy policy",

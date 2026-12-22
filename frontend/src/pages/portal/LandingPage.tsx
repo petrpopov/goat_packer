@@ -28,16 +28,16 @@ export default function LandingPage({ member }: { member: boolean }) {
           <h1>
             {tr('Одна модель.')}
             <br />
-            {tr('Целый стол')}<span>.</span>
+            <span>{tr('Целый стол')}.</span>
           </h1>
           <p className="hero-intro">
             {standalone ? tr('Откройте один 3MF и получите готовую раскладку. Free работает на вашем компьютере, без регистрации и отправки модели на сервер.') : tr('Goat Packer расставит копии детали на столе принтера и рассчитает, когда запускать следующую партию.')}
           </p>
           <div className="hero-links">
             <EntryLink member={member} />
-            <PortalLink href="/#tools" className="quiet-link">
-              {tr('Об инструментах')}
-            </PortalLink>
+            <a href="https://youtu.be/j8WiTKbJ338" target="_blank" rel="noopener noreferrer" className="quiet-link">
+              <Icon name="play" size={20}/>{tr('Демо · 1:04')}
+            </a>
           </div>
         </div>
         <PlateDemo />

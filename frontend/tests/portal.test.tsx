@@ -42,3 +42,23 @@ test('source and license are accessible without signing in or leaving the curren
   expect(links).toContain('rel="license noopener noreferrer"');
   expect(renderToStaticMarkup(<ProjectLinks />)).not.toContain('THIRD-PARTY');
 });
+
+test('the hero uses the U1 footprint and the public render set, not a production 3MF', async () => {
+  const { copies, printer } = await import('../src/pages/portal/u1');
+  const { bedSpec } = await import('../src/scene/bed');
+  expect(printer.id).toBe('snapmaker_u1');
+  expect(copies).toHaveLength(52);
+  const { usable } = bedSpec(printer);
+  for (const [x, y, angle] of copies) {
+    expect(x > usable.x0 && x < usable.x1 && y > usable.y0 && y < usable.y1).toBe(true);
+    expect([5, 185]).toContain(angle);
+  }
+  for (let i=0;i<36;i++) {
+    expect(await Bun.file(new URL('../public/showcase/' + i + '.webp', import.meta.url)).exists()).toBe(true);
+  }
+  const html = renderToStaticMarkup(<LandingPage member={false}/>);
+  expect(html).toContain('Snapmaker U1');
+  expect(html).toContain('52 копии');
+  expect(html).not.toContain('втулок');
+  expect(html).not.toContain('input.3mf');
+});
