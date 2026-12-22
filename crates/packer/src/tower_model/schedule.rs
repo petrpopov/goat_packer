@@ -111,6 +111,40 @@ impl ToolSchedule {
         }
     }
 
+    /// Reserve the union of possible interface choices *only for tower sizing*.
+    /// A tree may reach different layers after slicing. For each layer bound changes
+    /// both with and without the selected colour, including the previous layer's
+    /// possible last tool and Bambu's early switch before a single-tool layer.
+    /// Do not feed this bound to the time estimator as actual filament changes.
+    pub(super) fn with_interface(&self, slot: u32, build: SlicerBuild) -> Self {
+        let mut bound = self.clone();
+        if let Err(at) = bound.used.binary_search(&slot) {
+            bound.used.insert(at, slot);
+        }
+        for layer in &mut bound.layers {
+            if let Err(at) = layer.filaments.binary_search(&slot) {
+                layer.filaments.insert(at, slot);
+            }
+        }
+        for i in 0..bound.layers.len() {
+            let tools = &bound.layers[i].filaments;
+            let different_start = i > 0
+                && bound.layers[i - 1]
+                    .filaments
+                    .iter()
+                    .any(|f| !tools.contains(f));
+            let early = build == SlicerBuild::BambuStudio
+                && i > 0
+                && tools.len() >= 2
+                && self.layers.get(i + 1).is_some_and(|next| {
+                    next.filaments.len() <= 1 && next.filaments.iter().all(|f| tools.contains(f))
+                });
+            let changes = tools.len() - 1 + usize::from(different_start || early);
+            bound.layers[i].changes = self.layers[i].changes.max(changes);
+        }
+        bound
+    }
+
     /// The layers the tower prints on: every layer up to the last one with a tool change
     /// (B `GCode/ToolOrdering.cpp:948-967`); empty when nothing changes.
     pub fn tower_layers(&self) -> &[ToolLayer] {

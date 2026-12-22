@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { splitJobError } from '../src/utils/jobs';
 import { english } from '../src/i18n/en';
 import { resolveLocale, serverText, setLanguage, tr } from '../src/i18n';
 import { formatHoursMinutes, objectsText } from '../src/utils/format';
@@ -53,4 +54,15 @@ test('English translations retain all substitution slots', () => {
     !en.trim() || /[а-яё]/i.test(en) || slots(ru).join() !== slots(en).join()
   );
   expect(invalid).toEqual([]);
+});
+
+test('saved support-interface errors offer a retry and keep the raw diagnostic in details', () => {
+  const prefix = 'support model: unsupported support_interface_filament = 1: ';
+  const old = prefix + 'interface filaments (soluble or not) change the roof rules and the tower (spec 01 §4)';
+  setLanguage('ru');
+  expect(splitJobError(old).headline).toContain('Упаковать заново');
+  setLanguage('en');
+  expect(splitJobError(old).headline).toContain('Pack again');
+  expect(splitJobError(old).details).toBe(old);
+  expect(splitJobError(prefix + 'unsupported material').headline).not.toContain('Pack again');
 });

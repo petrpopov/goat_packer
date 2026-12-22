@@ -195,6 +195,7 @@ fn refuse_unmodelled(settings: &ProjectSettings, build: SlicerBuild) -> Result<(
     for key in ["support_filament", "support_interface_filament"] {
         if settings.number(key).unwrap_or(0.0) != 0.0
             && settings.flag("enable_support") == Some(true)
+            && !(key == "support_interface_filament" && settings.ordinary_interface().is_some())
         {
             return refuse(
                 key,

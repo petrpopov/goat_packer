@@ -21,6 +21,7 @@ mod frame;
 mod gcode_footprint;
 mod gcode_text;
 mod geometry;
+mod interface_filament;
 mod grid;
 mod layout;
 mod options;

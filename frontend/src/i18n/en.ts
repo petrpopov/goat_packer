@@ -1,5 +1,8 @@
 // Source messages are also the fallback when the active locale is Russian.
 export const english = {
+  "предыдущая версия не поддерживала выбранный филамент контактного слоя. Нажмите «Упаковать заново».": "the previous version did not support this interface filament. Click “Pack again”.",
+  "для контактного слоя поддержек выбран неподдерживаемый филамент. Проверьте материал и настройки поддержек в слайсере.": "the selected support interface filament is not supported. Check the material and support settings in your slicer.",
+
   "Начать бесплатно": "Start for free",
 
   "Файлы для скачивания": "Downloads",

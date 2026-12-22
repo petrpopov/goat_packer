@@ -152,6 +152,8 @@ around it is the first in the 3MF: the slicer prints one set of supports per cla
 copy's conditions. With `--verify` the packer slices the plate, checks every layer for supports
 touching a foreign body and the GUI rules, learns what it printed on a failure and repacks once.
 
+For organic tree supports, you can select a specific **support interface filament** when all colours are standard, non-soluble PETG or all PLA, the project declares their material flags, and the base filament is automatic. The packer retains the selected slot and reserves extra room for potential prime-tower changes. Soluble interfaces, dedicated support materials, mixed materials and zero-gap roofs are outside this model. Check the final slice before printing.
+
 ### Time window
 
 With `--time-window-hours`, the packer evaluates prefixes of the full layout, keeps the largest one that fits **by estimate**, validates it and writes the project. Corrected seconds = `(estimate + changes × (real − assumed change time) + preparation) × (1 + margin)`. The default estimate uses layer geometry, flow and speeds, inter-object moves and plate-level tool changes. Allow for heating and startup with `--prep-min`. The job fails if even one copy does not fit. `time.source` is `model`; only an explicit offline `--verify` uses slice measurements (`slice`).

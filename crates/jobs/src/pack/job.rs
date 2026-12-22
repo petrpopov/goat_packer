@@ -72,6 +72,17 @@ impl Job {
             let config = ProjectConfig::load(&self.args.source_3mf)?;
             let mut settings = SupportSettings::from_config(&config)
                 .map_err(|why| SupportError::unsupported("project settings", "", &why))?;
+            if settings.enable_support && settings.support_interface_filament != 0
+                && (self.settings.flag("enable_support") != Some(true)
+                    || self.settings.number("support_interface_filament")
+                        != Some(settings.support_interface_filament as f64))
+            {
+                return Err(SupportError::unsupported(
+                    "support_interface_filament",
+                    &settings.support_interface_filament.to_string(),
+                    "object overrides differ from the project's support filament settings",
+                ));
+            }
             if self.own_gap.edits_project() {
                 settings.first_layer_gap = self.own_gap.first_layer_mm;
             }

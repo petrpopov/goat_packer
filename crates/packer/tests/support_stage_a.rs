@@ -833,3 +833,56 @@ fn stage_a_is_bit_identical_across_runs() {
         );
     }
 }
+
+#[test]
+fn organic_interface_can_use_an_ordinary_colour_without_changing_the_selection() {
+    use goat_packer::support_model::settings::check_supported;
+    use serde_json::json;
+
+    let mut cfg: serde_json::Value = serde_json::from_str(&format!("{{{COMMON}}}")).unwrap();
+    let cases = json!({
+        "support_type": "tree(manual)", "support_style": "tree_organic",
+        "support_top_z_distance": "0.28", "support_bottom_z_distance": "0.28",
+        "support_filament": "0", "support_interface_filament": "1",
+        "filament_type": ["PETG","PETG","PETG"],
+        "filament_colour": ["#FFFFFF","#000000","#F72323"],
+        "filament_soluble": ["0","0","0"], "filament_is_support": ["0","0","0"]
+    });
+    for (key, value) in cases.as_object().unwrap() {
+        cfg[key] = value.clone();
+    }
+    let settings = |v: &serde_json::Value| {
+        SupportSettings::from_config(&ProjectConfig::from_json(&v.to_string()).unwrap()).unwrap()
+    };
+    for slot in [1, 2, 3] {
+        let mut v = cfg.clone();
+        v["support_interface_filament"] = json!(slot.to_string());
+        let s = settings(&v);
+        assert_eq!(s.support_interface_filament, slot);
+        check_supported(&s, Flavour::Bambu0209).unwrap();
+    }
+    for (key, value) in [
+        ("filament_soluble", json!(["1", "0", "0"])),
+        ("filament_is_support", json!(["1", "0", "0"])),
+        ("filament_type", json!(["PLA", "PETG", "PETG"])),
+        ("filament_type", json!(["PVA", "PVA", "PVA"])),
+        ("filament_colour", json!(["#FFFFFF"])),
+        ("filament_soluble", serde_json::Value::Null),
+        ("filament_is_support", json!(["0", null, "0"])),
+        ("support_interface_filament", json!("4")),
+        ("support_interface_filament", json!("-1")),
+    ] {
+        let mut v = cfg.clone();
+        v[key] = value;
+        let error = check_supported(&settings(&v), Flavour::Bambu0209).unwrap_err();
+        assert_eq!(error.setting(), Some("support_interface_filament"), "{key}");
+    }
+    let mut s = settings(&cfg);
+    s.top_z_distance = 0.;
+    assert_eq!(
+        check_supported(&s, Flavour::Bambu0209)
+            .unwrap_err()
+            .setting(),
+        Some("support_top_z_distance")
+    );
+}

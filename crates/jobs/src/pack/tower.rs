@@ -60,7 +60,7 @@ pub fn apply_tower_shape(job: &Job, project: &std::path::Path) -> AppResult<()> 
 /// The tower to reserve, `None` when the slicer printed none.
 pub fn tower_spec(job: &Job, probes: &[ClassProbe]) -> AppResult<Option<TowerSpec>> {
     let layers = union_layers(probes);
-    let model = model_tower(job);
+    let model = model_tower(job, probes.is_empty())?;
     if layers.is_empty() {
         // Without probes (`--support-source model`) the tower model alone decides; with
         // probes, a slice that printed no tower means there is none.
@@ -231,7 +231,7 @@ fn excess(outer: Rect, inner: Rect) -> f64 {
 }
 
 /// The GUI's tower for the project, `None` when the model refuses it (a note says why).
-fn model_tower(job: &Job) -> Option<TowerPrint> {
+fn model_tower(job: &Job, no_probes: bool) -> AppResult<Option<TowerPrint>> {
     let build = job.build;
     let sources = read_filament_sources(&job.args.source_3mf)
         .map_err(|error| error.to_string())
@@ -246,10 +246,17 @@ fn model_tower(job: &Job) -> Option<TowerPrint> {
             printed_tower(&job.settings, &schedule, build, &plate).map_err(|e| e.to_string())
         });
     match sources {
-        Ok(print) => print,
+        Ok(print) => Ok(print),
         Err(reason) => {
+            // A newly supported pinned interface must never silently lose its tower.
+            if no_probes
+                && job.settings.flag("enable_support") == Some(true)
+                && job.settings.number("support_interface_filament").unwrap_or(0.0) != 0.0
+            {
+                return Err(reason.into());
+            }
             eprintln!("note: tower model skipped, the probes' tower stands alone: {reason}");
-            None
+            Ok(None)
         }
     }
 }

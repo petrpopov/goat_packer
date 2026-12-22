@@ -1,6 +1,6 @@
 /** Статусы задач и разбор их ошибок — общие для упаковки, расписания, калибровки и истории. */
 
-import { serverText } from '@/i18n';
+import { serverText, tr } from '@/i18n';
 import { ApiError } from '../api/http';
 import type { JobStatus } from '../api/types';
 import { type PrinterLike, vendorOf } from './printers';
@@ -29,7 +29,18 @@ export const ERROR_DETAILS_SEPARATOR = '\n— детали —\n';
 
 /** Ошибка задачи → человекопонятный заголовок и сырой хвост журнала (null — хвоста нет). */
 export function splitJobError(error: string): { headline: string; details: string | null } {
+  // Failed jobs in IndexedDB keep the engine message from the original build.
   const at = error.indexOf(ERROR_DETAILS_SEPARATOR);
+  const headline = at < 0 ? error : error.slice(0, at);
+  if (headline.includes('unsupported support_interface_filament = ')) {
+    const previous = headline.includes('interface filaments (soluble or not) change the roof rules');
+    return {
+      headline: previous
+        ? tr('предыдущая версия не поддерживала выбранный филамент контактного слоя. Нажмите «Упаковать заново».')
+        : tr('для контактного слоя поддержек выбран неподдерживаемый филамент. Проверьте материал и настройки поддержек в слайсере.'),
+      details: error,
+    };
+  }
   return at < 0
     ? { headline: serverText(error), details: null }
     : { headline: serverText(error.slice(0, at)), details: error.slice(at + ERROR_DETAILS_SEPARATOR.length) };

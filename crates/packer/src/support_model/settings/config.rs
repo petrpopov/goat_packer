@@ -78,6 +78,10 @@ impl ProjectConfig {
         Ok(config)
     }
 
+    pub(super) fn ordinary_interface(&self) -> Option<u32> {
+        crate::interface_filament::ordinary_interface(|k| self.values.get(k))
+    }
+
     /// Overrides one setting with a plain string value.
     pub fn set(&mut self, key: &str, value: &str) {
         self.values

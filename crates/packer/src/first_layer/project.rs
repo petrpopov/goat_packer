@@ -125,6 +125,10 @@ impl ProjectSettings {
         ProjectSettings::new(value.as_object().cloned().unwrap_or_default())
     }
 
+    pub(crate) fn ordinary_interface(&self) -> Option<u32> {
+        crate::interface_filament::ordinary_interface(|k| self.values.get(k))
+    }
+
     pub fn contains(&self, key: &str) -> bool {
         self.values.contains_key(key)
     }

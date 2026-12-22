@@ -521,3 +521,53 @@ fn towers_are_deterministic() {
         assert_eq!(first.zones((10.0, 20.0)), second.zones((10.0, 20.0)));
     }
 }
+
+#[test]
+fn pinned_interface_reserves_changes_even_if_the_mesh_has_only_one_colour() {
+    let grid = LayerGrid::for_object(0.2, 0.28, 10.0);
+    let build = SlicerBuild::BambuStudio;
+    let single = ToolSchedule::from_sets(
+        &grid,
+        &vec![BTreeSet::from([1]); grid.count],
+        LayerOrdering::of(build),
+    );
+    let mut base = p1s();
+    base["enable_support"] = json!("1");
+    base["filament_type"] = json!(["PETG", "PETG", "PETG"]);
+    base["filament_soluble"] = json!(["0", "0", "0"]);
+    base["filament_is_support"] = json!(["0", "0", "0"]);
+    let print = |overrides| {
+        printed_tower(
+            &project(base.clone(), overrides),
+            &single,
+            build,
+            &plate(P1S_BED),
+        )
+    };
+    assert!(
+        print(json!({"support_interface_filament":"1"}))
+            .unwrap()
+            .is_none()
+    );
+    let bound = print(json!({"support_interface_filament":"2"}))
+        .unwrap()
+        .unwrap();
+    assert!(bound.max_changes >= 1);
+    assert!(bound.height >= 10.);
+    assert_eq!(
+        single.max_changes(),
+        0,
+        "do not invent changes in the object's time estimate"
+    );
+    assert!(
+        print(json!({"support_interface_filament":"2","enable_support":"0"}))
+            .unwrap()
+            .is_none()
+    );
+    assert_eq!(
+        print(json!({"support_interface_filament":"2","filament_soluble":["0","1","0"]}))
+            .unwrap_err()
+            .setting,
+        "support_interface_filament"
+    );
+}

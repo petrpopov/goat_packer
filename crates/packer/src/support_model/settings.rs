@@ -79,6 +79,10 @@ pub const SUPPORT_KEYS: &[&str] = &[
     "support_angle",
     "support_filament",
     "support_interface_filament",
+    "filament_type",
+    "filament_colour",
+    "filament_soluble",
+    "filament_is_support",
     "min_feature_size",
     "printable_area",
     "bed_exclude_area",
@@ -192,6 +196,9 @@ pub struct SupportSettings {
     pub support_angle: f64,
     pub support_filament: i64,
     pub support_interface_filament: i64,
+    /// A one-based ordinary colour slot verified against the complete material table.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ordinary_interface_slot: Option<u32>,
     /// `min_feature_size` as the bare number: the slicers read the percentage as mm (02 §0.4).
     pub min_feature_size: f64,
     // Plate.
@@ -301,6 +308,7 @@ impl SupportSettings {
             support_angle: number("support_angle", 0.0)?,
             support_filament: integer("support_filament", 0)?,
             support_interface_filament: integer("support_interface_filament", 0)?,
+            ordinary_interface_slot: config.ordinary_interface(),
             min_feature_size: number("min_feature_size", 25.0)?,
             printable_area: config.points("printable_area")?,
             bed_exclude_area: config.points("bed_exclude_area")?,

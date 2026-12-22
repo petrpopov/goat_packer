@@ -89,6 +89,11 @@ pub fn printed_tower(
     let Some(tower) = TowerSettings::read(settings, build)? else {
         return Ok(None);
     };
+    let reserved = settings
+        .ordinary_interface()
+        .filter(|_| settings.flag("enable_support") == Some(true))
+        .map(|slot| schedule.with_interface(slot, build));
+    let schedule = reserved.as_ref().unwrap_or(schedule);
     let Some(height) = schedule.tower_top() else {
         return Ok(None);
     };

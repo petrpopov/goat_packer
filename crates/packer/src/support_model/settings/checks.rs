@@ -171,10 +171,12 @@ fn check_support_geometry(settings: &SupportSettings) -> Result<(), SupportError
         "a support filament makes the tower depend on the tree (spec 04 §7 N1)",
     )?;
     refuse(
-        settings.support_interface_filament != 0,
+        settings.support_interface_filament != 0
+            && (settings.ordinary_interface_slot.map(i64::from) != Some(settings.support_interface_filament)
+                || settings.is_tree_hybrid()),
         "support_interface_filament",
         &settings.support_interface_filament.to_string(),
-        "interface filaments (soluble or not) change the roof rules and the tower (spec 01 §4)",
+        "use automatic interface filament or ordinary, non-soluble colours of the same PLA or PETG for organic trees",
     )
 }
 
