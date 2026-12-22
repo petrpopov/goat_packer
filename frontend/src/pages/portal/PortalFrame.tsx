@@ -47,6 +47,7 @@ export default function PortalFrame({ member, children }: { member: boolean; chi
           </PortalLink>
           <nav aria-label={tr('На главной')}>
             <PortalLink href="/#tools">{tr('Инструменты')}</PortalLink>
+            <PortalLink href="/printers">{tr('Принтеры')}</PortalLink>
             <PortalLink href="/#news">{tr('Новости')}</PortalLink>
             <PortalLink href="/#faq">{tr('Вопросы')}</PortalLink>
           </nav>
@@ -79,6 +80,7 @@ export default function PortalFrame({ member, children }: { member: boolean; chi
           </nav>
           <nav aria-label={tr('О портале')}>
             <b>{tr('Портал')}</b>
+            <PortalLink href="/printers">{tr('Принтеры')}</PortalLink>
             <PortalLink href="/#news">{tr('Новости')}</PortalLink>
             <PortalLink href="/#faq">{tr('Частые вопросы')}</PortalLink>
             <PortalLink href="/cabinet">{standalone ? tr('Начать бесплатно') : tr('Рабочая область')}</PortalLink>

@@ -2,6 +2,7 @@ import { locale, tr } from '@/i18n';
 import { useEffect } from 'react';
 import { serverMode, standalone } from '@/api/http';
 import Icon from '@/components/Icon';
+import PrinterOverview from './PrinterOverview';
 import Benefits from './Benefits';
 import PlateDemo from './PlateDemo';
 import ToolFigure from './ToolFigure';
@@ -100,6 +101,7 @@ export default function LandingPage({ member }: { member: boolean }) {
           </article>
         </section>
       )}
+      <PrinterOverview />
       <section id="news" className="portal-section editorial">
         <div className="editorial-title">
           <h2>{tr('Новости')}</h2>

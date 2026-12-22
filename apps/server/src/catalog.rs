@@ -38,6 +38,27 @@ impl Catalog {
         );
         Ok(Self(profiles))
     }
+    /// Free runs offline, without the native worker's pinned slicer and STL templates.
+    /// Keep newer, packing-only profiles out of the native worker's catalog.
+    pub fn for_browser(dir: &Path) -> anyhow::Result<Self> {
+        let mut catalog = Self::load(dir)?;
+        for (id, value) in Self::load(&dir.join("browser"))?.0 {
+            anyhow::ensure!(
+                !catalog.0.contains_key(&id),
+                "duplicate browser profile: {id}"
+            );
+            catalog.0.insert(id, value);
+        }
+        let mut names = HashSet::new();
+        for p in catalog.0.values() {
+            let name = p["printer_name"].as_str().unwrap_or_default();
+            anyhow::ensure!(
+                !name.trim().is_empty() && names.insert(name.trim().to_lowercase()),
+                "invalid or duplicate printer: {name}"
+            );
+        }
+        Ok(catalog)
+    }
     pub fn get(&self, id: &str) -> Result<V> {
         self.0
             .get(id)
@@ -97,7 +118,7 @@ pub fn dto(v: &V) -> V {
     if let Some(opts) = v["slicers"].as_object() {
         kinds.extend(opts.keys().map(String::as_str).filter(|s| *s != k))
     }
-    json!({"id":v["id"],"name":name,"vendor":v["vendor_display"].as_str().or(v["vendor"].as_str()).unwrap_or(name.rsplit_once(' ').map_or(name,|s|s.0)),"slicerKind":k,"slicers":kinds.iter().map(|k|json!({"kind":k,"gui":v["slicers"][k].as_str().or(v["gui_flavour"].as_str()).unwrap_or("")})).collect::<Vec<_>>(),"printableArea":a,"bedWidthMm":dim(0),"bedDepthMm":dim(1),"edgeMarginMm":v["edge_margin_mm"],"plateOutline":v["plate_outline"],"exclusionRectangles":v.get("exclusion_rectangles").cloned().unwrap_or(json!([])),"supportsNozzleClean":v["nozzle_clean_gcode"].as_str().is_some_and(|s|!s.trim().is_empty()),"filamentChangeSeconds":v["filament_change_seconds"]})
+    json!({"id":v["id"],"name":name,"packingOnly":v["source"]["qualified"] == false,"vendor":v["vendor_display"].as_str().or(v["vendor"].as_str()).unwrap_or(name.rsplit_once(' ').map_or(name,|s|s.0)),"slicerKind":k,"slicers":kinds.iter().map(|k|json!({"kind":k,"gui":v["slicers"][k].as_str().or(v["gui_flavour"].as_str()).unwrap_or("")})).collect::<Vec<_>>(),"printableArea":a,"bedWidthMm":dim(0),"bedDepthMm":dim(1),"edgeMarginMm":v["edge_margin_mm"],"plateOutline":v["plate_outline"],"exclusionRectangles":v.get("exclusion_rectangles").cloned().unwrap_or(json!([])),"supportsNozzleClean":v["nozzle_clean_gcode"].as_str().is_some_and(|s|!s.trim().is_empty()),"filamentChangeSeconds":v["filament_change_seconds"]})
 }
 pub fn stl(name: &str) -> bool {
     name.to_ascii_lowercase().ends_with(".stl")

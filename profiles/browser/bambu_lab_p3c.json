@@ -1,0 +1,222 @@
+{
+  "bed_rules": {
+    "body_edge_band_mm": 0.0,
+    "keepouts": [
+      {
+        "class": "soft",
+        "frame": "gcode",
+        "id": "purge",
+        "source": "machine_start_gcode",
+        "strips": [
+          [
+            10.1,
+            20.0,
+            10.1,
+            200.0,
+            0.7158577010132992
+          ],
+          [
+            10.4,
+            200.0,
+            10.4,
+            20.0,
+            0.7158577010132992
+          ]
+        ],
+        "z_range_mm": [
+          0.0,
+          0.28
+        ]
+      },
+      {
+        "class": "hard",
+        "edge_band_mm": 15.0,
+        "id": "catalog_reserve",
+        "source": "catalog_reserve"
+      }
+    ],
+    "print_edge_reserve_mm": 0.0
+  },
+  "blank_start_gcode_for_cli": false,
+  "edge_margin_mm": 15.0,
+  "exclusion_rectangles": [],
+  "gui_flavour": "bambu-02.09",
+  "id": "bambu_lab_p3c",
+  "no_check_for_final_tower_probe": false,
+  "nozzle_diameter": 0.4,
+  "orca_machine": "Bambu Lab P3C 0.4 nozzle",
+  "plate_outline": [
+    [
+      0.0,
+      7.5
+    ],
+    [
+      0.0,
+      250.5
+    ],
+    [
+      0.5,
+      253.1
+    ],
+    [
+      2.2,
+      255.8
+    ],
+    [
+      4.9,
+      257.5
+    ],
+    [
+      7.5,
+      258.0
+    ],
+    [
+      92.4,
+      258.0
+    ],
+    [
+      94.8,
+      258.9
+    ],
+    [
+      100.9,
+      264.8
+    ],
+    [
+      103.6,
+      266.0
+    ],
+    [
+      153.9,
+      266.0
+    ],
+    [
+      156.8,
+      265.1
+    ],
+    [
+      162.9,
+      259.2
+    ],
+    [
+      165.6,
+      258.0
+    ],
+    [
+      250.5,
+      258.0
+    ],
+    [
+      253.1,
+      257.5
+    ],
+    [
+      255.8,
+      255.8
+    ],
+    [
+      257.5,
+      253.1
+    ],
+    [
+      258.0,
+      250.5
+    ],
+    [
+      258.0,
+      -2.5
+    ],
+    [
+      257.5,
+      -5.1
+    ],
+    [
+      255.8,
+      -7.8
+    ],
+    [
+      253.1,
+      -9.5
+    ],
+    [
+      250.5,
+      -10.0
+    ],
+    [
+      83.6,
+      -10.0
+    ],
+    [
+      81.2,
+      -9.1
+    ],
+    [
+      73.1,
+      -1.2
+    ],
+    [
+      70.8,
+      -0.1
+    ],
+    [
+      7.0,
+      0.0
+    ],
+    [
+      4.4,
+      0.7
+    ],
+    [
+      1.8,
+      2.6
+    ]
+  ],
+  "printable_area": [
+    0.0,
+    0.0,
+    256.0,
+    256.0
+  ],
+  "printable_height": 260.0,
+  "printer_model": "Bambu Lab P3C",
+  "printer_name": "Bambu Lab P3C",
+  "purge_lines": [
+    [
+      10.1,
+      20.0,
+      10.1,
+      200.0,
+      0.7158577010132992
+    ],
+    [
+      10.4,
+      200.0,
+      10.4,
+      20.0,
+      0.7158577010132992
+    ]
+  ],
+  "slicer_kind": "bambu",
+  "slicer_path": "/opt/slicers/bambu/AppRun",
+  "source": {
+    "imported": "2026-12-22",
+    "notes": [
+      "process: 0.20mm Standard @BBL P3C",
+      "filament: Generic PLA",
+      "purge lines detected: 2",
+      "probe plate: 100 cubes 20x20 mm, final slice and verify_outputs OK",
+      "tower not qualified (single-colour probe)",
+      "no CLI workaround needed",
+      "Single-colour Bambu Studio CLI probe used explicit nozzle counts and Standard nozzle volumes.",
+      "Qualification fixture: no skirt or brim; slicer default cut retraction."
+    ],
+    "orca_tag": "BambuStudio@9d78c04efd9d",
+    "qualified": true,
+    "qualified_on": "2026-12-22",
+    "reserve_mm": 15.0
+  },
+  "tower_line_width_mm": 0.5,
+  "tower_marker_style": "wipe_tower",
+  "vendor": "BBL",
+  "vendor_display": "Bambu Lab"
+}

@@ -9,7 +9,7 @@ use std::{
 use goat_packer::{
     bed_outline::outline_from_stl,
     orca_presets::{
-        PresetIndex, exclusion_rects, parse_points, rect_from_points, shared_extruder_area,
+        PresetIndex, exclusion_rects, parse_points, rect_from_points, round_bed_square, shared_extruder_area,
     },
 };
 use serde_json::{Map, Value, json};
@@ -28,11 +28,13 @@ struct ExtractArgs {
     vendors: Vec<String>,
     profiles: PathBuf,
     out: PathBuf,
+    reserve: f64,
 }
 
 fn parse_extract_args(raw: Vec<String>) -> AppResult<ExtractArgs> {
     let mut args = raw.into_iter();
     let (mut orca, mut tag, mut out) = (None, None, None);
+    let mut reserve = 0.0;
     let mut vendors = Vec::new();
     let mut profiles = PathBuf::from("profiles");
     while let Some(option) = args.next() {
@@ -42,6 +44,12 @@ fn parse_extract_args(raw: Vec<String>) -> AppResult<ExtractArgs> {
         match option.as_str() {
             "--orca" => orca = Some(PathBuf::from(value)),
             "--tag" => tag = Some(value),
+            "--reserve-mm" => {
+                reserve = value.parse::<f64>()?;
+                if !reserve.is_finite() || reserve < 0.0 {
+                    return Err("invalid --reserve-mm".into());
+                }
+            }
             "--vendor" => vendors.push(value),
             "--profiles" => profiles = PathBuf::from(value),
             "--out" => out = Some(PathBuf::from(value)),
@@ -49,6 +57,7 @@ fn parse_extract_args(raw: Vec<String>) -> AppResult<ExtractArgs> {
         }
     }
     Ok(ExtractArgs {
+        reserve,
         orca: orca.ok_or("missing --orca")?,
         tag: tag.ok_or("missing --tag")?,
         vendors,
@@ -93,7 +102,7 @@ pub fn extract(raw: Vec<String>) -> AppResult<()> {
     let index = PresetIndex::load(&args.orca)?;
     let protected = protected_ids(&args.profiles)?;
     let date = today();
-    let (drafts, skipped) = build_drafts(
+    let (mut drafts, skipped) = build_drafts(
         &index,
         &args.orca,
         &args.tag,
@@ -102,7 +111,10 @@ pub fn extract(raw: Vec<String>) -> AppResult<()> {
         &args.vendors,
     );
     fs::create_dir_all(&args.out)?;
-    for draft in &drafts {
+    for draft in &mut drafts {
+        if args.reserve > 0.0 {
+            draft["source"]["reserve_mm"] = json!(args.reserve);
+        }
         let id = draft["id"].as_str().ok_or("draft without id")?;
         let mut text = serde_json::to_string_pretty(draft)?;
         text.push('\n');
@@ -224,7 +236,8 @@ pub fn build_drafts(
             count_skip(&mut skipped, "no printable_area");
             continue;
         };
-        let Some(area) = rect_from_points(&points) else {
+        let rect = rect_from_points(&points);
+        let Some(area) = rect.or_else(|| round_bed_square(&points)) else {
             count_skip(&mut skipped, "non-rectangular bed");
             continue;
         };
@@ -238,7 +251,12 @@ pub fn build_drafts(
             name: &machine_name,
             resolved: &merged,
         };
-        out.push(draft_of(&origin, &machine, &id, area, height));
+        let mut draft = draft_of(&origin, &machine, &id, area, height);
+        if rect.is_none() {
+            draft["printable_polygon"] = json!(points);
+            draft["plate_outline"] = json!(points);
+        }
+        out.push(draft);
     }
     set_vendor_display(&mut out);
     (out, skipped)
@@ -490,6 +508,19 @@ mod tests {
             &["acme_box".to_owned()],
         );
         assert_eq!(drafts.len(), 1);
+    }
+
+    #[test]
+    fn circular_bed_uses_an_inscribed_square_and_rejects_irregular_points() {
+        let mut circle: Vec<_> = (0..72)
+            .map(|i| {
+                let a = i as f64 * std::f64::consts::TAU / 72.;
+                (100. * a.cos(), 100. * a.sin())
+            })
+            .collect();
+        assert_eq!(round_bed_square(&circle), Some([-70., -70., 70., 70.]));
+        circle[3] = (1., 1.);
+        assert!(round_bed_square(&circle).is_none());
     }
 
     #[test]

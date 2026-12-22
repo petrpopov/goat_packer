@@ -46,7 +46,9 @@ I printed more than 10,000 goat keychains and ornaments for the 2027 holiday sea
 
 ## Quick start
 
-**Browser · no installation.** Open [Goat Packer Free](https://goatpacker.top/pack), choose **Try a sample · Snapmaker U1** and click **Pack on this device**. Keep the tab open, then download the 3MF. The sample is a separate flat goat tag, not the production figurine in the video.
+**[Printer directory](https://goatpacker.top/printers)** · 197 profiles from 10 manufacturers in the browser edition. I’ve tested the Snapmaker U1, Bambu Lab A2L and P1S extensively on real prints. For other printers, check each profile’s test status and preview the slice before printing. The [self-hosted worker](docs/catalog/README.md) uses a smaller catalog tied to its slicer versions.
+
+**Browser · no installation.** Open [Goat Packer Free](https://goatpacker.top/pack), choose **Open sample · Snapmaker U1** and click **Pack on this device**. Keep the tab open, then download the 3MF. The sample is a separate flat goat tag, not the production figurine in the video.
 
 Free runs locally, using multithreaded WebAssembly for packing where available. No account or model upload. Open a single-object 3MF with a supported printer, or select a printer for an STL. An STL contains geometry only, so the app starts from basic single-color settings without supports. Check machine, material and slicing settings before printing.
 

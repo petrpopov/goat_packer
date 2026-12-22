@@ -13,6 +13,7 @@ export interface PrinterProfile {
   bedDepthMm: number;
   edgeMarginMm: number;
   supportsNozzleClean: boolean;
+  packingOnly?: boolean;
   /** Реальная длительность смены прутка AMS, с; нет/null — принтеру коррекция не нужна (тулчейнджер). */
   filamentChangeSeconds?: number | null;
   /** [x0, y0, x1, y1], мм. */
@@ -34,6 +35,7 @@ export interface SlicerOption {
 export interface DetectProfileResponse {
   /** Browser-side route hint: only a native job can measure the supports of a new upload. */
   needsSupportProbes?: boolean;
+  alias?: string;
   profileId: string | null;
   printerModel: string | null;
   /** 'stl' — сетка без настроек слайсера: принтер выбирает пользователь. Нет поля — старый бэкенд, 3MF. */

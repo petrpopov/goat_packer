@@ -1,0 +1,171 @@
+{
+  "bed_rules": {
+    "body_edge_band_mm": 0.0,
+    "keepouts": [],
+    "print_edge_reserve_mm": 0.0
+  },
+  "blank_start_gcode_for_cli": false,
+  "edge_margin_mm": 0.0,
+  "exclusion_rectangles": [],
+  "gui_flavour": "orca-2.4",
+  "id": "creality_cr_m4_se",
+  "no_check_for_final_tower_probe": false,
+  "nozzle_diameter": 0.4,
+  "orca_machine": "Creality CR-M4 SE 0.4 nozzle",
+  "plate_outline": [
+    [
+      -25.0,
+      -14.3
+    ],
+    [
+      -25.0,
+      448.5
+    ],
+    [
+      -24.0,
+      451.5
+    ],
+    [
+      -21.0,
+      452.5
+    ],
+    [
+      49.7,
+      452.5
+    ],
+    [
+      56.0,
+      447.2
+    ],
+    [
+      57.5,
+      446.8
+    ],
+    [
+      59.0,
+      447.2
+    ],
+    [
+      65.3,
+      452.5
+    ],
+    [
+      354.7,
+      452.5
+    ],
+    [
+      361.0,
+      447.2
+    ],
+    [
+      362.5,
+      446.8
+    ],
+    [
+      364.0,
+      447.2
+    ],
+    [
+      370.3,
+      452.5
+    ],
+    [
+      441.0,
+      452.5
+    ],
+    [
+      444.0,
+      451.5
+    ],
+    [
+      445.0,
+      448.5
+    ],
+    [
+      445.0,
+      -14.3
+    ],
+    [
+      444.0,
+      -20.6
+    ],
+    [
+      439.7,
+      -32.1
+    ],
+    [
+      410.8,
+      -32.4
+    ],
+    [
+      409.5,
+      -31.1
+    ],
+    [
+      405.5,
+      -18.9
+    ],
+    [
+      403.6,
+      -17.5
+    ],
+    [
+      16.4,
+      -17.5
+    ],
+    [
+      14.5,
+      -18.9
+    ],
+    [
+      10.5,
+      -31.1
+    ],
+    [
+      9.2,
+      -32.4
+    ],
+    [
+      -18.6,
+      -32.5
+    ],
+    [
+      -20.5,
+      -31.1
+    ],
+    [
+      -24.4,
+      -18.9
+    ]
+  ],
+  "printable_area": [
+    0.0,
+    0.0,
+    420.0,
+    420.0
+  ],
+  "printable_height": 420.0,
+  "printer_model": "Creality CR-M4 SE",
+  "printer_name": "Creality CR-M4 SE",
+  "purge_lines": [],
+  "slicer_kind": "orca",
+  "slicer_path": "/opt/slicers/orca/AppRun",
+  "source": {
+    "imported": "2026-12-22",
+    "notes": [
+      "process: 0.20mm Standard @Creality CR-M4 SE 0.4 nozzle",
+      "filament: Generic PLA @System",
+      "purge lines detected: 0",
+      "probe plate: 400 cubes 20x20 mm, final slice and verify_outputs OK",
+      "tower not qualified (single-colour probe)",
+      "no CLI workaround needed"
+    ],
+    "orca_tag": "OrcaSlicer@dfc60440986c",
+    "qualified": true,
+    "qualified_on": "2026-12-22"
+  },
+  "tower_line_width_mm": 0.5,
+  "tower_marker_style": "wipe_tower",
+  "vendor": "Creality",
+  "vendor_display": "Creality"
+}

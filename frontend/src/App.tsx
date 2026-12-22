@@ -13,6 +13,7 @@ import { ACCOUNT_CHANGE } from '@/utils/auth';
 import { loginDestination, loginLink } from '@/utils/routes';
 
 // Neither the real scene, the printer catalog nor the benchmark belongs on the public landing page.
+const PrintersPage = lazy(() => import('@/pages/portal/PrintersPage'));
 const LegalPage = lazy(() => import('@/privacy/LegalPage'));
 const Workspace = lazy(() => import('@/pages/Workspace'));
 function Redirect({ to }: { to: string }) {
@@ -84,6 +85,9 @@ function Application() {
   }, []);
   const frame = (child: ReactNode) => <PortalFrame member={Boolean(user)}>{child}</PortalFrame>;
   if (route.name === 'home') return frame(<LandingPage member={Boolean(user)} />);
+  if (route.name === 'printers') {
+    return frame(<Suspense fallback={<Notice text={tr('Загрузка…')} />}><PrintersPage /></Suspense>);
+  }
   if (route.name === 'privacy' || route.name === 'analytics-consent') {
     if (!configured) return <Redirect to="/" />;
     return frame(<Suspense fallback={<Notice text={tr('Загрузка…')} />}><LegalPage policy={route.name === 'privacy'} /></Suspense>);

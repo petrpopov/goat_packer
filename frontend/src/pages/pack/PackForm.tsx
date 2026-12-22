@@ -297,6 +297,9 @@ function PrinterField({ selection, profiles, profilesLoading, onPick, busy, view
           placeholder={profilesLoading ? tr('Загрузка…') : tr('Выберите принтер')}
         />
       )}
+      {standalone && profile?.packingOnly && (
+        <span className="field-hint">{tr('Проверили упаковку в браузере. Полную проверку нарезки профиль не прошёл.')}</span>
+      )}
       {selection.pickerHint && !viewing && !(standalone && selection.custom) ? (
         <span className="field-hint">{selection.pickerHint}</span>
       ) : null}

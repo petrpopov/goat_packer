@@ -1,0 +1,53 @@
+{
+  "bed_rules": {
+    "body_edge_band_mm": 0.0,
+    "keepouts": [
+      {
+        "class": "hard",
+        "edge_band_mm": 5.0,
+        "id": "macro_purge",
+        "source": "start_gcode_macro"
+      }
+    ],
+    "print_edge_reserve_mm": 0.0
+  },
+  "blank_start_gcode_for_cli": false,
+  "edge_margin_mm": 5.0,
+  "exclusion_rectangles": [],
+  "gui_flavour": "orca-2.4",
+  "id": "creality_k1_max_2025_cfs_c",
+  "no_check_for_final_tower_probe": false,
+  "nozzle_diameter": 0.4,
+  "orca_machine": "Creality K1 Max 2025_CFS-C 0.4 nozzle",
+  "printable_area": [
+    0.0,
+    0.0,
+    300.0,
+    300.0
+  ],
+  "printable_height": 300.0,
+  "printer_model": "Creality K1 Max 2025_CFS-C",
+  "printer_name": "Creality K1 Max 2025_CFS-C",
+  "purge_lines": [],
+  "slicer_kind": "orca",
+  "slicer_path": "/opt/slicers/orca/AppRun",
+  "source": {
+    "imported": "2026-12-22",
+    "notes": [
+      "process: 0.20mm Standard @Creality K1 Max 2025_CFS-C 0.4 nozzle",
+      "filament: Generic PLA @System",
+      "purge lines detected: 0",
+      "probe plate: 169 cubes 20x20 mm, final slice and verify_outputs OK",
+      "tower not qualified (single-colour probe)",
+      "no CLI workaround needed",
+      "start G-code calls firmware macros (START_PRINT); purge not visible — 5 mm edge margin"
+    ],
+    "orca_tag": "CrealityPrint@0ca06cbc37a2",
+    "qualified": true,
+    "qualified_on": "2026-12-22"
+  },
+  "tower_line_width_mm": 0.5,
+  "tower_marker_style": "wipe_tower",
+  "vendor": "Creality",
+  "vendor_display": "Creality"
+}

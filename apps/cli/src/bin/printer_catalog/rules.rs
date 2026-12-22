@@ -39,6 +39,9 @@ pub struct PrinterFacts {
     /// The height the probe slice printed the purge at; `annotate` does not slice and leaves
     /// the purge zone at every height (only first-layer kinds meet a soft zone anyway).
     pub purge_z_mm: Option<f64>,
+    /// Explicit, reproducible extra edge band for machines that fail a tight test slice.
+    #[serde(default)]
+    pub reserve_mm: f64,
 }
 
 impl PrinterFacts {
@@ -48,6 +51,7 @@ impl PrinterFacts {
             macros: start_gcode_macros(&start_gcode(machine)),
             scan_first_layer: scan.is_some_and(|text| text.trim() == "1"),
             purge_z_mm: None,
+            reserve_mm: 0.0,
         }
     }
 }
@@ -130,6 +134,13 @@ pub fn derive(profile: &PrinterProfile, vendor: &str, facts: &PrinterFacts) -> D
                 .from_source("start_gcode_macro"),
         );
     }
+    if facts.reserve_mm > 0.0 {
+        keepouts.push(
+            ProfileKeepout::new("catalog_reserve", KeepoutClass::Hard)
+                .with_edge_band(facts.reserve_mm)
+                .from_source("catalog_reserve"),
+        );
+    }
     let bed_rules = ProfileBedRules {
         body_edge_band_mm: gui_flavour.body_edge_band_mm(),
         print_edge_reserve_mm: 0.0,
@@ -189,6 +200,18 @@ mod tests {
         assert_eq!(derived.edge_margin_mm, 0.0);
         rules.validate().unwrap();
         assert!(old_field_mismatches(&written(source, &derived)).is_empty());
+    }
+
+    #[test]
+    fn explicit_reserve_is_a_hard_band_and_sets_the_display_margin() {
+        let printer = profile(vec![], vec![]);
+        let facts = PrinterFacts {
+            reserve_mm: 8.,
+            ..Default::default()
+        };
+        let rules = derive(&printer, "Acme", &facts);
+        assert_eq!(rules.edge_margin_mm, 8.);
+        assert_eq!(rules.bed_rules.keepouts[0].edge_band_mm, Some(8.));
     }
 
     #[test]

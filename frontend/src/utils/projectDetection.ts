@@ -69,6 +69,10 @@ function distinct(values: number[]): number[] {
 
 /** [x0,y0,x1,y1], только если точки — ровно осевой прямоугольник. */
 export function bedRect(points: Point[]): number[] | null {
+  if (points.length === 5 && points[0][0] === points[4][0] && points[0][1] === points[4][1]) {
+    points = points.slice(0, 4);
+  }
+  if (new Set(points.map(([x, y]) => x + ':' + y)).size !== RECTANGLE_CORNERS) return null;
   const xs = distinct(points.map(([x]) => x));
   const ys = distinct(points.map(([, y]) => y));
   return points.length === RECTANGLE_CORNERS && xs.length === 2 && ys.length === 2
@@ -109,7 +113,16 @@ export function matchProfile(printerModel: string, profiles: PrinterProfile[]): 
   return matches.length === 1 ? matches[0].id : null;
 }
 
-export async function detectInBrowser(file: File, profiles: PrinterProfile[]): Promise<DetectProfileResponse> {
+// Only exact vendor names whose beds and exclusion lists match the corresponding
+// Orca presets. For these short names also require the original XY bounds.
+export function vendorName(name: string): string | null {
+  if (/^(Q1 Pro|Q2C?|X-(?:Max [34]|Plus [345]|Smart [35]))$/.test(name)) return 'Qidi ' + name;
+  if (name === 'SPARKX i7') return 'Creality SPARKX i7';
+  const sonic = /^Creality Sonic_(Ender-[35] S1)$/.exec(name);
+  return sonic ? 'Creality ' + sonic[1] + ' Sonic' : null;
+}
+
+export async function detectInBrowser(file: File, profiles: PrinterProfile[], free = false): Promise<DetectProfileResponse> {
   if (isStlName(file.name)) return { profileId: null, printerModel: null, kind: 'stl', projectBed: null };
   let oversizedOverrides = false;
   const entries = unzipSync(new Uint8Array(await file.arrayBuffer()), {
@@ -129,12 +142,23 @@ export async function detectInBrowser(file: File, profiles: PrinterProfile[]): P
     needsProbeServer(settings, entries[OBJECT_SETTINGS] ? strFromU8(entries[OBJECT_SETTINGS]) : '');
   const printerModel =
     typeof settings.printer_model === 'string' && settings.printer_model.trim() ? settings.printer_model.trim() : null;
-  const profileId = printerModel ? matchProfile(printerModel, profiles) : null;
+  let profileId = printerModel ? matchProfile(printerModel, profiles) : null;
+  let alias: string | undefined;
+  if (free && printerModel && !profileId) {
+    const canonical = vendorName(printerModel);
+    const profile = profiles.find((p) => p.name === canonical);
+    const bed = projectBed(settings);
+    if (profile && bed && bed.printableArea.every((v, i) => Math.abs(v - profile.printableArea[i]) < EPSILON)) {
+      profileId = profile.id;
+      alias = printerModel;
+    }
+  }
   return {
     profileId,
     printerModel,
     kind: '3mf',
     projectBed: profileId === null ? projectBed(settings) : null,
+    ...(alias ? { alias } : {}),
     ...(needsSupportProbes ? { needsSupportProbes: true } : {}),
   };
 }

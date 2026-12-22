@@ -190,6 +190,7 @@ fn pack_and_verify(args: &QualifyArgs, draft: &Value, probe: &Path) -> AppResult
     let mut facts: PrinterFacts =
         serde_json::from_value(presets.get("printer_facts").cloned().unwrap_or_default())
             .unwrap_or_default();
+    facts.reserve_mm = draft["source"]["reserve_mm"].as_f64().unwrap_or_default();
     facts.purge_z_mm = strips.iter().map(|strip| strip.z_mm).reduce(f64::max);
     let macro_note = macro_purge_note(&purge, &facts.macros);
     // Before packing: the probe plate must already keep the derived rules and the matching

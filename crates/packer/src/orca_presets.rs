@@ -245,6 +245,14 @@ pub fn parse_points(value: &Value) -> Option<Vec<(f64, f64)>> {
 
 /// `[x0,y0,x1,y1]` when the points are exactly an axis-aligned rectangle; deltas/polygons → None.
 pub fn rect_from_points(points: &[(f64, f64)]) -> Option<[f64; 4]> {
+    // Some presets explicitly close the loop by repeating the first corner.
+    let points = match points {
+        [first, _, _, _, last] if first == last => &points[..4],
+        _ => points,
+    };
+    if points.len() != 4 || points.iter().enumerate().any(|(i, point)| points[..i].contains(point)) {
+        return None;
+    }
     let mut xs: Vec<f64> = points.iter().map(|p| p.0).collect();
     let mut ys: Vec<f64> = points.iter().map(|p| p.1).collect();
     xs.sort_by(f64::total_cmp);
@@ -252,6 +260,34 @@ pub fn rect_from_points(points: &[(f64, f64)]) -> Option<[f64; 4]> {
     ys.sort_by(f64::total_cmp);
     ys.dedup_by(|a, b| (*a - *b).abs() < 1e-6);
     (points.len() == 4 && xs.len() == 2 && ys.len() == 2 && xs[1] > xs[0] && ys[1] > ys[0]).then(|| [xs[0], ys[0], xs[1], ys[1]])
+}
+
+/// Round delta beds are represented by a regular polygon about the origin. Restrict
+/// the rectangular search to a square inside every polygon edge. Never substitute
+/// the bounding box, and preserve the full outline for display and STL export.
+pub fn round_bed_square(points: &[(f64, f64)]) -> Option<[f64; 4]> {
+    if points.len() < 24 {
+        return None;
+    }
+    let radius = points[0].0.hypot(points[0].1);
+    let mut half = radius;
+    let mut winding = 0.0;
+    for (i, &(x, y)) in points.iter().enumerate() {
+        let (u, v) = points[(i + 1) % points.len()];
+        let cross = x * v - y * u;
+        let angle = cross.atan2(x * u + y * v);
+        if !angle.is_finite()
+            || (x.hypot(y) - radius).abs() > 0.01
+            || (angle.abs() - std::f64::consts::TAU / points.len() as f64).abs() > 0.0001
+        {
+            return None;
+        }
+        winding += angle;
+        half = half.min(cross.abs() / ((u - x).abs() + (v - y).abs()));
+    }
+    let half = half.floor();
+    (half > 0.0 && (winding.abs() - std::f64::consts::TAU).abs() < 0.0001)
+        .then_some([-half, -half, half, half])
 }
 
 /// Part of the bed every extruder reaches (`extruder_printable_area`, one point string per
@@ -439,6 +475,14 @@ mod tests {
         assert_eq!(shared_extruder_area([0.0, 0.0, 256.0, 256.0], None), [0.0, 0.0, 256.0, 256.0]);
         let single = serde_json::json!(["0x0,256x0,256x256,0x256"]);
         assert_eq!(shared_extruder_area([0.0, 0.0, 256.0, 256.0], Some(&single)), [0.0, 0.0, 256.0, 256.0]);
+    }
+
+    #[test]
+    fn accepts_explicitly_closed_rectangles_but_not_triangles() {
+        let p = [(0., 0.), (300., 0.), (300., 300.), (0., 300.), (0., 0.)];
+        assert_eq!(rect_from_points(&p), Some([0., 0., 300., 300.]));
+        assert_eq!(rect_from_points(&[p[0], p[1], p[2], p[0]]), None);
+        assert_eq!(rect_from_points(&[p[0], p[1], p[2], p[3], p[1]]), None);
     }
 
     #[test]

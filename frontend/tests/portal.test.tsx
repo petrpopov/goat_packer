@@ -7,8 +7,8 @@ import LandingPage from '../src/pages/portal/LandingPage';
 
 test('the landing showcases both real tool URLs without mounting an upload or the packing engine', () => {
   const html = renderToStaticMarkup(<LandingPage member={false} />);
-  for (const id of ['tools', 'news', 'faq']) expect(html).toContain(`id="${id}"`);
-  for (const path of ['/pack', '/schedule']) expect(html).toContain(`href="${path}"`);
+  for (const id of ['tools', 'printers', 'news', 'faq']) expect(html).toContain(`id="${id}"`);
+  for (const path of ['/pack', '/schedule', '/printers']) expect(html).toContain(`href="${path}"`);
   expect(html).toContain('aria-label="Пример раскладки"');
   expect(html).toContain('<details>');
   expect(html).not.toContain('type="file"');

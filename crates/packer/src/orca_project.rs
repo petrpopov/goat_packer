@@ -66,7 +66,7 @@ impl CliPresets {
             .get("printable_area")
             .and_then(parse_points)
             .as_deref()
-            .and_then(rect_from_points)
+            .and_then(|points| rect_from_points(points).or_else(|| crate::orca_presets::round_bed_square(points)))
             .ok_or_else(|| format!("machine preset {} has no rectangular printable_area", self.machine_name()))?;
         Ok((
             shared_extruder_area(area, self.machine.get("extruder_printable_area")),
@@ -356,7 +356,7 @@ pub fn check_project_settings(settings: &Map<String, Value>, presets: &CliPreset
         )
         .into());
     }
-    let area = |m: &Map<String, Value>| m.get("printable_area").and_then(parse_points).as_deref().and_then(rect_from_points);
+    let area = |m: &Map<String, Value>| m.get("printable_area").and_then(parse_points).as_deref().and_then(|points| rect_from_points(points).or_else(|| crate::orca_presets::round_bed_square(points)));
     match (area(settings), area(&presets.machine)) {
         (Some(got), Some(want)) if got.iter().zip(&want).all(|(a, b)| (a - b).abs() < 1e-6) => Ok(()),
         (got, want) => Err(format!("exported project has printable_area {got:?}, expected {want:?}").into()),

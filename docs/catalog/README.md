@@ -6,6 +6,36 @@
 qualified by slicing in the runner image. Design: `docs/superpowers/specs/2026-11-01-printer-catalog-and-stl-design.md`
 (the "CLI spike" appendix has the verified slicer commands); plan: `docs/superpowers/plans/2026-11-01-printer-catalog-tool.md`.
 
+## Browser catalog
+
+The public [directory](https://goatpacker.top/printers) and Free packer include the 151
+base profiles plus 46 records in `profiles/browser/`. The native worker deliberately uses
+only the base catalog: its pinned slicers need a matching STL template per machine.
+Use `goat-server export-web-catalog` to validate and combine both sets. The landing page
+only bundles counts; the lazy directory contains selected public fields, not slicer presets.
+
+Browser additions come from machine data in
+[OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer/tree/dfc60440986cab7b407261485df24e4a9a746ca5/resources/profiles),
+[Bambu Studio](https://github.com/bambulab/BambuStudio/tree/9d78c04efd9d0bb9354c1b7ee547a291c5d9f50e/resources/profiles/BBL)
+and [Creality Print](https://github.com/CrealityOfficial/CrealityPrint/tree/0ca06cbc37a23d96681dc9641e4c22516590fb18/resources/profiles/Creality).
+Cross-checks: [QIDI Studio](https://github.com/QIDITECH/QIDIStudio/tree/21d47457919212b8af3f97705716c261b97be559/resources/profiles) and
+[Anycubic Slicer Next](https://github.com/ANYCUBIC-3D/AnycubicSlicerNext/tree/6103ed8b511609658d00d0538cc7f0609cdb57da/resources/profiles).
+The legacy `source.orca_tag` field identifies the input repository and revision.
+Vendor-specific alternate names with matching beds do not count as additional profiles.
+The CR-30 belt preset is not a finite plate and is excluded. On a regular round bed,
+the search uses an inscribed square; STL export keeps the original round footprint.
+
+- Extensive production testing: Snapmaker U1, Bambu Lab A2L and P1S only.
+- Each new profile was exercised with a generated STL, WASM packing, 3MF detection and
+  browser scheduling. Of these, 32 also passed a single-colour cube slice and
+  `verify_outputs` with OrcaSlicer 2.5.1 or Bambu Studio 02.09.02.62. This is not a
+  multicolour, tower or hardware qualification.
+- For tight beds use `printer_catalog extract --reserve-mm N` followed by `qualify`.
+  It records the extra hard edge band in the profile. A failed check is not a pass:
+  14 records retain `source.qualified: false`, with explicit warnings in Free.
+  Browser-only geometry uses `annotate` with the source preset tree and conservative
+  margins; a missing purge measurement never means that no purge occurs.
+
 ## When to run
 
 When the pinned OrcaSlicer version changes (`deploy/slicers.env`, `ORCA_VERSION`), or to add vendors.

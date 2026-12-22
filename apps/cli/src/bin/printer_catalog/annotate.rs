@@ -164,7 +164,8 @@ fn with_macro_note(text: &str, names: &[String]) -> Option<String> {
 fn annotated(text: &str, value: &Value, index: &PresetIndex) -> AppResult<String> {
     let field = |key: &str| value.get(key).and_then(Value::as_str).unwrap_or_default();
     let machine = index.resolve(field("vendor"), field("orca_machine"))?;
-    let facts = PrinterFacts::of_machine(&machine);
+    let mut facts = PrinterFacts::of_machine(&machine);
+    facts.reserve_mm = value["source"]["reserve_mm"].as_f64().unwrap_or_default();
     let profile: PrinterProfile = serde_json::from_value(value.clone())?;
     let derived = derive(&profile, field("vendor"), &facts);
     let shape = || "no pretty-printed profile object / source block to edit".to_owned();

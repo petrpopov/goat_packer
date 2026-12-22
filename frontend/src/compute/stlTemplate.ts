@@ -15,6 +15,7 @@ const rectangle = ([x, y, x1, y1]: number[]) => [x + 'x' + y, x1 + 'x' + y, x1 +
 interface CatalogMachine {
   orca_machine?: string;
   printable_height?: number;
+  printable_polygon?: [number, number][];
 }
 export function stlSettings(profile: PrinterProfile, source: CatalogMachine = {}) {
   const u1 = profile.id === 'snapmaker_u1';
@@ -57,7 +58,7 @@ export function stlSettings(profile: PrinterProfile, source: CatalogMachine = {}
     wipe_tower_x: ['0'],
     wipe_tower_y: ['0'],
     printer_model: profile.name,
-    printable_area: rectangle(profile.printableArea),
+    printable_area: source.printable_polygon?.map(([x, y]) => x + 'x' + y) ?? rectangle(profile.printableArea),
     bed_exclude_area: profile.exclusionRectangles.flatMap(rectangle),
     enable_support: '0',
     enable_prime_tower: '0',

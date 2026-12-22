@@ -109,6 +109,7 @@ export function usePrinterSelection({ file, picked, profiles, bed, setBed }: Sel
 
   return {
     upload: detectQuery.upload,
+    alias: detected?.alias,
     needsSupportProbes: detected?.needsSupportProbes === true,
     stl,
     choice,

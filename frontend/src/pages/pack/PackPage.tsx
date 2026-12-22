@@ -125,7 +125,7 @@ export default function PackPage() {
       if (!standalone && computePlace.place !== 'local') return startPackJob(form, flow);
       // Free ships the catalog with the app; the portal serves individual profiles.
       const profile = selection.selectedProfile as PrinterProfile;
-      const packerProfile = await fetchPackerProfile(profile.id, stlSlicer);
+      const packerProfile = await fetchPackerProfile(profile.id, stlSlicer, undefined, selection.alias);
       const jobId = startLocalPack({ execution: computePlace.plan.execution, file: file!, form, profile, params: localParamsView(form), packerProfile });
       return { jobId };
     },

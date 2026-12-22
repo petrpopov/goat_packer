@@ -30,7 +30,7 @@
 }
 
 /* On first visit leave the plate controls above the optional analytics notice. */
-@media (min-width: 861px) and (min-height: 640px) {
+@media (min-width: 931px) and (min-height: 640px) {
   body:has(.consent-panel) .portal-hero { padding-block: 18px 154px; }
   body:has(.consent-panel) .plate-demo { width: min(107%, max(530px, calc(143svh - 470px))); }
 }

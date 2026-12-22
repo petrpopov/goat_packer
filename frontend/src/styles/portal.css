@@ -6,7 +6,7 @@
 .masthead, .portal-actions, .hero-links, .tool-link, .section-heading, .quiet-link, .demo-head, .demo-foot, .join-band { display: flex; align-items: center; }
 .masthead { height: var(--mast); gap: clamp(16px, 3vw, 50px); }
 .masthead .brand, .foot-grid .brand { white-space: nowrap; font-size: 19px; letter-spacing: -.035em; gap: 9px; }
-.masthead nav { display: grid; grid-template-columns: 114px 80px 78px; gap: clamp(6px,1vw,22px); margin-left: auto; text-align:center; }
+.masthead nav { display: grid; grid-template-columns: 114px 92px 80px 78px; gap: clamp(6px,1vw,22px); margin-left: auto; text-align:center; }
 .masthead nav a, .foot-grid nav a { color: var(--muted); text-decoration: none; font-size: 16px; }
 .masthead nav a:hover, .foot-grid nav a:hover { color: var(--accent); }
 .portal-actions { gap: 12px; }
@@ -115,7 +115,7 @@
   .masthead { gap: 14px; }
   .portal-actions { gap: 7px; }
   .portal-entry { width: 166px; font-size: 15px; padding-inline: 8px; }
-  .masthead nav { grid-template-columns: 104px 70px 70px; }
+  .masthead nav { grid-template-columns: 104px 84px 70px 70px; }
   .masthead nav a { font-size:15px; }
   .hero-links { gap: 14px; }
   .portal-primary { font-size: 14px; padding: 0 15px; }
@@ -124,7 +124,7 @@
   .tool-drawing { border: 0; border-bottom: 1px solid var(--border); }
   .tool-drawing .tool-figure { height: 165px; }
 }
-@media (max-width: 860px) {
+@media (max-width: 930px) {
   .portal { --mast: 98px; }
   .masthead { flex-wrap:wrap; gap:0; align-content:center; padding-top:9px; }
   .masthead nav { width:100%; order:3; justify-content:center; gap: 2vw; }
@@ -150,6 +150,7 @@
 }
 @media (max-width: 530px) {
   .portal-wrap { width:calc(100% - 32px); }
+  .masthead nav { grid-template-columns: 102px 80px 63px 67px; gap:1vw; }
   .masthead .brand { font-size:16px; gap:5px; }
   .masthead .portal-entry { width:130px; font-size:12px; padding:0 5px; min-height:33px; }
   .masthead .portal-entry svg { display:none; }
@@ -171,7 +172,9 @@
 }
 @media (max-width: 384px) {
   .masthead .brand svg { display:none; }
-  .masthead nav { grid-template-columns: 108px 75px 74px; }
+  .masthead nav { grid-template-columns: 94px 71px 61px 62px; }
+  .masthead nav { gap:0; }
+  .masthead nav a { font-size:13px; }
   .masthead .brand { font-size:14px; }
   .masthead .portal-entry { width:119px; font-size:11px; }
   .hero-links { gap:10px; }

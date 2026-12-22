@@ -35,6 +35,8 @@ export function pageFor(route: Route) {
   switch (route.name) {
     case 'home':
       return '/';
+    case 'printers':
+      return '/printers';
     case 'cabinet':
       return '/cabinet';
     case 'pack':

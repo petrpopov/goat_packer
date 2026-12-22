@@ -132,6 +132,18 @@ describe('printer detection in the browser', () => {
     expect(matchProfile('Snapmaker U1 (0.4 nozzle)', profiles)).toBe('u1');
     expect(matchProfile('Bambu Lab P1', profiles)).toBeNull();
   });
+  test('browser-only alternate names require an exact catalog model and matching bed', async () => {
+    const profiles = [{ id: 'example', name: 'Qidi X-Plus 5', printableArea: [0, 0, 100, 100] }] as PrinterProfile[];
+    const file = (model: string, width: number) => new File([zipSync({
+      'Metadata/project_settings.config': strToU8(JSON.stringify({
+        printer_model: model, printable_area: ['0x0', width + 'x0', width + 'x100', '0x100', '0x0'],
+      })),
+    })], 'example.3mf');
+    expect((await detectInBrowser(file('X-Plus 5', 100), profiles, true)).alias).toBe('X-Plus 5');
+    expect((await detectInBrowser(file('X-Plus 5', 101), profiles, true)).profileId).toBeNull();
+    expect((await detectInBrowser(file('X-Plus 5', 100), profiles)).profileId).toBeNull();
+    expect((await detectInBrowser(file('X-Plus 5 Pro', 100), profiles, true)).profileId).toBeNull();
+  });
   test('bed from settings like OrcaBed: rectangle, height, exclusion bounding box', () => {
     expect(
       projectBed({
@@ -141,6 +153,8 @@ describe('printer detection in the browser', () => {
       })
     ).toEqual({ printableArea: [0, 0, 256, 256], exclusionRectangles: [[0, 0, 18, 28]], printableHeight: 250 });
     expect(projectBed({ printable_area: '0x0,10x0,5x8' })).toBeNull();
+    expect(projectBed({ printable_area: '0x0,10x0,5x8,0x0' })).toBeNull();
+    expect(projectBed({ printable_area: '0x0,10x0,10x8,0x8,0x0' })?.printableArea).toEqual([0, 0, 10, 8]);
     expect(bedExclusions(['0x0'])).toEqual([]);
   });
   test('an ordinary Hybrid upload, including object overrides, needs the native probe worker', async () => {

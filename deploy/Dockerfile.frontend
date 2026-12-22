@@ -13,7 +13,7 @@ WORKDIR /src
 COPY frontend/package.json frontend/bun.lock ./
 RUN --mount=type=cache,target=/root/.bun/install/cache bun install --frozen-lockfile
 COPY frontend/ ./
-COPY profiles/snapmaker_u1.json profiles/p1s.json profiles/bambu_a2l.json /profiles/
+COPY profiles /profiles/
 COPY LICENSE THIRD_PARTY.md /
 COPY --from=wasm /out/packer.wasm ./public/wasm/packer.wasm
 ENV VITE_SERVER_MODE=true

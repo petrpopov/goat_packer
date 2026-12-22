@@ -3,7 +3,7 @@
 //! `docs/superpowers/specs/2026-11-01-printer-catalog-and-stl-design.md`).
 //!
 //!   printer_catalog extract --orca <checkout>/resources/profiles --tag v2.4.2
-//!     [--vendor Name]... [--profiles profiles/] --out <dir>
+//!     [--vendor Name]... [--reserve-mm N] [--profiles profiles/] --out <dir>
 //!   printer_catalog qualify --draft <id.json> --orca <checkout>/resources/profiles
 //!     --work <dir> [--out profiles/] [--report <file.md>] [--stage export|pack|all]
 //!     [--orca-slicer /opt/slicers/orca/AppRun] [--slicer <path, default: draft slicer_path>]

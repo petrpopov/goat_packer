@@ -1,0 +1,165 @@
+{
+  "bed_rules": {
+    "body_edge_band_mm": 0.0,
+    "keepouts": [
+      {
+        "class": "soft",
+        "frame": "gcode",
+        "id": "purge",
+        "source": "machine_start_gcode",
+        "strips": [
+          [
+            2.0,
+            10.0,
+            2.0,
+            140.0,
+            0.6607917240122761
+          ],
+          [
+            2.3,
+            140.0,
+            2.3,
+            10.0,
+            0.6607917240122761
+          ]
+        ],
+        "z_range_mm": [
+          0.0,
+          0.28
+        ]
+      },
+      {
+        "class": "hard",
+        "edge_band_mm": 8.0,
+        "id": "catalog_reserve",
+        "source": "catalog_reserve"
+      }
+    ],
+    "print_edge_reserve_mm": 0.0
+  },
+  "blank_start_gcode_for_cli": false,
+  "edge_margin_mm": 8.0,
+  "exclusion_rectangles": [],
+  "gui_flavour": "orca-2.4",
+  "id": "creality_ender_2_pro",
+  "no_check_for_final_tower_probe": false,
+  "nozzle_diameter": 0.4,
+  "orca_machine": "Creality Ender-2 Pro 0.4 nozzle",
+  "plate_outline": [
+    [
+      -10.0,
+      -2.0
+    ],
+    [
+      -10.0,
+      177.0
+    ],
+    [
+      -8.9,
+      179.6
+    ],
+    [
+      172.0,
+      180.0
+    ],
+    [
+      174.6,
+      178.9
+    ],
+    [
+      175.0,
+      -2.0
+    ],
+    [
+      173.9,
+      -4.6
+    ],
+    [
+      135.8,
+      -5.2
+    ],
+    [
+      133.5,
+      -6.5
+    ],
+    [
+      125.4,
+      -14.3
+    ],
+    [
+      122.9,
+      -15.0
+    ],
+    [
+      42.1,
+      -15.0
+    ],
+    [
+      39.6,
+      -14.3
+    ],
+    [
+      31.5,
+      -6.5
+    ],
+    [
+      29.2,
+      -5.2
+    ],
+    [
+      -7.0,
+      -5.0
+    ],
+    [
+      -8.9,
+      -4.6
+    ]
+  ],
+  "printable_area": [
+    0.0,
+    0.0,
+    165.0,
+    165.0
+  ],
+  "printable_height": 180.0,
+  "printer_model": "Creality Ender-2 Pro",
+  "printer_name": "Creality Ender-2 Pro",
+  "purge_lines": [
+    [
+      2.0,
+      10.0,
+      2.0,
+      140.0,
+      0.6607917240122761
+    ],
+    [
+      2.3,
+      140.0,
+      2.3,
+      10.0,
+      0.6607917240122761
+    ]
+  ],
+  "slicer_kind": "orca",
+  "slicer_path": "/opt/slicers/orca/AppRun",
+  "source": {
+    "imported": "2026-12-22",
+    "notes": [
+      "process: 0.20mm Standard @Creality Ender-2 Pro 0.4 nozzle",
+      "filament: Generic PLA @System",
+      "purge lines detected: 2",
+      "probe plate: 49 cubes 20x20 mm, final slice and verify_outputs OK",
+      "tower not qualified (single-colour probe)",
+      "no CLI workaround needed",
+      "Qualification fixture: no skirt or brim; slicer default cut retraction."
+    ],
+    "orca_tag": "OrcaSlicer@dfc60440986c",
+    "qualified": true,
+    "qualified_on": "2026-12-22",
+    "reserve_mm": 8.0
+  },
+  "tower_line_width_mm": 0.5,
+  "tower_marker_style": "wipe_tower",
+  "vendor": "Creality",
+  "vendor_display": "Creality"
+}

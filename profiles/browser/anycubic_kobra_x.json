@@ -1,0 +1,150 @@
+{
+  "bed_rules": {
+    "body_edge_band_mm": 0.0,
+    "keepouts": [
+      {
+        "class": "hard",
+        "edge_band_mm": 8.0,
+        "id": "catalog_reserve",
+        "source": "catalog_reserve"
+      }
+    ],
+    "print_edge_reserve_mm": 0.0
+  },
+  "blank_start_gcode_for_cli": false,
+  "edge_margin_mm": 8.0,
+  "exclusion_rectangles": [],
+  "gui_flavour": "orca-2.4",
+  "id": "anycubic_kobra_x",
+  "no_check_for_final_tower_probe": false,
+  "nozzle_diameter": 0.4,
+  "orca_machine": "Anycubic Kobra X 0.4 nozzle",
+  "plate_outline": [
+    [
+      -2.0,
+      8.5
+    ],
+    [
+      -2.0,
+      261.5
+    ],
+    [
+      -1.6,
+      263.7
+    ],
+    [
+      0.3,
+      266.5
+    ],
+    [
+      4.5,
+      268.0
+    ],
+    [
+      70.5,
+      268.0
+    ],
+    [
+      74.0,
+      264.6
+    ],
+    [
+      75.4,
+      264.3
+    ],
+    [
+      79.5,
+      268.0
+    ],
+    [
+      180.5,
+      268.0
+    ],
+    [
+      184.0,
+      264.6
+    ],
+    [
+      185.4,
+      264.3
+    ],
+    [
+      189.5,
+      268.0
+    ],
+    [
+      255.5,
+      268.0
+    ],
+    [
+      258.8,
+      267.1
+    ],
+    [
+      260.5,
+      265.7
+    ],
+    [
+      262.0,
+      261.5
+    ],
+    [
+      262.0,
+      -5.5
+    ],
+    [
+      261.0,
+      -7.5
+    ],
+    [
+      147.4,
+      -8.0
+    ],
+    [
+      145.3,
+      -7.1
+    ],
+    [
+      135.5,
+      1.9
+    ],
+    [
+      4.5,
+      2.0
+    ],
+    [
+      0.3,
+      3.5
+    ],
+    [
+      -1.6,
+      6.3
+    ]
+  ],
+  "printable_area": [
+    0.0,
+    0.0,
+    260.0,
+    260.0
+  ],
+  "printable_height": 260.0,
+  "printer_model": "Anycubic Kobra X",
+  "printer_name": "Anycubic Kobra X",
+  "purge_lines": [],
+  "slicer_kind": "orca",
+  "slicer_path": "/opt/slicers/orca/AppRun",
+  "source": {
+    "imported": "2026-12-22",
+    "orca_tag": "OrcaSlicer@dfc60440986c",
+    "qualified": false,
+    "reserve_mm": 8.0,
+    "notes": [
+      "Browser packing only. No successful full slicer qualification. Check the slice before printing.",
+      "Purge position unknown; check the start sequence."
+    ]
+  },
+  "tower_line_width_mm": 0.5,
+  "tower_marker_style": "wipe_tower",
+  "vendor": "Anycubic",
+  "vendor_display": "Anycubic"
+}

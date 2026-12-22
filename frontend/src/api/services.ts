@@ -12,7 +12,7 @@ import {
 import { deleteLocalJob } from '../compute/localStore';
 import type { ServerCompute } from '../compute/estimate';
 import { isStlName } from '../utils/printers';
-import { detectInBrowser } from '../utils/projectDetection';
+import { detectInBrowser, vendorName } from '../utils/projectDetection';
 import { randomId } from '../utils/randomId';
 import { ApiError, api, serverApi, serverMode, standalone, type UploadProgress } from './http';
 import type {
@@ -54,7 +54,7 @@ export async function detectProfile(
   signal?: AbortSignal,
   onProgress?: UploadProgress
 ): Promise<DetectProfileResponse> {
-  if (standalone || serverMode) return detectInBrowser(file, profiles);
+  if (standalone || serverMode) return detectInBrowser(file, profiles, standalone);
   // Локально STL определять нечего (принтер выбирает пользователь): без лишней отправки файла.
   if (isStlName(file.name)) return { profileId: null, printerModel: null, kind: 'stl', projectBed: null };
   const form = new FormData();
@@ -234,13 +234,17 @@ export async function fetchCompute(
 export async function fetchPackerProfile(
   profileId: string,
   slicer: string | null,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  alias?: string
 ): Promise<Uint8Array> {
   if (standalone) {
     // 3MF uses its native profile; slicer selection only applies to STL.
     const { packer } = await freeCatalog();
     if (slicer || !Object.hasOwn(packer, profileId)) throw new Error(tr('Не удалось получить профиль принтера для расчёта'));
-    return new TextEncoder().encode(JSON.stringify(packer[profileId]));
+    const profile = packer[profileId] as { printer_name: string };
+    if (alias && vendorName(alias) !== profile.printer_name) throw new Error(tr('Не найден профиль принтера в файле'));
+    // Keep the slicer's actual model name. Do not edit the project or mutate the shared catalog.
+    return new TextEncoder().encode(JSON.stringify(alias ? { ...profile, printer_name: alias } : profile));
   }
   const query = new URLSearchParams({ slicer: slicer ?? '' });
   const response = await fetch(`/api/v2/profiles/${encodeURIComponent(profileId)}/packer-profile?${query}`, {

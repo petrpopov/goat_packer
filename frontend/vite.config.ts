@@ -1,3 +1,4 @@
+import { printerDirectory } from './directory';
 import react from '@vitejs/plugin-react';
 import { licenseFiles } from './licenses';
 import { fileURLToPath, URL } from 'node:url';
@@ -26,13 +27,14 @@ const isolationHeaders = {
 };
 
 export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, process.cwd(), ['VITE_SERVER_MODE', 'GOAT_API_TARGET']);
+  const env = loadEnv(mode, process.cwd(), ['VITE_SERVER_MODE', 'VITE_STANDALONE', 'GOAT_API_TARGET']);
   const portal = env.VITE_SERVER_MODE !== 'false';
   // The DB-free API has no /api/v2/auth endpoints. Do not send portal logins to it.
   const target = env.GOAT_API_TARGET ?? (portal ? 'http://127.0.0.1:19191' : 'http://127.0.0.1:19190');
   return {
     plugins: [react(), licenseFiles()],
     define: {
+      ...printerDirectory(env.VITE_STANDALONE === 'true'),
       __GOAT_BUILD__: JSON.stringify(build),
       'import.meta.env.VITE_SERVER_MODE': JSON.stringify(String(portal)),
     },
