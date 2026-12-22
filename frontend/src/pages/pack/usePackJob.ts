@@ -1,8 +1,7 @@
-import { useMemo } from 'react';
 import { packProgress } from '@/utils/progress';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ApiError } from '@/api/http';
-import { deleteJob } from '@/api/services';
+import { cancelJob } from '@/api/services';
 import type { JobArtifact, PackJobInfo } from '@/api/types';
 import { useJobView } from '@/hooks/useJob';
 import { pushToast } from '@/store/useToastStore';
@@ -17,10 +16,7 @@ export function usePackJob(jobId: string | null) {
   const { query, job, gone, active } = useJobView(jobId);
   const input = useQuery(jobInputOptions(jobId, job?.kind === 'pack' ? job.originalName : undefined));
 
-  const stage = useMemo(
-    () => job?.stage && packProgress(job.stage, job.params?.autoOrient === true),
-    [job?.stage, job?.params?.autoOrient]
-  );
+  const stage = job?.stage && packProgress(job.stage, job.params?.autoOrient === true);
   const result: PackJobInfo | null = job?.pack ?? null;
   const deliverables: JobArtifact[] = job?.artifacts ?? [];
   /** Сколько объектов получилось; null — итога ещё нет. */
@@ -34,7 +30,7 @@ export function usePackJob(jobId: string | null) {
   const countPreliminary = resultCount == null && objectCount != null;
 
   const cancelMutation = useMutation({
-    mutationFn: (id: string) => deleteJob(id),
+    mutationFn: (id: string) => cancelJob(id),
     onSuccess: () => navigate('/pack'),
     onError: (error) => {
       if (error instanceof ApiError && error.status === 404) navigate('/pack');

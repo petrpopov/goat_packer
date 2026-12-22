@@ -1,5 +1,8 @@
+import ProjectLinks from '@/components/ProjectLinks';
+import LanguageSwitch from '@/components/LanguageSwitch';
+import { tr } from '@/i18n';
 import type { ReactNode } from 'react';
-import { serverMode } from '@/api/http';
+import { serverMode, standalone } from '@/api/http';
 import AccountMenu from '@/components/AccountMenu';
 import BrandMark from '@/components/BrandMark';
 import Icon, { type IconName } from '@/components/Icon';
@@ -16,13 +19,13 @@ interface NavItem {
 }
 
 const WORK_ITEMS: NavItem[] = [
-  { path: '/cabinet', label: 'Кабинет', icon: 'user', match: ['cabinet'] },
+  { path: '/cabinet', get label() { return tr('Кабинет'); }, icon: 'user', match: ['cabinet'] },
   // Открытая задача (/pack/<id>) — пункт «Мои задачи»: «Упаковка» всегда начинает новую.
-  { path: '/pack', label: 'Упаковка', icon: 'cube', match: ['pack'] },
-  { path: '/schedule', label: 'Расписание', icon: 'calendar', match: ['schedule'] },
+  { path: '/pack', get label() { return tr('Упаковка'); }, icon: 'cube', match: ['pack'] },
+  { path: '/schedule', get label() { return tr('Расписание'); }, icon: 'calendar', match: ['schedule'] },
 ];
-const JOBS_ITEM: NavItem = { path: '/jobs', label: 'Мои задачи', icon: 'list', match: ['jobs', 'job'] };
-const ADMIN_ITEM: NavItem = { path: '/admin', label: 'Администрирование', icon: 'shield', match: ['admin'] };
+const JOBS_ITEM: NavItem = { path: '/jobs', get label() { return tr('Мои задачи'); }, icon: 'list', match: ['jobs', 'job'] };
+const ADMIN_ITEM: NavItem = { path: '/admin', get label() { return tr('Администрирование'); }, icon: 'shield', match: ['admin'] };
 
 export default function Shell({ user, children }: { user?: Session; children: ReactNode }) {
   const route = useUiStore((s) => s.route);
@@ -58,7 +61,7 @@ export default function Shell({ user, children }: { user?: Session; children: Re
         aria-current={active ? 'page' : undefined}
       >
         <Icon name={item.icon} />
-        <span className="nav-label">{item.label}</span>
+        <span className="nav-label">{item.label}{standalone && item.path === '/schedule' && ' · Server'}</span>
       </a>
     );
   };
@@ -71,22 +74,24 @@ export default function Shell({ user, children }: { user?: Session; children: Re
           className="icon-btn"
           onClick={toggleRail}
           aria-pressed={rail}
-          aria-label={rail ? 'Развернуть меню' : 'Свернуть меню'}
-          data-tip={rail ? 'Развернуть меню' : 'Свернуть меню'}
+          aria-label={rail ? tr('Развернуть меню') : tr('Свернуть меню')}
+          data-tip={rail ? tr('Развернуть меню') : tr('Свернуть меню')}
         >
           <Icon name="sidebar" />
         </button>
         <a className="brand" href="/" onClick={onLink}>
           <BrandMark />
-          Goat Packer
+          Goat Packer{standalone && <small className="free-label">Free</small>}
         </a>
         <div className="topbar-spacer" />
+        <ProjectLinks />
+        <LanguageSwitch />
         <button
           type="button"
           className="icon-btn"
           onClick={toggleTheme}
-          aria-label="Переключить тему"
-          data-tip={theme === 'dark' ? 'Светлая тема' : 'Тёмная тема'}
+          aria-label={tr('Переключить тему')}
+          data-tip={theme === 'dark' ? tr('Светлая тема') : tr('Тёмная тема')}
           data-tip-align="end"
         >
           <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
@@ -94,9 +99,9 @@ export default function Shell({ user, children }: { user?: Session; children: Re
         {user && <AccountMenu user={user} />}
       </header>
       <div className="app-body">
-        <nav className="sidebar" aria-label="Разделы">
+        <nav className="sidebar" aria-label={tr('Разделы')}>
           {WORK_ITEMS.map(navLink)}
-          {serverMode && navLink(JOBS_ITEM)}
+          {(standalone || serverMode) && navLink(JOBS_ITEM)}
           {user?.role === 'ADMIN' && (
             <>
               <div className="nav-sep" />
@@ -106,7 +111,7 @@ export default function Shell({ user, children }: { user?: Session; children: Re
           <div
             className="build-tag"
             data-tip-pos="right"
-            data-tip={`Версия ${__GOAT_BUILD__.version}, коммит ${__GOAT_BUILD__.commit || 'неизвестен'}`}
+            data-tip={tr('Версия {0}, коммит {1}', __GOAT_BUILD__.version, __GOAT_BUILD__.commit || tr('неизвестен'))}
           >
             {__GOAT_BUILD__.version}
             {__GOAT_BUILD__.commit && <span> · {__GOAT_BUILD__.commit}</span>}

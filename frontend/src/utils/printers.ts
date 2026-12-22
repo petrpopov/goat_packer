@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 /**
  * Каталог принтеров для выбора в PrinterPicker: группировка по производителю и поиск.
  * Чистые функции — без React, покрыты tests/printers.test.ts.
@@ -101,7 +102,7 @@ export function customPrinterProfile(bed: CustomBed, projectBed?: ProjectBed | n
   const printableArea = fromProject ? [...area] : [0, 0, bed.width, bed.depth];
   return {
     id: 'custom',
-    name: 'Свой принтер',
+    name: tr('Свой принтер'),
     vendor: 'Custom',
     slicerKind: 'orca',
     bedWidthMm: printableArea[2] - printableArea[0],
@@ -129,7 +130,7 @@ export function customBedFromProject(projectBed: ProjectBed): CustomBedInput {
 
 /** Объявление для экранного диктора при поиске: «Найдено 1 принтер / 3 принтера / 5 принтеров». */
 export function foundPrintersMessage(count: number): string {
-  return `Найдено ${count} ${pluralRu(count, ['принтер', 'принтера', 'принтеров'])}`;
+  return tr('Найдено {0} {1}', count, pluralRu(count, [tr('принтер'), tr('принтера'), tr('принтеров')]));
 }
 
 /** STL — по имени файла (так же решает бэкенд). */

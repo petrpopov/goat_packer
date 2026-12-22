@@ -1,6 +1,8 @@
+import SubmissionNotice from '@/components/SubmissionNotice';
+import { useJobSubmission } from '@/hooks/useJobSubmission';
+import { tr } from '@/i18n';
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { useMutation } from '@tanstack/react-query';
 import { startScheduleJob } from '@/api/services';
 import AmsCorrectionFields from '@/components/AmsCorrectionFields';
 import Field from '@/components/Field';
@@ -14,7 +16,6 @@ import { useProfiles } from '@/hooks/useProfiles';
 import { pushToast } from '@/store/useToastStore';
 import { useUiStore } from '@/store/useUiStore';
 import { buildTimeFields, clockSeconds, inRange, LIMITS, validTimeWindow } from '@/utils/forms';
-import { apiErrorMessage } from '@/utils/jobs';
 import ScheduleSummary from './ScheduleSummary';
 
 type SourceKind = 'pack' | 'file';
@@ -58,14 +59,13 @@ export default function SchedulePage() {
   const { query: jobQuery, job, active: jobActive } = useJobView(jobId);
   const timesValid = validTimeWindow(clocks.dayStart, clocks.nightStart, clocks.horizonEnd);
 
-  const startMutation = useMutation({
-    mutationFn: startScheduleJob,
-    onSuccess: (response) => {
+  const startMutation = useJobSubmission(
+    startScheduleJob,
+    (response) => {
       setJobId(response.jobId);
-      pushToast('Задача расписания запущена', 'success');
+      pushToast(tr('Задача расписания запущена'), 'success');
     },
-    onError: (error) => pushToast(apiErrorMessage(error, 'Не удалось выполнить запрос'), 'error'),
-  });
+  );
   const busy = jobActive || startMutation.isPending;
 
   const sourceReady = source === 'pack' ? packHandoff !== null : file !== null;
@@ -99,7 +99,7 @@ export default function SchedulePage() {
   const clockField = (key: keyof typeof DEFAULT_CLOCKS, label: string, hint?: string) => {
     const valid = clockSeconds(clocks[key]) !== null;
     return (
-      <Field label={label} error={!valid} hint={valid ? hint : 'Формат ЧЧ:ММ'}>
+      <Field label={label} error={!valid} hint={valid ? hint : tr('Формат ЧЧ:ММ')}>
         <input
           className="input mono"
           type="text"
@@ -131,21 +131,21 @@ export default function SchedulePage() {
           {/* Источник — выбор из двух, а не действие: сегменты, чтобы главной кнопкой на экране осталась «Построить».
               Без результата упаковки выбирать не из чего — переключателя нет. */}
           {packHandoff && (
-            <div className="seg" role="group" aria-label="Источник">
+            <div className="seg" role="group" aria-label={tr('Источник')}>
               <button type="button" aria-pressed={source === 'pack'} disabled={busy} onClick={() => setSource('pack')}>
-                Из упаковки
+                {tr('Из упаковки')}
               </button>
               <button type="button" aria-pressed={source === 'file'} disabled={busy} onClick={() => setSource('file')}>
-                Файл .3mf
+                {tr('Файл .3mf')}
               </button>
             </div>
           )}
 
           {source === 'pack' && packHandoff ? (
             <p className="source-note">
-              Результат упаковки: job <span className="mono">{packHandoff.packJobId}</span>
+              {tr('Результат упаковки: job')} <span className="mono">{packHandoff.packJobId}</span>
               <button type="button" className="btn-ghost" disabled={busy} onClick={() => setSource('file')}>
-                Заменить файлом
+                {tr('Заменить файлом')}
               </button>
             </p>
           ) : (
@@ -154,29 +154,29 @@ export default function SchedulePage() {
 
           {source === 'file' && detection.isError && <div className="error-block">{detection.error.message}</div>}
           {source === 'file' && file && detection.isSuccess && !profileId && (
-            <div className="error-block">Не найден профиль принтера в файле</div>
+            <div className="error-block">{tr('Не найден профиль принтера в файле')}</div>
           )}
           {!timesValid && (
-            <div className="error-block">Часы 0–47; начало дня должно быть раньше ночи, а ночь — раньше горизонта.</div>
+            <div className="error-block">{tr('Часы 0–47; начало дня должно быть раньше ночи, а ночь — раньше горизонта.')}</div>
           )}
           {/* Колонка формы узкая: поля идут одной колонкой. */}
           <div className="stack">
-            <Field label="Профиль принтера">
+            <Field label={tr('Профиль принтера')}>
               <select className="input" value={profileId} disabled>
-                <option value="">{profilesLoading ? 'Загрузка…' : '— выберите профиль —'}</option>
+                <option value="">{profilesLoading ? tr('Загрузка…') : tr('— выберите профиль —')}</option>
                 {profiles.map((profile) => (
                   <option key={profile.id} value={profile.id}>
-                    {profile.name} · {profile.bedWidthMm}×{profile.bedDepthMm} мм
+                    {profile.name} · {profile.bedWidthMm}×{profile.bedDepthMm} {tr('мм')}
                   </option>
                 ))}
               </select>
             </Field>
-            {clockField('dayStart', 'Начало дня')}
-            {clockField('nightStart', 'Начало ночи')}
-            {clockField('horizonEnd', 'Горизонт', 'часы могут быть >24 — это следующий день')}
-            {minutesField('Смена партий, мин', turnaroundMin, setTurnaroundMin)}
-            {minutesField('Подготовка, мин', prepMin, setPrepMin)}
-            <p className="field-hint">Время и расход для всех размеров партии рассчитываются по модели, без нарезки.</p>
+            {clockField('dayStart', tr('Начало дня'))}
+            {clockField('nightStart', tr('Начало ночи'))}
+            {clockField('horizonEnd', tr('Горизонт'), tr('часы могут быть >24 — это следующий день'))}
+            {minutesField(tr('Смена партий, мин'), turnaroundMin, setTurnaroundMin)}
+            {minutesField(tr('Подготовка, мин'), prepMin, setPrepMin)}
+            <p className="field-hint">{tr('Время и расход для всех размеров партии рассчитываются по модели, без нарезки.')}</p>
             <AmsCorrectionFields
               available={ams.available}
               on={ams.on}
@@ -192,14 +192,15 @@ export default function SchedulePage() {
       <section className="main-col">
         <div className="action-bar">
           <div className="title">
-            <h1>Расписание на сутки</h1>
-            <p>{selectedProfile ? selectedProfile.name : 'Принтер определится по проекту'}</p>
+            <h1>{tr('Расписание на сутки')}</h1>
+            <p>{selectedProfile ? selectedProfile.name : tr('Принтер определится по проекту')}</p>
           </div>
           <button type="submit" form={FORM_ID} className="btn btn-primary btn-lg" disabled={!canSubmit}>
             {startMutation.isPending ? <span className="spinner" aria-hidden="true" /> : null}
-            Построить
+            {tr('Построить')}
           </button>
         </div>
+        <SubmissionNotice pending={startMutation.pending} />
         <JobCard
           jobId={jobId}
           onDismiss={() => setJobId(null)}

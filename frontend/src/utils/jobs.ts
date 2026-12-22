@@ -1,5 +1,6 @@
 /** Статусы задач и разбор их ошибок — общие для упаковки, расписания, калибровки и истории. */
 
+import { serverText } from '@/i18n';
 import { ApiError } from '../api/http';
 import type { JobStatus } from '../api/types';
 import { type PrinterLike, vendorOf } from './printers';
@@ -30,8 +31,8 @@ export const ERROR_DETAILS_SEPARATOR = '\n— детали —\n';
 export function splitJobError(error: string): { headline: string; details: string | null } {
   const at = error.indexOf(ERROR_DETAILS_SEPARATOR);
   return at < 0
-    ? { headline: error, details: null }
-    : { headline: error.slice(0, at), details: error.slice(at + ERROR_DETAILS_SEPARATOR.length) };
+    ? { headline: serverText(error), details: null }
+    : { headline: serverText(error.slice(0, at)), details: error.slice(at + ERROR_DETAILS_SEPARATOR.length) };
 }
 
 /** Сообщение сервера (на русском) или запасной текст: сетевые ошибки браузера пользователю не показываем. */

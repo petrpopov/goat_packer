@@ -1,0 +1,14 @@
+www.goatpacker.top {
+    redir https://goatpacker.top{uri} permanent
+}
+goatpacker.top {
+    encode gzip zstd
+    header {
+        -Server
+        Strict-Transport-Security max-age=2592000
+    }
+    reverse_proxy 127.0.0.1:18080
+    handle_errors {
+        respond "Goat Packer is being deployed. Please check back soon." 503
+    }
+}

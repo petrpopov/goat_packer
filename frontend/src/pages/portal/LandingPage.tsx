@@ -1,12 +1,13 @@
+import { locale, tr } from '@/i18n';
 import { useEffect } from 'react';
-import { serverMode } from '@/api/http';
+import { serverMode, standalone } from '@/api/http';
 import Icon from '@/components/Icon';
 import PlateDemo from './PlateDemo';
 import ToolFigure from './ToolFigure';
 import { EntryLink, PortalLink } from './PortalFrame';
-import { news, questions, tools } from './content';
+import { news, questions, tools, freeQuestions } from './content';
 
-const dateFormat = new Intl.DateTimeFormat('ru', {
+const dateFormat = () => new Intl.DateTimeFormat(locale(), {
   day: '2-digit',
   month: '2-digit',
   year: 'numeric',
@@ -22,20 +23,20 @@ export default function LandingPage({ member }: { member: boolean }) {
         <div className="hero-type">
           <p className="folio">
             <i />
-            Серийная FDM-печать
+            {tr('Серийная FDM-печать')}
           </p>
           <h1>
-            Одна модель.
+            {tr('Одна модель.')}
             <br />
-            Целый стол<span>.</span>
+            {tr('Целый стол')}<span>.</span>
           </h1>
           <p className="hero-intro">
-            Goat Packer расставит копии детали на столе принтера и рассчитает, когда запускать следующую партию.
+            {standalone ? tr('Откройте один 3MF и получите готовую раскладку. Free работает на вашем компьютере, без регистрации и отправки модели на сервер.') : tr('Goat Packer расставит копии детали на столе принтера и рассчитает, когда запускать следующую партию.')}
           </p>
           <div className="hero-links">
             <EntryLink member={member} />
             <PortalLink href="/#tools" className="quiet-link">
-              Об инструментах
+              {tr('Об инструментах')}
             </PortalLink>
           </div>
         </div>
@@ -43,8 +44,8 @@ export default function LandingPage({ member }: { member: boolean }) {
       </section>
       <section id="tools" className="portal-section">
         <div className="section-heading">
-          <h2>Инструменты</h2>
-          <span className="sheet-label">3MF / STL</span>
+          <h2>{tr('Инструменты')}</h2>
+          <span className="sheet-label">{standalone ? 'Free · 3MF' : '3MF / STL'}</span>
         </div>
         <div className="tool-pair">
           {tools.map((t) => (
@@ -55,9 +56,9 @@ export default function LandingPage({ member }: { member: boolean }) {
               </div>
               <div className="tool-description">
                 <h3>{t.title}</h3>
-                <p>{t.text}</p>
+                <p>{standalone && t.id === 'pack' ? tr('Многопоточный расчёт в браузере учитывает контур детали, поддержки и границы стола. Скачайте 3MF и проверьте его в слайсере.') : t.text}</p>
                 <PortalLink href={`/${t.id}`} className="tool-link">
-                  {t.action}
+                  {standalone && t.id === 'schedule' ? tr('Нужен сервер · Подробнее') : t.action}
                   <Icon name="arrow-right" />
                 </PortalLink>
               </div>
@@ -67,14 +68,17 @@ export default function LandingPage({ member }: { member: boolean }) {
       </section>
       <section id="news" className="portal-section editorial">
         <div className="editorial-title">
-          <p className="folio">Журнал изменений</p>
-          <h2>Новости</h2>
+          <p className="folio">{tr('Журнал изменений')}</p>
+          <h2>{tr('Новости')}</h2>
         </div>
         <div className="news-list">
-          {news.map((n) => (
+          {(standalone ? [
+            { date: '2026-12-22', title: 'Goat Packer Free', text: tr('Начните с примера для Snapmaker U1 или выберите свой 3MF.') },
+            ...news.slice(0, 2),
+          ] : news).map((n) => (
             <article key={n.date}>
               <time className="mono" dateTime={n.date}>
-                {dateFormat.format(new Date(n.date))}
+                {dateFormat().format(new Date(n.date))}
               </time>
               <div>
                 <h3>{n.title}</h3>
@@ -86,11 +90,11 @@ export default function LandingPage({ member }: { member: boolean }) {
       </section>
       <section id="faq" className="portal-section editorial">
         <div className="editorial-title">
-          <p className="folio">Справка</p>
-          <h2>Частые вопросы</h2>
+          <p className="folio">{tr('Справка')}</p>
+          <h2>{tr('Частые вопросы')}</h2>
         </div>
         <div className="faq-list">
-          {questions.map(([q, a]) => (
+          {(standalone ? freeQuestions() : questions()).map(([q, a]) => (
             <details key={q}>
               <summary>
                 {q}
@@ -103,11 +107,11 @@ export default function LandingPage({ member }: { member: boolean }) {
       </section>
       <aside className="join-band">
         <div>
-          <h2>{member || !serverMode ? 'Открыть рабочий стол' : 'Соберите первый стол'}</h2>
+          <h2>{member || !serverMode ? tr('Открыть рабочий стол') : tr('Соберите первый стол')}</h2>
           <p>
-            {member || !serverMode
-              ? 'Выберите файл для новой партии или перейдите к расписанию.'
-              : 'Для начала хватит модели и аккаунта. Подписка не нужна.'}
+            {standalone ? tr('Начните с примера для Snapmaker U1 или выберите свой 3MF.') : member || !serverMode
+              ? tr('Выберите файл для новой партии или перейдите к расписанию.')
+              : tr('Для начала хватит модели и аккаунта. Подписка не нужна.')}
           </p>
         </div>
         <EntryLink member={member} />

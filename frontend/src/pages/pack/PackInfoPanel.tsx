@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 import type { JobStage, JobStatusResponse } from '@/api/types';
 import JobError from '@/components/JobError';
 import JobFiles from '@/components/JobFiles';
@@ -23,9 +24,9 @@ export default function PackInfoPanel({
 }) {
   const active = isActiveStatus(job.status);
   return (
-    <ScenePopover title={`Задача #${jobId.slice(0, 8)}`} onClose={onClose}>
+    <ScenePopover title={tr('Задача #{0}', jobId.slice(0, 8))} onClose={onClose}>
       {job.status === 'RETRY_WAIT' || job.status === 'LOST' ? (
-        <p className="hint info-note">{job.phaseMessage ?? 'Задача запущена заново'}: этапы начнутся сначала.</p>
+        <p className="hint info-note">{job.phaseMessage ?? tr('Задача запущена заново')}{tr(': этапы начнутся сначала.')}</p>
       ) : null}
       {pack.stage ? (
         <StageList
@@ -38,12 +39,12 @@ export default function PackInfoPanel({
           layoutPreliminary={pack.countPreliminary}
         />
       ) : (
-        <p className="hint">{active ? 'Этапы появятся, когда задача начнётся.' : 'Этапов нет.'}</p>
+        <p className="hint">{active ? tr('Этапы появятся, когда задача начнётся.') : tr('Этапов нет.')}</p>
       )}
       {job.status === 'FAILED' && job.error ? <JobError error={job.error} /> : null}
       {!active ? (
         <>
-          <div className="group-title">Файлы</div>
+          <div className="group-title">{tr('Файлы')}</div>
           <JobFiles artifacts={job.artifacts} expiresAt={job.expiresAt} />
         </>
       ) : null}
@@ -91,7 +92,7 @@ function StageList({
             {row.note ? <span className="stage-sub">{row.note}</span> : null}
           </span>
           {index === lastLayoutRow && layoutObjects != null ? (
-            <span className="stage-note" title={layoutPreliminary ? PRELIMINARY_HINT : undefined}>
+            <span className="stage-note" title={layoutPreliminary ? tr(PRELIMINARY_HINT) : undefined}>
               {layoutPreliminary ? '≈ ' : ''}
               {objectsText(layoutObjects)}
             </span>

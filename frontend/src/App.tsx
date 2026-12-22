@@ -1,3 +1,5 @@
+import { useStore } from 'zustand';
+import { language, tr } from '@/i18n';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { serverApi, serverMode } from '@/api/http';
 import ToastHost from '@/components/ToastHost';
@@ -22,7 +24,7 @@ function Notice({ text, retry }: { text: string; retry?: () => void }) {
       <p>{text}</p>
       {retry && (
         <button className="btn" onClick={retry}>
-          Повторить
+          {tr('Повторить')}
         </button>
       )}
     </section>
@@ -47,14 +49,14 @@ function SharedJob({ id, token }: { id: string; token: string }) {
   }, [id, token, attempt, navigate]);
   return failed ? (
     <Notice
-      text="Не удалось открыть задачу по этой ссылке. Попросите владельца прислать новую."
+      text={tr('Не удалось открыть задачу по этой ссылке. Попросите владельца прислать новую.')}
       retry={() => {
         setFailed(false);
         setAttempt((a) => a + 1);
       }}
     />
   ) : (
-    <Notice text="Открываем задачу…" />
+    <Notice text={tr('Открываем задачу…')} />
   );
 }
 function Application() {
@@ -83,9 +85,9 @@ function Application() {
   if (route.name === 'notfound')
     return frame(
       <section className="portal-notice">
-        <h1>Страница не найдена</h1>
+        <h1>{tr('Страница не найдена')}</h1>
         <PortalLink className="link" href="/">
-          На главную
+          {tr('На главную')}
         </PortalLink>
       </section>
     );
@@ -96,17 +98,28 @@ function Application() {
   }
   if (serverMode) {
     if (session.isError) return frame(<Notice text={session.error.message} retry={() => void session.refetch()} />);
-    if (session.isPending) return frame(<Notice text="Проверяем вход…" />);
+    if (session.isPending) return frame(<Notice text={tr('Проверяем вход…')} />);
     if (!user) return <Redirect to={loginLink('signin', location.pathname + location.search + location.hash)} />;
     if (id && access) return frame(<SharedJob key={id} id={id} token={access} />);
   }
   return (
-    <Suspense fallback={<Notice text="Открываем кабинет…" />}>
+    <Suspense fallback={<Notice text={tr('Открываем кабинет…')} />}>
       <Workspace user={user} />
     </Suspense>
   );
 }
 export default function App() {
+  // Re-render the active workspace without remounting forms or interrupting local jobs.
+  const current = useStore(language);
+  useEffect(() => {
+    document.documentElement.lang = current;
+    document.title = current === 'en'
+      ? 'Goat Packer — plate packing and print scheduling'
+      : 'Goat Packer — упаковка стола и расписание печати';
+    document.querySelector('meta[name="description"]')?.setAttribute('content', current === 'en'
+      ? 'Pack your FDM build plate and schedule print batches. Run in the browser or on the server.'
+      : 'Разложите копии модели по столу FDM-принтера и составьте расписание печати. Расчёт в браузере или на сервере.');
+  }, [current]);
   return (
     <>
       <Application />

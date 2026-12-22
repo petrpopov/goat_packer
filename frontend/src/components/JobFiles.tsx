@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 import type { JobArtifact } from '@/api/types';
 import { describeArtifact, isPlateFile, startDownload, visibleArtifacts } from '@/utils/artifacts';
 import { formatBytes, formatShortDateTime } from '@/utils/format';
@@ -33,9 +34,9 @@ export default function JobFiles({
           ))}
         </div>
       ) : (
-        <p className="hint">Файлов нет.</p>
+        <p className="hint">{tr('Файлов нет.')}</p>
       )}
-      {expiresAt ? <p className="hint">Файлы хранятся до {formatShortDateTime(expiresAt)}.</p> : null}
+      {expiresAt ? <p className="hint">{tr('Файлы хранятся до')} {formatShortDateTime(expiresAt)}.</p> : null}
     </>
   );
 }

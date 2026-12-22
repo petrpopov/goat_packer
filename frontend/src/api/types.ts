@@ -313,6 +313,7 @@ export interface PageOf<T> {
 
 /** Исходник, загруженный в профиль (RECEIVING — ещё принимается). */
 export interface UploadedFile {
+  queuePosition?: number;
   fileId: string;
   originalName: string;
   sizeBytes: number;

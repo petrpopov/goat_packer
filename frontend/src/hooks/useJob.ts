@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 import { useQuery } from '@tanstack/react-query';
 import { ApiError } from '@/api/http';
 import { getJob } from '@/api/services';
@@ -11,7 +12,7 @@ export function useJob(jobId: string | null) {
     queryKey: ['job', jobId],
     enabled: jobId !== null,
     queryFn: ({ signal }) => {
-      if (!jobId) throw new Error('Идентификатор задачи не задан');
+      if (!jobId) throw new Error(tr('Идентификатор задачи не задан'));
       // Момент получения — точка отсчёта для локального таймера этапа между опросами
       // (часы клиента и сервера не сравниваются).
       return getJob(jobId, signal).then((job) => ({ ...job, receivedAtMs: Date.now() }));

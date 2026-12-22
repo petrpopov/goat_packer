@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 import { inRange, LIMITS, rangeHint } from '@/utils/forms';
 import Field from './Field';
 import NumberInput from './NumberInput';
@@ -35,22 +36,22 @@ export default function AmsCorrectionFields({
             onChange={(event) => onToggle(event.target.checked)}
             disabled={!available || disabled}
           />
-          Учитывать реальную смену прутка
+          {tr('Учитывать реальную смену прутка')}
         </label>
         <span className="field-hint">
           {/* Про окно — только в упаковке (там коррекция работает лишь внутри окна печати). */}
           {available
             ? onCalibrate
-              ? 'слайсер занижает время смены AMS — окно считается точнее'
-              : 'слайсер занижает время смены AMS — учесть реальное'
-            : 'для этого принтера коррекция не нужна'}
+              ? tr('слайсер занижает время смены AMS — окно считается точнее')
+              : tr('слайсер занижает время смены AMS — учесть реальное')
+            : tr('для этого принтера коррекция не нужна')}
         </span>
       </div>
       {on && (
         <Field
-          label="Смена прутка, с"
+          label={tr('Смена прутка, с')}
           error={invalid}
-          hint={invalid ? rangeHint(LIMITS.changeSeconds, 'с') : 'пусто — значение профиля'}
+          hint={invalid ? rangeHint(LIMITS.changeSeconds, tr('с')) : tr('пусто — значение профиля')}
         >
           <NumberInput
             min={LIMITS.changeSeconds.min}
@@ -63,7 +64,7 @@ export default function AmsCorrectionFields({
       )}
       {on && onCalibrate && (
         <button type="button" className="link link-start" onClick={onCalibrate}>
-          Откалибровать…
+          {tr('Откалибровать…')}
         </button>
       )}
     </>

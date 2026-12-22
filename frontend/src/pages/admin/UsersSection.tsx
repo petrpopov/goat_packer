@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ADMIN_QUERY_KEYS, ADMIN_REASON_LENGTH, listUsers, resetUserPassword, setUserBlocked } from '@/api/server';
@@ -32,11 +33,11 @@ export default function UsersSection() {
 
   return (
     <section className="card">
-      <h2>Пользователи и гости</h2>
+      <h2>{tr('Пользователи и гости')}</h2>
       {users.isError && <div className="error-block">{users.error.message}</div>}
       <div className="form-grid">
         <label className="field">
-          Тип
+          {tr('Тип')}
           <select
             className="input"
             value={kind}
@@ -45,13 +46,13 @@ export default function UsersSection() {
               setPage(0);
             }}
           >
-            <option value="">Все</option>
-            <option value="USER">Аккаунты</option>
-            <option value="GUEST">Гости</option>
+            <option value="">{tr('Все')}</option>
+            <option value="USER">{tr('Аккаунты')}</option>
+            <option value="GUEST">{tr('Гости')}</option>
           </select>
         </label>
         <label className="field">
-          Имя или ID
+          {tr('Имя или ID')}
           <input
             className="input"
             value={query}
@@ -67,18 +68,18 @@ export default function UsersSection() {
         <table className="table">
           <thead>
             <tr>
-              <th>Имя / ID</th>
-              <th>Тип</th>
-              <th>Доступ</th>
-              <th>Хранилище</th>
-              <th>Действия</th>
+              <th>{tr('Имя / ID')}</th>
+              <th>{tr('Тип')}</th>
+              <th>{tr('Доступ')}</th>
+              <th>{tr('Хранилище')}</th>
+              <th>{tr('Действия')}</th>
             </tr>
           </thead>
           <tbody>
             {users.data?.items.map((u) => (
               <tr key={u.id}>
                 <td>
-                  {u.login ?? 'Гость'}
+                  {u.login ?? tr('Гость')}
                   <br />
                   <small className="mono">{u.id}</small>
                 </td>
@@ -86,8 +87,8 @@ export default function UsersSection() {
                   {u.kind} / {u.role}
                 </td>
                 <td>
-                  {u.blocked ? 'Заблокирован' : 'Разрешён'}
-                  {u.resetRequired && ' · нужен сброс'}
+                  {u.blocked ? tr('Заблокирован') : tr('Разрешён')}
+                  {u.resetRequired && tr(' · нужен сброс')}
                   <br />
                   {u.blockReason}
                 </td>
@@ -98,11 +99,11 @@ export default function UsersSection() {
                   {u.role !== 'ADMIN' && (
                     <>
                       <button className="btn" onClick={() => choose(u, 'block')}>
-                        {u.blocked ? 'Разблокировать' : 'Заблокировать'}
+                        {u.blocked ? tr('Разблокировать') : tr('Заблокировать')}
                       </button>
                       {u.kind === 'USER' && (
                         <button className="btn" onClick={() => choose(u, 'reset')}>
-                          Сбросить пароль
+                          {tr('Сбросить пароль')}
                         </button>
                       )}
                     </>
@@ -118,11 +119,10 @@ export default function UsersSection() {
         total={total}
         pageSize={ADMIN_USERS_PAGE_SIZE}
         onChange={setPage}
-        label={`${page + 1} · всего ${total}`}
+        label={tr('{0} · всего {1}', page + 1, total)}
       />
       <p>
-        Блокировка гостя действует на его идентификатор. Очистку cookies и новый IP она не предотвращает — дополнительно
-        работают глобальные квоты.
+        {tr('Блокировка гостя действует на его идентификатор. Очистку cookies и новый IP она не предотвращает — дополнительно работают глобальные квоты.')}
       </p>
       {target && (
         <UserActionForm
@@ -138,11 +138,11 @@ export default function UsersSection() {
       )}
       {resetToken && (
         <div className="panel stack">
-          <strong>Одноразовый токен на 15 минут. Передайте пользователю безопасным способом.</strong>
+          <strong>{tr('Одноразовый токен на 15 минут. Передайте пользователю безопасным способом.')}</strong>
           <input className="input mono" readOnly value={resetToken} />
-          <p>Старые сессии отозваны. Пользователь задаёт новый пароль в разделе «Аккаунт → Сброс пароля».</p>
+          <p>{tr('Старые сессии отозваны. Пользователь задаёт новый пароль в разделе «Аккаунт → Сброс пароля».')}</p>
           <button className="btn" onClick={() => setResetToken('')}>
-            Скрыть токен
+            {tr('Скрыть токен')}
           </button>
         </div>
       )}
@@ -173,10 +173,10 @@ function UserActionForm({
   });
   const question =
     action === 'reset'
-      ? 'Сбросить пароль и отозвать все сессии'
+      ? tr('Сбросить пароль и отозвать все сессии')
       : user.blocked
-        ? 'Разрешить доступ'
-        : 'Заблокировать доступ и отменить активные задачи';
+        ? tr('Разрешить доступ')
+        : tr('Заблокировать доступ и отменить активные задачи');
   return (
     <form
       className="panel stack"
@@ -189,7 +189,7 @@ function UserActionForm({
         {question}: {user.login ?? user.id}?
       </strong>
       <input
-        aria-label="Причина действия"
+        aria-label={tr('Причина действия')}
         className="input"
         required
         minLength={ADMIN_REASON_LENGTH.min}
@@ -199,10 +199,10 @@ function UserActionForm({
       />
       <div className="form-actions">
         <button className="btn btn-primary" disabled={mutation.isPending}>
-          Подтвердить
+          {tr('Подтвердить')}
         </button>
         <button type="button" className="btn" onClick={onCancel}>
-          Отмена
+          {tr('Отмена')}
         </button>
       </div>
     </form>

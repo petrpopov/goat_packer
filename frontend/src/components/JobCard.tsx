@@ -1,7 +1,9 @@
+import { calibrationGuide } from '@/i18n/calibration';
+import { serverText, tr } from '@/i18n';
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { ApiError, serverMode } from '@/api/http';
-import { deleteJob } from '@/api/services';
+import { cancelJob } from '@/api/services';
 import type { CalibrationInfo, JobStatusResponse, PackJobInfo } from '@/api/types';
 import { pushToast } from '@/store/useToastStore';
 import { formatDateTime, formatHoursMinutes, formatWaitMinutes, packTimeLines } from '@/utils/format';
@@ -25,17 +27,17 @@ interface JobCardProps {
 
 function pollErrorMessage(pollError: unknown): string {
   if (pollError instanceof Error && pollError.message) {
-    return `Не удалось получить статус задачи: ${pollError.message}`;
+    return tr('Не удалось получить статус задачи: {0}', pollError.message);
   }
-  return 'Не удалось получить статус задачи';
+  return tr('Не удалось получить статус задачи');
 }
 
 /** Карточка задачи расписания/калибровки/истории: статус, очередь, прогресс, ошибка, итог и файлы. */
 export default function JobCard({ jobId, job, pollError, successContent, onDismiss }: JobCardProps) {
   const cancel = useMutation({
     mutationFn: () => {
-      if (!jobId) throw new Error('Задача не выбрана');
-      return deleteJob(jobId);
+      if (!jobId) throw new Error(tr('Задача не выбрана'));
+      return cancelJob(jobId);
     },
     onSuccess: onDismiss,
     onError: (error) => {
@@ -45,17 +47,17 @@ export default function JobCard({ jobId, job, pollError, successContent, onDismi
   });
   const cancelButton = (
     <button type="button" className="btn" disabled={cancel.isPending} onClick={() => cancel.mutate()}>
-      Отменить задачу
+      {tr('Отменить задачу')}
     </button>
   );
   if (isJobGone(pollError)) {
     return (
       <section className="card">
         <div className="error-block">
-          Задача больше недоступна: сервер перезапущен, задача удалена или истёк срок хранения.
+          {tr('Задача больше недоступна: сервер перезапущен, задача удалена или истёк срок хранения.')}
         </div>
         <button type="button" className="btn" onClick={onDismiss}>
-          Закрыть
+          {tr('Закрыть')}
         </button>
       </section>
     );
@@ -69,7 +71,7 @@ export default function JobCard({ jobId, job, pollError, successContent, onDismi
     );
   }
 
-  if (!job) return jobId ? <section className="card">Получаю статус задачи… {cancelButton}</section> : null;
+  if (!job) return jobId ? <section className="card">{tr('Получаю статус задачи…')} {cancelButton}</section> : null;
 
   const active = isActiveStatus(job.status);
   const progress = job.kind === 'schedule' && job.stage?.planned?.includes('scheduling') ? stripStage(job.stage) : null;
@@ -79,30 +81,30 @@ export default function JobCard({ jobId, job, pollError, successContent, onDismi
     <section className="card job-card">
       <header className="job-card-header">
         <h2 className="job-card-title">
-          Задача · <span className="mono">{job.jobId}</span>
+          {tr('Задача ·')} <span className="mono">{job.jobId}</span>
         </h2>
         <StatusPill status={job.status} />
       </header>
 
       {serverMode && job.status === 'QUEUED' && (
         <p>
-          Место в очереди: {job.queuePosition ?? '—'}.{' '}
+          {tr('Место в очереди:')} {job.queuePosition ?? '—'}.{' '}
           {job.estimatedWaitFromSeconds != null && job.estimatedWaitToSeconds != null
-            ? `Ожидание примерно ${formatWaitMinutes(job.estimatedWaitFromSeconds, job.estimatedWaitToSeconds)} мин. `
+            ? tr('Ожидание примерно {0} мин. ', formatWaitMinutes(job.estimatedWaitFromSeconds, job.estimatedWaitToSeconds))
             : ''}
-          {job.estimateReason ?? 'Время ожидания уточняется.'}
+          {job.estimateReason ? serverText(job.estimateReason) : tr('Время ожидания уточняется.')}
         </p>
       )}
-      {serverMode && job.expiresAt && <p className="hint">Файлы доступны до {formatDateTime(job.expiresAt)}</p>}
+      {serverMode && job.expiresAt && <p className="hint">{tr('Файлы доступны до')} {formatDateTime(job.expiresAt)}</p>}
       {active && job.canManage !== false && cancelButton}
       {active ? (
         <ProgressBar
           percent={job.progressPercent}
-          message={progress ? `Этап ${progress.step} из ${progress.steps}: ${progress.label}` : job.phaseMessage && !looksLikeJson(job.phaseMessage) ? job.phaseMessage : undefined}
+          message={progress ? tr('Этап {0} из {1}: {2}', progress.step, progress.steps, progress.label) : job.phaseMessage && !looksLikeJson(job.phaseMessage) ? serverText(job.phaseMessage) : undefined}
         />
       ) : null}
 
-      {failed ? <JobError error={job.error || 'Задача завершилась с ошибкой'} collapsible /> : null}
+      {failed ? <JobError error={job.error || tr('Задача завершилась с ошибкой')} collapsible /> : null}
       {active && pollError ? <div className="error-block">{pollErrorMessage(pollError)}</div> : null}
 
       {failed && <ArtifactList artifacts={job.artifacts} />}
@@ -131,7 +133,7 @@ function PackSummary({ pack }: { pack: PackJobInfo }) {
         </div>
       ) : null}
       {pack.supportsDetected ? (
-        <p className="time-summary">обнаружены поддержки: поворот моделей заблокирован</p>
+        <p className="time-summary">{tr('обнаружены поддержки: поворот моделей заблокирован')}</p>
       ) : null}
     </>
   );
@@ -141,12 +143,12 @@ function CalibrationSummary({ calibration }: { calibration: CalibrationInfo }) {
   return (
     <div className="stack-sm">
       <p className="time-summary">
-        {calibration.source === 'model' ? 'Прогноз без нарезки' : 'Оценка слайсера'}: A — {formatHoursMinutes(calibration.estimateASeconds)}, B —{' '}
-        {formatHoursMinutes(calibration.estimateBSeconds)}; {calibration.changesSliced == null ? 'задано смен в B' : 'смен в B'}: {calibration.changesSliced ?? calibration.changesExpected}
+        {calibration.source === 'model' ? tr('Прогноз без нарезки') : tr('Оценка слайсера')}: A — {formatHoursMinutes(calibration.estimateASeconds)}, B —{' '}
+        {formatHoursMinutes(calibration.estimateBSeconds)}; {calibration.changesSliced == null ? tr('задано смен в B') : tr('смен в B')}: {calibration.changesSliced ?? calibration.changesExpected}
       </p>
       <details className="params" open>
-        <summary className="params-summary">Инструкция</summary>
-        <MarkdownView source={calibration.instructions} />
+        <summary className="params-summary">{tr('Инструкция')}</summary>
+        <MarkdownView source={calibrationGuide(calibration)} />
       </details>
     </div>
   );

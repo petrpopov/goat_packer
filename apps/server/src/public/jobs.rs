@@ -123,7 +123,11 @@ async fn create(
     maintenance::space(&s, &mut tx, &a, reserved).await?;
     let queued:i64=sqlx::query_scalar("select count(*) from queue_jobs where status in ('QUEUED','LOST','RETRY_WAIT','RUNNING','FINALIZING')").fetch_one(&mut *tx).await?;
     if queued >= s.cfg.max_queue {
-        return Err(Error::quota("Очередь заполнена"));
+        return Err(Error(
+            axum::http::StatusCode::TOO_MANY_REQUESTS,
+            "QUEUE_BUSY",
+            "Очередь заполнена".into(),
+        ));
     }
     let seconds = s.cfg.timeout.as_secs() as i64;
     let day: chrono::NaiveDate = sqlx::query_scalar("select current_date")
@@ -274,6 +278,15 @@ async fn list(State(s): State<S>, a: Actor, Query(q): Query<Filter>) -> Result<D
     Ok(Json(json!({"items":v,"total":total})))
 }
 async fn remove(State(s): State<S>, a: Actor, Path(id): Path<String>) -> Result<Data> {
+    stop_or_delete(&s, a, id, true).await
+}
+
+async fn cancel(State(s): State<S>, a: Actor, Path(id): Path<String>) -> Result<Data> {
+    stop_or_delete(&s, a, id, false).await
+}
+
+// A stale Cancel click must never delete a result that just finished.
+async fn stop_or_delete(s: &S, a: Actor, id: String, delete_finished: bool) -> Result<Data> {
     let mut tx = s.locked().await?;
     let status: String =
         sqlx::query_scalar("select status from queue_jobs where id=$1 and owner_id=$2 for update")
@@ -291,7 +304,8 @@ async fn remove(State(s): State<S>, a: Actor, Path(id): Path<String>) -> Result<
                 .execute(&mut *tx)
                 .await?;
         }
-        _ => maintenance::delete_job(&mut tx, &id).await?,
+        _ if delete_finished => maintenance::delete_job(&mut tx, &id).await?,
+        _ => {}
     };
     tx.commit().await?;
     Ok(Json(json!({})))
@@ -406,6 +420,7 @@ pub(super) fn routes() -> Router<S> {
         .route("/access", post(grant))
         .route("/jobs", post(create).get(list))
         .route("/jobs/{id}", get(get_job).delete(remove))
+        .route("/jobs/{id}/cancel", post(cancel))
         .route("/jobs/{id}/share", post(share))
         .route("/jobs/{id}/input/download", post(source_link))
         .route("/jobs/{id}/input/file", get(source_file))

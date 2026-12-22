@@ -1,6 +1,7 @@
+import { tr } from '@/i18n';
 import { useCallback, useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { serverMode } from '@/api/http';
+import { serverMode, standalone } from '@/api/http';
 import { fetchCompute } from '@/api/services';
 import type { PackPrecision } from '@/api/types';
 import { cachedBenchmark, measureBenchmark } from '@/compute/benchmark';
@@ -35,10 +36,10 @@ function storedPlace(): ComputePlace | null {
 
 /** Почему этот запуск нельзя посчитать в браузере; null — можно. */
 function localBlocker(input: PlaceInput, capabilityReason: string | null): string | null {
-  if (input.needsSupportProbes) return 'для измерения поддержек Tree Hybrid нужна пробная нарезка на сервере';
+  if (input.needsSupportProbes) return tr('для измерения поддержек Tree Hybrid нужна пробная нарезка на сервере');
   if (capabilityReason) return capabilityReason;
-  if (input.stl) return 'STL пока превращается в проект только на сервере';
-  if (input.custom) return 'свой стол пока считается только на сервере';
+  if (input.stl) return tr('STL пока превращается в проект только на сервере');
+  if (input.custom) return tr('свой стол пока считается только на сервере');
   return null;
 }
 
@@ -46,14 +47,15 @@ function localBlocker(input: PlaceInput, capabilityReason: string | null): strin
 export function useComputePlace(input: PlaceInput) {
   const [capability, setCapability] = useState<Capability | null>(null);
   useEffect(() => {
-    if (serverMode && input.ready && !input.needsSupportProbes && capability === null) setCapability(localCapability());
+    if ((standalone || serverMode) && input.ready && !input.needsSupportProbes && capability === null)
+      setCapability(localCapability());
   }, [input.ready, input.needsSupportProbes, capability]);
   const blocker = localBlocker(input, capability && !capability.ok ? capability.reason : null);
-  const checking = serverMode && capability === null;
+  const checking = (standalone || serverMode) && !input.needsSupportProbes && capability === null;
   const [remeasure, setRemeasure] = useState(0);
   const benchmark = useQuery({
     queryKey: ['local-benchmark', remeasure],
-    enabled: capability?.ok === true && input.ready && blocker === null,
+    enabled: !standalone && capability?.ok === true && input.ready && blocker === null,
     queryFn: ({ signal }) => (remeasure === 0 ? cachedBenchmark() : null) ?? measureBenchmark(signal),
     staleTime: Infinity,
     retry: false,
@@ -67,24 +69,26 @@ export function useComputePlace(input: PlaceInput) {
   });
   const localSeconds = blocker === null ? (benchmark.data?.seconds ?? null) : null;
   const estimate = placeEstimate(server.data ?? null, localSeconds, input.precision);
-  const [chosen, setChosen] = useState<ComputePlace | null>(storedPlace);
+  const [chosen, setChosen] = useState<ComputePlace | null>(standalone ? null : storedPlace);
   const choose = useCallback((next: ComputePlace) => {
+    if (standalone) return;
     localStorage.setItem(PLACE_KEY, next);
     setChosen(next);
   }, []);
-  const localReady = blocker === null && localSeconds !== null;
-  const place: ComputePlace = !localReady ? 'server' : (chosen ?? estimate.recommended);
+  const localReady = blocker === null && (standalone ? input.ready && capability?.ok === true : localSeconds !== null);
+  const place: ComputePlace = standalone ? 'local' : !localReady ? 'server' : (chosen ?? estimate.recommended);
 
   return {
-    /** Блок показывается только на сервере: в локальном режиме «сервер» и есть этот компьютер. */
-    shown: serverMode,
+    /** Only the local native API has no choice of compute location. */
+    shown: standalone || serverMode,
+    localReady,
     place,
     choose,
     blocker,
     measuring: blocker === null && (benchmark.isFetching || (checking && input.ready)),
     /** Модель ещё не выбрана или разбирается: о компьютере пока сказать нечего. */
     waiting: !input.ready,
-    measureFailed: benchmark.isError,
+    measureFailed: !standalone && benchmark.isError,
     benchmark: benchmark.data ?? null,
     server: server.data ?? null,
     estimate,

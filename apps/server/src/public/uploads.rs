@@ -8,6 +8,8 @@ use axum::{
 use chrono::{DateTime, Utc};
 #[derive(sqlx::FromRow)]
 pub(super) struct Upload {
+    #[sqlx(default)]
+    queue_position: Option<i64>,
     pub id: String,
     pub original_name: String,
     pub expected_bytes: i64,
@@ -25,6 +27,9 @@ impl Upload {
     fn dto(&self) -> Value {
         let mut v = self.info();
         v.as_object_mut().unwrap().extend(json!({"fileId":self.id,"originalName":self.original_name,"sizeBytes":self.expected_bytes,"state":self.state,"expiresAt":self.expires_at}).as_object().unwrap().clone());
+        if let Some(position) = self.queue_position {
+            v["queuePosition"] = json!(position);
+        }
         v
     }
 }
@@ -34,6 +39,90 @@ struct Intent {
     name: String,
     size_bytes: i64,
 }
+// Allow for the incoming body plus a copy during assembly and per-upload
+// overhead (archive inspection, request buffers). This is an admission estimate.
+pub(crate) fn upload_cost(bytes: i64) -> i64 {
+    2 * bytes + (16 << 20)
+}
+
+#[derive(sqlx::FromRow)]
+struct Ticket {
+    id: String,
+    owner_id: String,
+    expected_bytes: i64,
+    state: String,
+}
+
+// Simulate granting the oldest eligible tickets first. An owner with a transfer
+// in flight cannot block other owners. An older large file cannot be starved
+// by small files that happen to poll faster.
+fn eligible(queue: &[Ticket], target: &str, mut budget: i64, mut room: i64) -> bool {
+    let mut busy = std::collections::HashSet::new();
+    for row in queue.iter().filter(|row| row.state != "WAITING") {
+        busy.insert(&row.owner_id);
+        budget -= upload_cost(row.expected_bytes);
+        room -= 1;
+    }
+    for row in queue.iter().filter(|row| row.state == "WAITING") {
+        if !busy.insert(&row.owner_id) {
+            continue;
+        }
+        let cost = upload_cost(row.expected_bytes);
+        if cost > budget || room <= 0 {
+            return false;
+        }
+        if row.id == target {
+            return true;
+        }
+        budget -= cost;
+        room -= 1;
+    }
+    false
+}
+
+// Both admission paths hold the platform row lock only for this short
+// transaction. Waiting browsers retain the file locally, not in an HTTP body.
+async fn admit_upload(s: &S, tx: &mut Tx<'_>, mut file: Upload) -> Result<Data> {
+    if file.state != "WAITING" {
+        return Ok(Json(file.dto()));
+    }
+    let queue: Vec<Ticket> = sqlx::query_as(
+        "select id,owner_id,expected_bytes,state from uploads
+         where state in ('WAITING','UPLOADING','RECEIVING') and expires_at>now()
+         order by created_at,id",
+    )
+    .fetch_all(&mut **tx)
+    .await?;
+    let jobs: i64 = sqlx::query_scalar(
+        "select count(*) from queue_jobs where status in ('QUEUED','LOST','RETRY_WAIT','RUNNING','FINALIZING')",
+    ).fetch_one(&mut **tx).await?;
+    let position = queue
+        .iter()
+        .filter(|r| r.state == "WAITING")
+        .position(|r| r.id == file.id)
+        .ok_or_else(Error::missing)?
+        + 1;
+    let granted = eligible(
+        &queue,
+        &file.id,
+        s.cfg.upload_budget,
+        s.cfg.max_queue - jobs,
+    );
+    file = sqlx::query_as(
+        "update uploads set state=$2, expires_at=now()+interval '2 minutes'
+         where id=$1 and state='WAITING' returning *",
+    )
+    .bind(&file.id)
+    .bind(if granted { "UPLOADING" } else { "WAITING" })
+    .fetch_one(&mut **tx)
+    .await?;
+    let mut result = file.dto();
+    if !granted {
+        result["queuePosition"] = json!(position);
+    }
+    Ok(Json(result))
+}
+
 async fn reserve(State(s): State<S>, a: Actor, Json(v): Json<Intent>) -> Result<Data> {
     let name = catalog::filename(&v.name)?;
     if !(1..=s.cfg.max_upload).contains(&v.size_bytes) {
@@ -41,21 +130,10 @@ async fn reserve(State(s): State<S>, a: Actor, Json(v): Json<Intent>) -> Result<
     }
     let mut tx = s.locked().await?;
     s.admit(&mut tx).await?;
-    let (total, own): (i64, i64) = sqlx::query_as(
-        "select count(*),count(*) filter(where owner_id=$1)
-         from uploads where state in ('UPLOADING','RECEIVING')
-         and expires_at>now()",
-    )
-    .bind(&a.id)
-    .fetch_one(&mut *tx)
-    .await?;
-    if total >= 2 || own > 0 {
-        return Err(Error::quota("Все места загрузки заняты"));
-    }
     maintenance::space(&s, &mut tx, &a, v.size_bytes).await?;
-    let f: Upload = sqlx::query_as(
+    let file: Upload = sqlx::query_as(
         "insert into uploads(id,owner_id,original_name,expected_bytes,state,created_at,expires_at)
-         values($1,$2,$3,$4,'UPLOADING',now(),now()+interval '5 minutes')
+         values($1,$2,$3,$4,'WAITING',clock_timestamp(),now()+interval '2 minutes')
          returning *",
     )
     .bind(crate::id())
@@ -64,9 +142,27 @@ async fn reserve(State(s): State<S>, a: Actor, Json(v): Json<Intent>) -> Result<
     .bind(v.size_bytes)
     .fetch_one(&mut *tx)
     .await?;
+    let result = admit_upload(&s, &mut tx, file).await?;
     tx.commit().await?;
-    Ok(Json(f.dto()))
+    Ok(result)
 }
+
+async fn claim(State(s): State<S>, a: Actor, Path(id): Path<String>) -> Result<Data> {
+    let mut tx = s.locked().await?;
+    s.admit(&mut tx).await?;
+    let file: Upload = sqlx::query_as(
+        "select * from uploads where id=$1 and owner_id=$2 and expires_at>now()
+         and state in ('WAITING','UPLOADING')",
+    )
+    .bind(id)
+    .bind(&a.id)
+    .fetch_one(&mut *tx)
+    .await?;
+    let result = admit_upload(&s, &mut tx, file).await?;
+    tx.commit().await?;
+    Ok(result)
+}
+
 async fn content(
     State(s): State<S>,
     a: Actor,
@@ -84,7 +180,7 @@ async fn content(
     let key = format!("inputs/{id}");
     let mut tx = s.locked().await?;
     let f: Upload = sqlx::query_as(
-        "update uploads set state='RECEIVING' where id=$1
+        "update uploads set state='RECEIVING',expires_at=now()+interval '6 minutes' where id=$1
          and owner_id=$2 and state='UPLOADING' and expires_at>now()
          and expected_bytes=$3 returning *",
     )
@@ -157,8 +253,18 @@ async fn receive(s: &S, id: &str, key: &str, len: i64, name: String, req: Reques
     Ok(Json(row.dto()))
 }
 async fn list(State(s): State<S>, a: Actor) -> Result<Data> {
-    let rows:Vec<Upload>=sqlx::query_as("select * from uploads where owner_id=$1 and (expires_at is null or expires_at>now()) order by
-         created_at desc limit 100").bind(a.id).fetch_all(&s.db).await?;
+    let rows: Vec<Upload> = sqlx::query_as(
+        "with waiting as (
+            select id, row_number() over (order by created_at,id) as queue_position
+            from uploads where state='WAITING' and expires_at>now()
+         )
+         select u.*, w.queue_position from uploads u left join waiting w using(id)
+         where u.owner_id=$1 and (u.expires_at is null or u.expires_at>now())
+         order by (u.state='WAITING') desc, u.created_at desc limit 100",
+    )
+    .bind(a.id)
+    .fetch_all(&s.db)
+    .await?;
     Ok(Json(json!(
         rows.iter().map(Upload::dto).collect::<Vec<_>>()
     )))
@@ -176,6 +282,76 @@ async fn remove(State(s): State<S>, a: Actor, Path(id): Path<String>) -> Result<
     tx.commit().await?;
     Ok(Json(json!({})))
 }
+// Unlike DELETE, never remove a completed file if the list was stale.
+async fn cancel_wait(State(s): State<S>, a: Actor, Path(id): Path<String>) -> Result<Data> {
+    let mut tx = s.locked().await?;
+    let result = sqlx::query(
+        "delete from uploads where id=$1 and owner_id=$2 and state in ('WAITING','UPLOADING')",
+    )
+    .bind(id)
+    .bind(a.id)
+    .execute(&mut *tx)
+    .await?;
+    if result.rows_affected() == 0 {
+        return Err(Error::missing());
+    }
+    tx.commit().await?;
+    Ok(Json(json!({})))
+}
+
+async fn get_upload(State(s): State<S>, a: Actor, Path(id): Path<String>) -> Result<Data> {
+    let row: Upload = sqlx::query_as(
+        "select * from uploads where owner_id=$1 and id=$2 and (expires_at is null or expires_at>now())",
+    ).bind(a.id).bind(id).fetch_one(&s.db).await?;
+    Ok(Json(row.dto()))
+}
+
 pub(super) fn routes() -> Router<S> {
-    Router::new().route("/uploads",get(list).post(reserve)).route("/uploads/{id}/content",axum::routing::put(content)).route("/uploads/{id}",get(|State(s):State<S>,a:Actor,Path(id):Path<String>|async move{let row:Upload=sqlx::query_as("select * from uploads where owner_id=$1 and id=$2 and (expires_at is null or expires_at>now())").bind(a.id).bind(id).fetch_one(&s.db).await?;Ok::<_,Error>(Json(row.dto()))}).delete(remove))
+    Router::new()
+        .route("/uploads", get(list).post(reserve))
+        .route("/uploads/{id}/cancel", axum::routing::post(cancel_wait))
+        .route("/uploads/{id}/claim", axum::routing::post(claim))
+        .route("/uploads/{id}/content", axum::routing::put(content))
+        .route("/uploads/{id}", get(get_upload).delete(remove))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn ticket(name: &str, owner: &str, size: i64, state: &str) -> Ticket {
+        Ticket {
+            id: name.into(),
+            owner_id: owner.into(),
+            expected_bytes: size << 20,
+            state: state.into(),
+        }
+    }
+
+    #[test]
+    fn small_uploads_share_space_and_large_ones_wait_in_order() {
+        let q = [
+            ticket("1", "a", 50, "RECEIVING"),
+            ticket("2", "b", 50, "UPLOADING"),
+            ticket("3", "c", 1, "WAITING"),
+            ticket("4", "d", 50, "WAITING"),
+            ticket("5", "e", 1, "WAITING"),
+        ];
+        assert!(eligible(&q, "3", 256 << 20, 20));
+        assert!(!eligible(&q, "4", 256 << 20, 20));
+        assert!(!eligible(&q, "5", 256 << 20, 20));
+        assert!(eligible(&q[1..], "4", 256 << 20, 20));
+        assert!(!eligible(&q, "3", 256 << 20, 2));
+    }
+
+    #[test]
+    fn one_owner_cannot_monopolize_uploads() {
+        let q = [
+            ticket("1", "a", 10, "UPLOADING"),
+            ticket("2", "a", 10, "WAITING"),
+            ticket("3", "b", 10, "WAITING"),
+        ];
+        assert!(!eligible(&q, "2", 256 << 20, 20));
+        assert!(eligible(&q, "3", 256 << 20, 20));
+        assert!(eligible(&q[1..], "2", 256 << 20, 20));
+    }
 }

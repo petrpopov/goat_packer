@@ -22,6 +22,7 @@ export type IconName =
   | 'shield'
   | 'logout'
   | 'user'
+  | 'code'
   | 'file'
   | 'gauge'
   | 'copy'

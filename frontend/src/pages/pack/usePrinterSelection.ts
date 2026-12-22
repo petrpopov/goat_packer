@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 import { useEffect, useMemo } from 'react';
 import type { PrinterProfile } from '@/api/types';
 import { CUSTOM_PRINTER } from '@/components/PrinterPicker';
@@ -87,22 +88,22 @@ export function usePrinterSelection({ file, picked, profiles, bed, setBed }: Sel
             ? 'unknown'
             : 'ok';
   const detectionError = detectQuery.isError
-    ? errorMessage(detectQuery.error, 'Не удалось проверить файл')
+    ? errorMessage(detectQuery.error, tr('Не удалось проверить файл'))
     : detection === 'unknown'
-      ? NO_PRINTER_MODEL
+      ? tr(NO_PRINTER_MODEL)
       : null;
   const detecting3mf = file !== null && !stl && detection === 'detecting';
 
   const pickerHint = detecting3mf
-    ? 'Определяю принтер по файлу…'
+    ? tr('Определяю принтер по файлу…')
     : unknown3mf
       ? projectBed
-        ? 'Принтер не в каталоге — размеры взяты из проекта'
-        : `Принтер${detected?.printerModel ? ` «${detected.printerModel}»` : ''} не в каталоге — укажите размеры стола`
+        ? tr('Принтер не в каталоге — размеры взяты из проекта')
+        : tr('Принтер{0} не в каталоге — укажите размеры стола', detected?.printerModel ? ` «${detected.printerModel}»` : '')
       : stl
-        ? 'STL: выберите принтер — проект соберём на сервере'
+        ? tr('STL: выберите принтер — проект соберём на сервере')
         : file === null
-          ? 'можно выбрать заранее — стол появится справа'
+          ? tr('можно выбрать заранее — стол появится справа')
           : undefined;
 
   return {

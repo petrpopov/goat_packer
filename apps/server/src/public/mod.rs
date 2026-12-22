@@ -6,6 +6,7 @@ mod cache;
 mod jobs;
 mod maintenance;
 mod uploads;
+pub(crate) use uploads::upload_cost;
 mod wait;
 mod worker;
 use crate::{

@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 import type { JobArtifact } from '@/api/types';
 import { startDownload, visibleArtifacts } from '@/utils/artifacts';
 import { formatBytes } from '@/utils/format';
@@ -11,7 +12,7 @@ export default function ArtifactList({ artifacts: all }: { artifacts: JobArtifac
 
   return (
     <div className="artifact-list">
-      <p className="section-caption">Артефакты</p>
+      <p className="section-caption">{tr('Артефакты')}</p>
       {artifacts.map((artifact) => (
         <div className="artifact-row" key={artifact.name}>
           <span className="artifact-name mono">{artifact.name}</span>
@@ -25,7 +26,7 @@ export default function ArtifactList({ artifacts: all }: { artifacts: JobArtifac
               startDownload(artifact);
             }}
           >
-            Скачать
+            {tr('Скачать')}
           </a>
         </div>
       ))}

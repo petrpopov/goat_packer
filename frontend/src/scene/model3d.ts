@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 import type { ProjectionMask } from './projection';
 import { strFromU8, unzipSync } from 'fflate';
 
@@ -15,7 +16,7 @@ export function parseModel(name: string, buffer: ArrayBuffer): ModelMesh {
   const lower = name.toLowerCase();
   if (lower.endsWith('.stl')) return centred(parseStl(buffer));
   if (lower.endsWith('.3mf')) return centred(parse3mf(buffer));
-  throw new Error('Поддерживаются .3mf и .stl');
+  throw new Error(tr('Поддерживаются .3mf и .stl'));
 }
 
 function parseStl(buffer: ArrayBuffer): Float32Array {
@@ -120,7 +121,7 @@ function parse3mf(buffer: ArrayBuffer): Float32Array {
     : ([...models.keys()].find((p) => models.get(p)!.items.length) ?? '');
   const root = models.get(rootPath);
   const first = root?.items[0];
-  if (!root || !first) throw new Error('В 3MF не найден объект для печати');
+  if (!root || !first) throw new Error(tr('В 3MF не найден объект для печати'));
 
   const out: number[] = [];
   const emit = (path: string, objectId: string, m: Matrix, depth: number) => {
@@ -143,7 +144,7 @@ function parse3mf(buffer: ArrayBuffer): Float32Array {
     }
   };
   emit(rootPath, first.objectId, first.transform, 0);
-  if (!out.length) throw new Error('В 3MF нет треугольников');
+  if (!out.length) throw new Error(tr('В 3MF нет треугольников'));
   return Float32Array.from(out);
 }
 

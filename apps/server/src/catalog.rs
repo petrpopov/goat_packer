@@ -64,6 +64,9 @@ impl Catalog {
         }
         None
     }
+    pub fn web_bundle(&self) -> V {
+        json!({ "profiles": self.list(), "packer": self.0 })
+    }
     pub fn list(&self) -> Vec<V> {
         let mut v: Vec<_> = self.0.values().map(dto).collect();
         v.sort_by(|a, b| a["name"].as_str().cmp(&b["name"].as_str()));

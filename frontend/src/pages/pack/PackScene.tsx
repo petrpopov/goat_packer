@@ -1,3 +1,4 @@
+import { locale, tr } from '@/i18n';
 import { lazy, Suspense, useMemo } from 'react';
 import type { ReactNode } from 'react';
 import type { PrinterProfile } from '@/api/types';
@@ -50,11 +51,11 @@ export default function PackScene({
   const clip = running && job?.stage ? sceneClip(job.stage.id, job.progressPercent) : 1;
   // Слишком большой файл — без предпросмотра (без тоста: упаковать его всё равно можно).
   const caption = modelTooLarge
-    ? 'Модель слишком большая для предпросмотра'
+    ? tr('Модель слишком большая для предпросмотра')
     : searching
-      ? 'поиск раскладки'
+      ? tr('поиск раскладки')
       : model
-        ? HINT_CONTROLS
+        ? tr(HINT_CONTROLS)
         : '';
 
   return (
@@ -63,12 +64,13 @@ export default function PackScene({
         <ErrorBoundary
           fallback={
             <div className="scene scene-fallback">
-              Не удалось показать стол: браузер без WebGL или устаревшая версия страницы — обновите страницу
+              {tr('Не удалось показать стол: браузер без WebGL или устаревшая версия страницы — обновите страницу')}
             </div>
           }
         >
           <Suspense fallback={<div className="scene" />}>
             <BedScene
+              key={locale()}
               profile={profile}
               model={model}
               mode={mode}
@@ -79,14 +81,14 @@ export default function PackScene({
               footprintLoops={placed.footprintLoops}
               tower={placed.tower}
               usableOverride={placed.bed}
-              readout={model ? `Модель: ${model.size.map((v) => Math.round(v)).join(' × ')} мм` : ''}
+              readout={model ? tr('Модель: {0} мм', model.size.map((v) => Math.round(v)).join(' × ')) : ''}
               objectCount={pack.objectCount}
               countPreliminary={pack.countPreliminary}
             />
           </Suspense>
         </ErrorBoundary>
       ) : (
-        <div className="scene scene-empty">{busyText ? null : 'Здесь появится стол выбранного принтера и модель'}</div>
+        <div className="scene scene-empty">{busyText ? null : tr('Здесь появится стол выбранного принтера и модель')}</div>
       )}
       {busyText || failedText ? (
         <div className="scene-busy" aria-live="polite">

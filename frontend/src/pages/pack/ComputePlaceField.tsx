@@ -1,17 +1,20 @@
+import { singleThread } from '@/compute/packer';
+import { standalone } from '@/api/http';
+import { tr } from '@/i18n';
 import type { Range } from '@/compute/estimate';
 import { formatDuration } from '@/utils/format';
 import type { ComputePlace, ComputePlaceState } from './useComputePlace';
 
 /** «40–55 с» или «1 мин 05 с – 1 мин 20 с». */
 function rangeText({ from, to }: Range): string {
-  return to < 60 ? `≈ ${Math.floor(from)}–${Math.ceil(to)} с` : `≈ ${formatDuration(from)} – ${formatDuration(to)}`;
+  return to < 60 ? tr('≈ {0}–{1} с', Math.floor(from), Math.ceil(to)) : `≈ ${formatDuration(from)} – ${formatDuration(to)}`;
 }
 
 function serverText(state: ComputePlaceState): string | null {
-  if (state.server?.paused) return 'сервер на паузе — задачи сейчас не берёт';
+  if (state.server?.paused) return tr('сервер на паузе — задачи сейчас не берёт');
   const { serverCompute, serverWait } = state.estimate;
   if (serverCompute === null) return null;
-  const wait = serverWait && serverWait >= 1 ? ` + очередь ~${formatDuration(serverWait)}` : ', очереди нет';
+  const wait = serverWait && serverWait >= 1 ? tr(' + очередь ~{0}', formatDuration(serverWait)) : tr(', очереди нет');
   return `≈ ${formatDuration(serverCompute)}${wait}`;
 }
 
@@ -47,10 +50,10 @@ function Option({ place, state, title, estimate, note, disabledReason, disabled 
       <span className="place-body">
         <span className="place-title">
           {title}
-          {recommended && <span className="place-rec">быстрее</span>}
+          {recommended && <span className="place-rec">{tr('быстрее')}</span>}
         </span>
         {off ? (
-          <span className="place-reason">Недоступно: {disabledReason}.</span>
+          <span className="place-reason">{tr('Недоступно:')} {disabledReason}.</span>
         ) : (
           estimate && <span className="place-est">{estimate}</span>
         )}
@@ -64,76 +67,76 @@ function Option({ place, state, title, estimate, note, disabledReason, disabled 
 export default function ComputePlaceField({ state, disabled }: { state: ComputePlaceState; disabled: boolean }) {
   const local = state.estimate.local;
   return (
-    <div className="field place" role="radiogroup" aria-label="Где считать">
-      <span className="field-label">Где считать</span>
+    <div className="field place" role="radiogroup" aria-label={tr('Где считать')}>
+      <span className="field-label">{tr('Где считать')}</span>
       <Option
         place="local"
         state={state}
-        title="На этом компьютере"
-        estimate={state.waiting ? 'оценка — после чтения модели' : local ? rangeText(local) : null}
-        note={state.measuring ? null : 'Файл не уходит на сервер, очереди нет. Вкладку не закрывайте до конца расчёта.'}
-        disabledReason={state.blocker ?? (state.measureFailed ? 'тест скорости в браузере не удался' : null)}
+        title={singleThread ? tr('На этом компьютере · один поток') : tr('На этом компьютере')}
+        estimate={standalone ? null : state.waiting ? tr('оценка — после чтения модели') : local ? rangeText(local) : null}
+        note={state.measuring ? null : tr('Файл не уходит на сервер, очереди нет. Вкладку не закрывайте до конца расчёта.')}
+        disabledReason={state.blocker ?? (state.measureFailed ? tr('тест скорости в браузере не удался') : null)}
         disabled={disabled}
       />
       <Option
         place="server"
         state={state}
-        title="На сервере"
+        title={tr('На сервере')}
         estimate={serverText(state)}
-        note="Файл загружается на сервер. Вкладку можно закрыть: задача будет в «Моих задачах» и по ссылке."
-        disabledReason={null}
+        note={tr('Дождитесь загрузки файла и создания задачи. Затем вкладку можно закрыть: расчёт продолжится на сервере.')}
+        disabledReason={standalone ? tr('Free считает в браузере. На своём сервере можно запустить задачу и закрыть вкладку') : null}
         disabled={disabled}
       />
       {state.measuring && (
         <span className="place-measuring">
           <span className="spinner" aria-hidden="true" />
-          Проверяем скорость этого компьютера…
+          {tr('Проверяем скорость этого компьютера…')}
         </span>
       )}
-      {state.estimate.close && state.blocker === null && (
+      {!standalone && state.estimate.close && state.blocker === null && (
         <span className="field-hint">
-          Примерно одинаково: разница меньше 20 %. По умолчанию сервер — вкладку можно закрыть.
+          {tr('Примерно одинаково: разница меньше 20 %. По умолчанию сервер — вкладку можно закрыть.')}
         </span>
       )}
-      {state.blocker === null && state.benchmark && (
+      {!standalone && state.blocker === null && state.benchmark && (
         <details className="place-why">
-          <summary>Откуда эти цифры</summary>
+          <summary>{tr('Откуда эти цифры')}</summary>
           <table>
             <thead>
               <tr>
                 <th />
-                <th>Этот компьютер</th>
-                <th>Сервер</th>
+                <th>{tr('Этот компьютер')}</th>
+                <th>{tr('Сервер')}</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td>Потоков на расчёт</td>
+                <td>{tr('Потоков на расчёт')}</td>
                 <td className="num">{state.benchmark.threads}</td>
                 <td className="num">{state.server?.threadsPerJob ?? '—'}</td>
               </tr>
               <tr>
-                <td>Тестовый расчёт</td>
-                <td className="num">{state.benchmark.seconds.toFixed(1)} с</td>
+                <td>{tr('Тестовый расчёт')}</td>
+                <td className="num">{state.benchmark.seconds.toFixed(1)} {tr('с')}</td>
                 <td className="num">
-                  {state.server?.benchmarkSeconds != null ? `${state.server.benchmarkSeconds.toFixed(1)} с` : '—'}
+                  {state.server?.benchmarkSeconds != null ? tr('{0} с', state.server.benchmarkSeconds.toFixed(1)) : '—'}
                 </td>
               </tr>
               <tr>
-                <td>Очередь сейчас</td>
+                <td>{tr('Очередь сейчас')}</td>
                 <td className="num">—</td>
                 <td className="num">
                   {state.server
-                    ? `${state.server.queue.waiting} в очереди, ${state.server.queue.running} считается`
+                    ? tr('{0} в очереди, {1} считается', state.server.queue.waiting, state.server.queue.running)
                     : '—'}
                 </td>
               </tr>
             </tbody>
           </table>
           <p>
-            Браузер и сервер выполняют один и тот же тест. По его результатам и длине очереди оцениваем, сколько придётся ждать.{' '}
+            {tr('Браузер и сервер выполняют один и тот же тест. По его результатам и длине очереди оцениваем, сколько придётся ждать.')}{' '}
             <button type="button" className="link-btn" onClick={state.remeasure} disabled={state.measuring}>
-              Перемерить
+              {tr('Перемерить')}
             </button>
           </p>
         </details>

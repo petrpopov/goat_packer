@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 import { memo, useRef, useState } from 'react';
 import Icon from '@/components/Icon';
 
@@ -134,7 +135,7 @@ export default function PlateDemo() {
       <figcaption className="demo-head">
         <span>
           <i />
-          Образец раскладки
+          {tr('Образец раскладки')}
         </span>
         <span className="mono">3D / 01</span>
       </figcaption>
@@ -143,7 +144,7 @@ export default function PlateDemo() {
           viewBox="0 0 540 325"
           role="img"
           tabIndex={0}
-          aria-label={`Учебный стол: ${many ? 'шесть втулок' : 'одна втулка'}. Для поворота используйте стрелки влево и вправо.`}
+          aria-label={tr('Учебный стол: {0}. Для поворота используйте стрелки влево и вправо.', many ? tr('шесть втулок') : tr('одна втулка'))}
           onKeyDown={(e) => {
             if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
               e.preventDefault();
@@ -170,21 +171,21 @@ export default function PlateDemo() {
         <button
           className="demo-turn"
           type="button"
-          title="Повернуть стол"
-          aria-label="Повернуть стол"
+          title={tr('Повернуть стол')}
+          aria-label={tr('Повернуть стол')}
           onClick={() => setAngle((a) => a + 30)}
         >
           <Icon name="refresh" />
         </button>
       </div>
       <div className="demo-foot">
-        <span>Зубчатая втулка</span>
-        <div className="demo-switch" role="group" aria-label="Пример раскладки">
+        <span>{tr('Зубчатая втулка')}</span>
+        <div className="demo-switch" role="group" aria-label={tr('Пример раскладки')}>
           <button type="button" aria-pressed={!many} onClick={() => setMany(false)}>
-            1 деталь
+            {tr('1 деталь')}
           </button>
           <button type="button" aria-pressed={many} onClick={() => setMany(true)}>
-            6 копий
+            {tr('6 копий')}
           </button>
         </div>
       </div>

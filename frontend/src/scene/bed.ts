@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 import type { PrinterProfile } from '../api/types';
 
 export interface Rect {
@@ -43,9 +44,9 @@ export function bedSpec(profile: PrinterProfile): BedSpec {
   const minY = Math.min(...plate.map((p) => p[1]));
   const maxX = Math.max(...plate.map((p) => p[0]));
   const labels: BedLabel[] = [
-    { x: (x0 + x1) / 2, y: minY - DIM_OFFSET, text: `${fmt(x1 - x0)} мм` },
-    { x: maxX + DIM_OFFSET, y: (y0 + y1) / 2, text: `${fmt(y1 - y0)} мм` },
-    ...(m > 0 ? [{ x: x0 + m + 22, y: y1 - m / 2, text: `отступ ${fmt(m)} мм` }] : []),
+    { x: (x0 + x1) / 2, y: minY - DIM_OFFSET, text: tr('{0} мм', fmt(x1 - x0)) },
+    { x: maxX + DIM_OFFSET, y: (y0 + y1) / 2, text: tr('{0} мм', fmt(y1 - y0)) },
+    ...(m > 0 ? [{ x: x0 + m + 22, y: y1 - m / 2, text: tr('отступ {0} мм', fmt(m)) }] : []),
     ...exclusions.map((r) => ({ x: r.x1 + 20, y: (r.y0 + r.y1) / 2, text: `${fmt(r.x1 - r.x0)}×${fmt(r.y1 - r.y0)}` })),
   ];
   return { plate, area, usable, exclusions, labels };

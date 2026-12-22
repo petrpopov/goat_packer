@@ -29,3 +29,8 @@ deploy/.env
 frontend/*.log
 
 .ci-goat-server
+
+/Screenshot*.png
+/Snapmaker-Innovation-Fund/
+
+/frontend/public/free/

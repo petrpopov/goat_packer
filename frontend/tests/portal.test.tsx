@@ -32,3 +32,13 @@ test('the file field preserves the full name for its tooltip when the column tru
   const html = renderToStaticMarkup(<FileDrop file={new File(['test'], original)} onFileChange={() => {}} />);
   expect(html).toContain(`title="${original}"`);
 });
+
+test('source and license are accessible without signing in or leaving the current job', async () => {
+  const { default: ProjectLinks } = await import('../src/components/ProjectLinks');
+  const links = renderToStaticMarkup(<ProjectLinks notices />);
+  expect(links).toContain('href="https://github.com/petrpopov/goat_packer');
+  expect(links).toContain('href="/LICENSE.txt"');
+  expect(links).toContain('href="/THIRD-PARTY.txt"');
+  expect(links).toContain('rel="license noopener noreferrer"');
+  expect(renderToStaticMarkup(<ProjectLinks />)).not.toContain('THIRD-PARTY');
+});

@@ -16,5 +16,6 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,targe
        target/release/ams_calibration target/release/printer_catalog target/release/source_project /out/
 
 FROM ${SLICER_IMAGE}
-LABEL goat-packer=1
+LABEL goat-packer=1 org.opencontainers.image.source="https://github.com/petrpopov/goat_packer"
+COPY LICENSE THIRD_PARTY.md /usr/share/doc/goat-packer/
 COPY --from=packer /out/ /usr/local/bin/

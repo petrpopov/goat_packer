@@ -93,6 +93,7 @@ fn config(root: &Path) -> Arc<Config> {
         parallel: 1,
         timeout: Duration::from_secs(30),
         max_upload: 4 << 20,
+        upload_budget: 128 << 20,
         max_queue: 2,
         storage_limit: 1 << 28,
         secure: false,
@@ -314,9 +315,15 @@ fn web_context_without_slicer_capability_refuses_commands() {
     let mut allowed = cx.clone();
     allowed.slicer_program = Some(dir.path().join("slicer"));
     allowed.enter(|| {
-        assert!(goat_packer::execution::program_allowed(dir.path().join("slicer").as_os_str()));
-        assert!(!goat_packer::execution::program_allowed(dir.path().join("other").as_os_str()));
-        assert!(!goat_packer::execution::program_allowed(std::ffi::OsStr::new("slicer")));
+        assert!(goat_packer::execution::program_allowed(
+            dir.path().join("slicer").as_os_str()
+        ));
+        assert!(!goat_packer::execution::program_allowed(
+            dir.path().join("other").as_os_str()
+        ));
+        assert!(!goat_packer::execution::program_allowed(
+            std::ffi::OsStr::new("slicer")
+        ));
     });
     cx.enter(|| {
         let e = goat_packer::process_output::bounded_output(&mut std::process::Command::new(

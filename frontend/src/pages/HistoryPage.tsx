@@ -1,6 +1,8 @@
+import { cancelServerJob } from '@/api/submission';
+import { tr } from '@/i18n';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { listJobs, listUploads, removeJob, removeUpload } from '@/api/server';
+import { cancelUpload, listJobs, listUploads, removeJob, removeUpload } from '@/api/server';
 import type { JobKind, JobStatusResponse, UploadedFile } from '@/api/types';
 import AmsCalculator from '@/components/AmsCalculator';
 import Icon from '@/components/Icon';
@@ -17,7 +19,7 @@ import { calibrationValues } from '@/utils/calibration';
 import { formatMebibytes, formatShortDateTime, objectsText } from '@/utils/format';
 import { isActiveStatus } from '@/utils/jobs';
 
-const KIND_LABEL: Record<JobKind, string> = { pack: 'Упаковка', schedule: 'Расписание', calibration: 'Калибровка' };
+const KIND_LABEL: Record<JobKind, string> = { get pack() { return tr('Упаковка'); }, get schedule() { return tr('Расписание'); }, get calibration() { return tr('Калибровка'); } };
 /** Упаковка открывается в своей рабочей области (/pack/<id>), остальное — карточкой здесь. */
 const jobHref = (job: JobStatusResponse) => (job.kind === 'pack' ? `/pack/${job.jobId}` : `/jobs/${job.jobId}`);
 
@@ -37,7 +39,7 @@ export default function HistoryPage() {
 
   return (
     <div className="page">
-      <h1 className="page-title">Мои задачи</h1>
+      <h1 className="page-title">{tr('Мои задачи')}</h1>
       <JobsTable onRemoved={() => setSelected(null)} />
       <LocalJobsTable />
       <UploadsTable />
@@ -75,6 +77,11 @@ function JobsTable({ onRemoved }: { onRemoved: () => void }) {
     },
     onError: (e) => pushToast(e.message, 'error'),
   });
+  const cancel = useMutation({
+    mutationFn: cancelServerJob,
+    onSuccess: () => void list.refetch(),
+    onError: (e) => pushToast(e.message, 'error'),
+  });
   const items = list.data?.items ?? [];
 
   return (
@@ -84,10 +91,10 @@ function JobsTable({ onRemoved }: { onRemoved: () => void }) {
         <table className="table table-plain">
           <thead>
             <tr>
-              <th>Файл</th>
-              <th>Тип</th>
-              <th>Статус</th>
-              <th>Создана</th>
+              <th>{tr('Файл')}</th>
+              <th>{tr('Тип')}</th>
+              <th>{tr('Статус')}</th>
+              <th>{tr('Создана')}</th>
               <th />
             </tr>
           </thead>
@@ -107,23 +114,35 @@ function JobsTable({ onRemoved }: { onRemoved: () => void }) {
                     <a className="link" href={href} onClick={onLink}>
                       {job.originalName ?? <span className="mono">{job.jobId.slice(0, 8)}</span>}
                     </a>
-                    {job.pack ? <div className="row-sub">{objectsText(job.pack.objectCount)} на столе</div> : null}
+                    {job.pack ? <div className="row-sub">{objectsText(job.pack.objectCount)} {tr('на столе')}</div> : null}
                   </td>
                   <td>{KIND_LABEL[job.kind] ?? job.kind}</td>
                   <td>
                     <StatusPill status={job.status} />
+                    {job.queuePosition != null && (
+                      <div className="row-sub">{tr('Место в очереди:')} {job.queuePosition}</div>
+                    )}
                   </td>
                   <td className="mono">{formatShortDateTime(job.createdAt)}</td>
                   <td className="row-actions">
-                    {!isActiveStatus(job.status) && (
+                    {isActiveStatus(job.status) ? (
+                      <button
+                        type="button"
+                        className="btn"
+                        disabled={job.canManage === false || cancel.isPending}
+                        onClick={() => cancel.mutate(job.jobId)}
+                      >
+                        {tr('Отменить')}
+                      </button>
+                    ) : (
                       <button
                         className="icon-btn"
-                        aria-label="Удалить задачу"
-                        data-tip="Удалить задачу и её файлы"
+                        aria-label={tr('Удалить задачу')}
+                        data-tip={tr('Удалить задачу и её файлы')}
                         data-tip-align="end"
                         disabled={remove.isPending}
                         onClick={() => {
-                          if (window.confirm('Удалить задачу и ссылки на её результаты?')) remove.mutate(job.jobId);
+                          if (window.confirm(tr('Удалить задачу и ссылки на её результаты?'))) remove.mutate(job.jobId);
                         }}
                       >
                         <Icon name="x" />
@@ -137,9 +156,9 @@ function JobsTable({ onRemoved }: { onRemoved: () => void }) {
         </table>
       ) : (
         <p>
-          Пока нет задач.{' '}
+          {tr('Пока нет задач.')}{' '}
           <button className="btn" onClick={() => navigate('/pack')}>
-            Упаковать файл
+            {tr('Упаковать файл')}
           </button>
         </p>
       )}
@@ -151,15 +170,15 @@ function JobsTable({ onRemoved }: { onRemoved: () => void }) {
 function UploadsTable() {
   const uploads = useQuery({ queryKey: ['my-uploads'], queryFn: listUploads, refetchInterval: UPLOADS_POLL_MS });
   const remove = useMutation({
-    mutationFn: removeUpload,
+    mutationFn: (file: UploadedFile) => file.state === 'WAITING' ? cancelUpload(file.fileId) : removeUpload(file.fileId),
     onSuccess: () => void uploads.refetch(),
     onError: (e) => pushToast(e.message, 'error'),
   });
   const files: UploadedFile[] = uploads.data ?? [];
   return (
     <section className="page-section">
-      <h2>Загруженные исходники</h2>
-      <p>Можно удалить исходный файл. Задачи, для которых он нужен, останутся в истории.</p>
+      <h2>{tr('Загруженные исходники')}</h2>
+      <p>{tr('Можно удалить исходный файл. Задачи, для которых он нужен, останутся в истории.')}</p>
       {files.length ? (
         <table className="table table-plain">
           <tbody>
@@ -167,16 +186,22 @@ function UploadsTable() {
               <tr key={file.fileId}>
                 <td>{file.originalName}</td>
                 <td className="mono">{formatMebibytes(file.sizeBytes)}</td>
-                <td>{file.state}</td>
+                <td>
+                  {file.state === 'WAITING' ? tr('Ожидает загрузки') :
+                    file.state === 'READY' ? tr('Файл загружен') : tr('Загрузка файла')}
+                  {file.queuePosition != null && (
+                    <div className="row-sub">{tr('Место в очереди:')} {file.queuePosition}</div>
+                  )}
+                </td>
                 <td className="row-actions">
                   <button
                     className="btn"
-                    disabled={remove.isPending || file.state === 'RECEIVING'}
+                    disabled={remove.isPending || file.state === 'RECEIVING' || file.state === 'UPLOADING'}
                     onClick={() => {
-                      if (window.confirm('Удалить этот исходник из профиля?')) remove.mutate(file.fileId);
+                      if (file.state === 'WAITING' || window.confirm(tr('Удалить этот исходник из профиля?'))) remove.mutate(file);
                     }}
                   >
-                    Удалить
+                    {file.state === 'WAITING' ? tr('Отменить') : tr('Удалить')}
                   </button>
                 </td>
               </tr>

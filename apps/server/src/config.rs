@@ -20,6 +20,7 @@ pub struct Config {
     pub parallel: usize,
     pub timeout: Duration,
     pub max_upload: i64,
+    pub upload_budget: i64,
     pub max_queue: i64,
     pub storage_limit: i64,
     pub secure: bool,
@@ -55,13 +56,25 @@ impl Config {
         let threads = value("WORKER_CPUS", 2.0_f64)?;
         let parallel = value("MAX_PARALLEL", 1usize)?;
         let timeout = value("JOB_TIMEOUT_SECONDS", 1800u64)?;
+        let max_queue = value("MAX_QUEUE", 20_i64)?;
         let max_upload = value("MAX_UPLOAD_BYTES", (if public { 50 } else { 200 }) << 20)?;
         ensure!(
             (1.0..=128.).contains(&threads)
                 && (1..=64).contains(&parallel)
                 && (1..=86400).contains(&timeout)
+                && max_queue > 0
                 && (1..=200 << 20).contains(&max_upload),
             "invalid job limits"
+        );
+        let budget_mib = value("UPLOAD_MEMORY_MIB", 256_i64)?;
+        ensure!(
+            (1..=1048576).contains(&budget_mib),
+            "invalid UPLOAD_MEMORY_MIB"
+        );
+        let upload_budget = budget_mib << 20;
+        ensure!(
+            !public || upload_budget >= crate::public::upload_cost(max_upload),
+            "UPLOAD_MEMORY_MIB must fit one maximum-size upload"
         );
         let production = value("PRODUCTION_MODE", false)?;
         ensure!(
@@ -78,7 +91,8 @@ impl Config {
             parallel,
             timeout: Duration::from_secs(timeout),
             max_upload,
-            max_queue: value("MAX_QUEUE", 20)?,
+            upload_budget,
+            max_queue,
             storage_limit: value("STORAGE_LIMIT_BYTES", 10_i64 << 30)?,
             secure: value("COOKIE_SECURE", production)?,
             limits: value("ADMISSION_LIMITS", true)?,

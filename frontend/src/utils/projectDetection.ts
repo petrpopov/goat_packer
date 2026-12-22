@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 /**
  * Принтер и стол 3MF — в браузере, без отправки файла: файл уходит на сервер только по
  * «Упаковать на сервере». Правила — те же, что у сервера (OrcaBed.kt — порт orca_presets,
@@ -119,10 +120,10 @@ export async function detectInBrowser(file: File, profiles: PrinterProfile[]): P
     },
   });
   const raw = entries[SETTINGS_ENTRY];
-  if (!raw) throw new Error('В 3MF нет настроек слайсера (Metadata/project_settings.config)');
+  if (!raw) throw new Error(tr('В 3MF нет настроек слайсера (Metadata/project_settings.config)'));
   const settings: Settings = JSON.parse(strFromU8(raw));
   if (!settings || typeof settings !== 'object' || Array.isArray(settings))
-    throw new Error('Некорректные настройки 3MF');
+    throw new Error(tr('Некорректные настройки 3MF'));
   const needsSupportProbes =
     oversizedOverrides ||
     needsProbeServer(settings, entries[OBJECT_SETTINGS] ? strFromU8(entries[OBJECT_SETTINGS]) : '');

@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ADMIN_QUERY_KEYS, ADMIN_REASON_LENGTH, fetchSystemState, updateSystemSettings } from '@/api/server';
@@ -38,14 +39,14 @@ export default function SystemSection() {
       setReason('');
       void cache.invalidateQueries({ queryKey: ADMIN_QUERY_KEYS.system });
       void cache.invalidateQueries({ queryKey: ADMIN_QUERY_KEYS.audit });
-      pushToast('Лимиты обновлены', 'success');
+      pushToast(tr('Лимиты обновлены'), 'success');
     },
     onError: (e) => pushToast(e.message, 'error'),
   });
 
   return (
     <section className="card">
-      <h2>Система и очередь</h2>
+      <h2>{tr('Система и очередь')}</h2>
       {system.isError && <div className="error-block">{system.error.message}</div>}
       {system.data && <SystemSummary state={system.data} />}
       <form
@@ -56,15 +57,15 @@ export default function SystemSection() {
         }}
       >
         <label className="field">
-          Лимит параллельных задач
+          {tr('Лимит параллельных задач')}
           <NumberInput min={0} max={MAX_PARALLEL} step={1} required value={parallel} onChange={setParallel} />
         </label>
         <label className="field">
           <input type="checkbox" checked={paused} onChange={(e) => setPaused(e.target.checked)} />
-          Пауза новых запусков
+          {tr('Пауза новых запусков')}
         </label>
         <label className="field">
-          Причина изменения
+          {tr('Причина изменения')}
           <input
             className="input"
             value={reason}
@@ -75,10 +76,10 @@ export default function SystemSection() {
           />
         </label>
         <button className="btn" disabled={settings.isPending}>
-          Применить
+          {tr('Применить')}
         </button>
       </form>
-      <p>Уменьшение лимита не прерывает выполняющиеся задачи. Лимит не может добавить машине памяти.</p>
+      <p>{tr('Уменьшение лимита не прерывает выполняющиеся задачи. Лимит не может добавить машине памяти.')}</p>
     </section>
   );
 }
@@ -88,33 +89,33 @@ function SystemSummary({ state }: { state: SystemState }) {
     <>
       <div className="kv">
         <div className="kv-item">
-          Выполняется <strong>{state.activeJobs}</strong>
+          {tr('Выполняется')} <strong>{state.activeJobs}</strong>
         </div>
         <div className="kv-item">
-          В очереди <strong>{state.queuedJobs}</strong>
+          {tr('В очереди')} <strong>{state.queuedJobs}</strong>
         </div>
         <div className="kv-item">
-          Разрешено настройкой <strong>{state.configuredParallelism}</strong>
+          {tr('Разрешено настройкой')} <strong>{state.configuredParallelism}</strong>
         </div>
         <div className="kv-item">
-          Доступно по ресурсам <strong>{state.effectiveParallelism}</strong>
+          {tr('Доступно по ресурсам')} <strong>{state.effectiveParallelism}</strong>
         </div>
       </div>
       <p>
-        Хранилище: {formatMebibytes(state.storageUsedBytes)} / {formatMebibytes(state.storageLimitBytes)}. CPU API:{' '}
+        {tr('Хранилище:')} {formatMebibytes(state.storageUsedBytes)} / {formatMebibytes(state.storageLimitBytes)}. CPU API:{' '}
         {state.apiAvailableProcessors}, heap: {formatMebibytes(state.apiHeapMaxBytes)}.
       </p>
       {!state.workers.length && (
-        <div className="error-block">Нет зарегистрированных исполнителей. Задачи будут ждать в БД.</div>
+        <div className="error-block">{tr('Нет зарегистрированных исполнителей. Задачи будут ждать в БД.')}</div>
       )}
       <div className="table-wrap">
         <table className="table">
           <thead>
             <tr>
-              <th>Исполнитель</th>
-              <th>CPU / RAM бюджета</th>
-              <th>Слотов</th>
-              <th>Занято</th>
+              <th>{tr('Исполнитель')}</th>
+              <th>{tr('CPU / RAM бюджета')}</th>
+              <th>{tr('Слотов')}</th>
+              <th>{tr('Занято')}</th>
               <th>Heartbeat</th>
             </tr>
           </thead>

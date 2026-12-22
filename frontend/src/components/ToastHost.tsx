@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 import { useToastStore } from '@/store/useToastStore';
 
 export default function ToastHost() {
@@ -15,7 +16,7 @@ export default function ToastHost() {
             type="button"
             className="toast-close"
             onClick={() => dismissToast(toast.id)}
-            aria-label="Закрыть уведомление"
+            aria-label={tr('Закрыть уведомление')}
           >
             ×
           </button>

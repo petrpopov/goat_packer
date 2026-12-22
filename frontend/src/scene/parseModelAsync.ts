@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 import type { ModelMesh } from './model3d';
 import type { ParseRequest, ParseResponse } from './model3d.worker';
 
@@ -27,7 +28,7 @@ export function parseModelInWorker(
       reject(
         new Error(
           event.message ||
-            'Не удалось прочитать модель: браузер остановил разбор (часто — не хватает памяти вкладки). Закройте лишние вкладки или откройте страницу в новом окне.'
+            tr('Не удалось прочитать модель: браузер остановил разбор (часто — не хватает памяти вкладки). Закройте лишние вкладки или откройте страницу в новом окне.')
         )
       );
     };

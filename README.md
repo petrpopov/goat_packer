@@ -1,17 +1,77 @@
-# goat_packer
+<div align="center">
 
-*[Русская версия](README.ru.md)*
+<img src="frontend/public/favicon.svg" width="76" alt="Goat Packer">
 
-Packs a mesh into a slicer 3MF project, keeping the original print settings byte-for-byte.
+<h1>Goat Packer</h1>
 
-Given a 3MF containing one object, it fits as many copies onto the plate as it can — nesting the
-model's whole-model XY silhouette (outer contour and holes), not its bounding box — and writes a
-new 3MF with the same profile, filaments, and paint data. Fixed bed exclusions, purge lines, and
-the prime tower are reserved automatically.
+<p><strong>One model. A full plate. No manual placement.</strong><br>
+Contour-aware packing for batch FDM printing. Start with one part and get an editable 3MF plate.</p>
 
-A second tool schedules a day of printing across several printers.
+<p>English · <a href="README.ru.md">Русский</a></p>
 
-## Workspace and web application
+<p>
+  <a href="https://goatpacker.top/pack"><strong>Try it free</strong></a> ·
+  <a href="https://youtu.be/j8WiTKbJ338">Watch the 64-second demo</a> ·
+  <a href="#quickstart">Quick start</a> ·
+  <a href="deploy/README.md">Self-host</a> ·
+  <a href="docs/architecture.md">Architecture</a>
+</p>
+
+<p>
+  <img src="https://img.shields.io/badge/Rust-native%20%2B%20WASM-e96c24?style=flat-square&amp;labelColor=25282D" alt="Rust + WebAssembly">
+  <img src="https://img.shields.io/badge/3MF-Bambu%20Studio%20%C2%B7%20OrcaSlicer%20%C2%B7%20Snapmaker%20Orca-e96c24?style=flat-square&amp;labelColor=25282D" alt="3MF: Bambu Studio, OrcaSlicer, Snapmaker Orca">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--only-e96c24?style=flat-square&amp;labelColor=25282D" alt="GPL-3.0-only"></a>
+</p>
+
+<a href="https://youtu.be/j8WiTKbJ338"><img src="docs/images/goat-packer.png" width="860" alt="One model. A full plate. No manual placement."></a>
+<br>
+<sub>Watch a painted model go from the web app to the CLI and Snapmaker Orca.</sub>
+
+</div>
+
+## Why a goat?
+
+I printed more than 10,000 goat keychains and ornaments for the 2027 holiday season. I could fit **44 copies** of one design on my Snapmaker U1 by hand. Goat Packer found room for **52** on the same plate. That’s eight more per batch for this particular model, not a universal speed claim.
+
+| Search around the actual part | Check the result in your slicer |
+| :---: | :---: |
+| [![Contour search in Goat Packer](docs/images/packing.png)](docs/images/packing.png) | [![Production plate in Snapmaker Orca](docs/images/slice.jpg)](docs/images/slice.jpg) |
+
+- **Nest real shapes.** Use XY contours and holes, try mixed rotations, and account for keep-out zones, purge lines and the prime tower.
+- **Leave space for supports.** Predict branches at different heights. Compatible supports may overlap while the parts stay clear.
+- **Keep the project editable.** Each copy retains paint, modifiers and filament assignments. Inspect the final slice before printing.
+- **Plan a batch.** Estimate time and material, fit an overnight window and adjust for measured AMS change times.
+
+<a id="quickstart"></a>
+
+## Quick start
+
+**Browser · no installation.** Open [Goat Packer Free](https://goatpacker.top/pack), choose **Try a sample · Snapmaker U1** and click **Pack on this device**. Keep the tab open, then download the 3MF. The sample is a separate flat goat tag, not the production figurine in the video.
+
+Free runs locally, using multithreaded WebAssembly where available and a single worker otherwise. No account or model upload. Jobs are stored in this browser; clearing site data removes them. Use a single-object 3MF from a supported slicer with the printer selected.
+
+**CLI · Rust toolchain.** Replace `input.3mf` and the [printer profile](profiles/) with your own:
+
+```sh
+cargo build --release --locked -p goat-cli
+./target/release/colored_3mf_packer --source input.3mf --profile profiles/snapmaker_u1.json --output packed.3mf
+```
+
+**Local web app · Rust + Bun.** Two terminals, no account or database:
+
+```sh
+# 1
+GOAT_MODE=local cargo run --release --locked -p goat-server
+
+# 2
+cd frontend && bun install --frozen-lockfile && VITE_SERVER_MODE=false bun run dev
+```
+
+Open <http://localhost:3007/pack>. Unlike the public demo, this runs the native engine via a loopback API.
+
+**Self-hosted server.** Run the [full stack](deploy/README.md) for background jobs, multi-printer schedules, automatic calibration, STL templates, custom beds and Tree Hybrid slicer probes. A managed paid cloud service is not available. [Deploy just the static Free edition](deploy/free/README.md).
+
+## Development portal and workspace
 
 `crates/packer` is the embeddable engine, `crates/jobs` the file-oriented library, `apps/cli` the command-line tools, and `apps/server` the Axum API and native worker. The CLI and web server **call the same Rust library directly**. Native packing measures enabled Tree Hybrid supports with single-object slicer probes and otherwise uses the support model where possible. Time/material forecasting, schedules and STL templates do not need a slicer. Full-plate G-code verification is an explicit CLI operation. The React/TypeScript client lives in `frontend/`.
 
@@ -39,8 +99,7 @@ including mixed orientations. The thread count does not change the result. Geome
 rasterized at `--resolution`; this remains a heuristic, not a proof of globally optimal packing.
 Probe footprints with orientation-dependent supports stay locked to their original orientation.
 See [algorithm, limitations and reproducible benchmarks](docs/packing-search.md).
-The packing core is local-only; the existing colored-3MF workflow still uses the local slicer
-configured in the printer profile for probing/final slicing.
+The native CLI uses the slicer in the printer profile for probes and final slice verification.
 
 ## Packing
 
@@ -168,3 +227,9 @@ with exactly that many changes), `instructions.md` (Russian, for the operator) a
 locally to check the change count and that the prime tower clears the cube. Print A and B,
 note start/finish clock times, then `extra = ((fact_B − est_B) − (fact_A − est_A)) / changes`
 and the real change time is `extra + slicer_change_s`.
+
+[Third-party notices](THIRD_PARTY.md) · [Free deployment guide](deploy/free/README.md)
+
+## License
+
+Copyright (C) 2026 Petr Popov. Goat Packer is free software under the [GNU General Public License, version 3 only](LICENSE), without warranty. This software license does not automatically apply to your models or print jobs.

@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { PRELIMINARY_HINT } from '@/utils/jobs';
 import Icon from '@/components/Icon';
@@ -16,7 +17,7 @@ import { cssColor, degToRad, disposeTree, HIDDEN_Z, paintTokens, placementMatrix
 export interface BedSceneProps {
   profile: PrinterProfile;
   model: ModelMesh | null;
-  /** idle — предпросмотр; running — задача идёт; done — готово (копии без падения). */
+  /** idle — предпросмотр; running — задача идёт; done — готово (без анимации при открытии из истории). */
   mode: 'idle' | 'running' | 'done';
   /** Высота среза 0..1 (sceneClip); 1 — без среза. */
   clip: number;
@@ -150,6 +151,7 @@ export default function BedScene(props: BedSceneProps) {
       model: null as ModelMesh | null,
       placements: '',
       copies: '',
+      running: false,
       loops: null as unknown,
       theme: '',
     };
@@ -413,10 +415,14 @@ export default function BedScene(props: BedSceneProps) {
       const copies = JSON.stringify(p.placements ?? []);
       const objectsChanged =
         profileChanged || p.model !== built.model || key !== built.placements || p.footprintLoops !== built.loops;
-      // Падают только новые копии задачи, которая ещё идёт: после успеха (в т. ч. перезагрузка
-      // страницы) и при prefers-reduced-motion сразу итоговый стол.
+      // The first layout may arrive in the same poll as SUCCEEDED. Animate that
+      // transition, but not a finished job opened directly or restored from history.
+      const justFinished = built.running && built.model === p.model && built.copies === '[]';
       const drop =
-        copies !== built.copies && Boolean(p.placements?.length) && p.mode !== 'done' && !reducedMotion.matches;
+        copies !== built.copies &&
+        Boolean(p.placements?.length) &&
+        (p.mode === 'running' || justFinished) &&
+        !reducedMotion.matches;
       if (objectsChanged) buildObjects(drop);
       else if (themeKey !== built.theme) paintFootprints();
       built = {
@@ -425,6 +431,7 @@ export default function BedScene(props: BedSceneProps) {
         model: p.model,
         placements: key,
         copies,
+        running: p.mode === 'running',
         loops: p.footprintLoops,
         theme: themeKey,
       };
@@ -473,28 +480,28 @@ export default function BedScene(props: BedSceneProps) {
   // (тема уже применена к <html> до обновления стора — цвета токенов читаются свежими).
   useEffect(() => {
     apiRef.current?.rebuild(theme);
-  }, [props.profile, props.usableOverride, props.model, props.placements, props.footprintLoops, props.tower, theme]);
+  }, [props.profile, props.usableOverride, props.model, props.placements, props.footprintLoops, props.tower, props.mode, theme]);
 
   return (
     <div className="scene" ref={hostRef}>
       <div className="scene-labels" ref={labelsRef} />
       <div className="scene-legend">
         <span>
-          непечатная зона <i className="swatch swatch-keepout" />
+          {tr('непечатная зона')} <i className="swatch swatch-keepout" />
         </span>
         <span>
-          контур проекции <i className="swatch swatch-footprint" />
+          {tr('контур проекции')} <i className="swatch swatch-footprint" />
         </span>
         {props.tower && (
           <span>
-            башня очистки <i className="swatch swatch-tower" />
+            {tr('башня очистки')} <i className="swatch swatch-tower" />
           </span>
         )}
         {props.objectCount != null && (
           <b
             className={props.countPreliminary ? 'scene-count is-preliminary' : 'scene-count'}
-            aria-label={`Объектов на столе: ${props.countPreliminary ? 'около ' : ''}${props.objectCount}`}
-            title={props.countPreliminary ? PRELIMINARY_HINT : undefined}
+            aria-label={tr('Объектов на столе: {0}{1}', props.countPreliminary ? tr('около ') : '', props.objectCount)}
+            title={props.countPreliminary ? tr(PRELIMINARY_HINT) : undefined}
           >
             {props.countPreliminary ? '≈ ' : ''}
             {props.objectCount}
@@ -507,8 +514,8 @@ export default function BedScene(props: BedSceneProps) {
         <button
           type="button"
           className="icon-btn bordered scene-reset"
-          aria-label="Сбросить вид"
-          data-tip="Сбросить вид"
+          aria-label={tr('Сбросить вид')}
+          data-tip={tr('Сбросить вид')}
           onClick={() => {
             apiRef.current?.resetView();
             setMoved(false);

@@ -1,15 +1,16 @@
+import { tr } from '@/i18n';
 import type { JobStatus } from '@/api/types';
 
 const LABELS: Record<JobStatus, string> = {
-  QUEUED: 'В очереди',
-  RUNNING: 'Выполняется',
-  SUCCEEDED: 'Готово',
-  FAILED: 'Ошибка',
-  FINALIZING: 'Сохранение',
-  LOST: 'Нет связи',
-  RETRY_WAIT: 'Ожидание повтора',
-  CANCELLED: 'Отменено',
-  EXPIRED: 'Истекло',
+  get QUEUED() { return tr('В очереди'); },
+  get RUNNING() { return tr('Выполняется'); },
+  get SUCCEEDED() { return tr('Готово'); },
+  get FAILED() { return tr('Ошибка'); },
+  get FINALIZING() { return tr('Сохранение'); },
+  get LOST() { return tr('Нет связи'); },
+  get RETRY_WAIT() { return tr('Ожидание повтора'); },
+  get CANCELLED() { return tr('Отменено'); },
+  get EXPIRED() { return tr('Истекло'); },
 };
 
 const PILL_CLASSES: Record<JobStatus, string> = {

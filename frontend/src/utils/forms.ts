@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 /** Границы полей форм — те же, что проверяет бэкенд (PackParams/ScheduleParams/CustomBed). */
 export interface Range {
   min: number;
@@ -50,9 +51,9 @@ export function buildNozzleClean(
   if (mode === 'off') return '';
   const every = mode === 'global' ? globalEvery : fromZEvery;
   if (!numberInRange(every, 1, Number.MAX_SAFE_INTEGER, true))
-    throw new Error('Период очистки должен быть целым числом ≥ 1');
+    throw new Error(tr('Период очистки должен быть целым числом ≥ 1'));
   if (mode === 'from-z' && !numberInRange(fromZ, Number.MIN_VALUE, 100000))
-    throw new Error('Высота очистки должна быть положительным числом');
+    throw new Error(tr('Высота очистки должна быть положительным числом'));
   // `global` without every means 10 in the CLI, not 1. Always send the actual UI value.
   return `${mode === 'global' ? 'global' : `from-z=${Number(fromZ)}`},every=${Number(every)}`;
 }
@@ -64,7 +65,7 @@ export function buildNozzleClean(
 export function buildSupportOverlap(value: string): [string, string][] {
   if (value.trim() === '') return [];
   if (!inRange(value, LIMITS.supportOverlapMm))
-    throw new Error(`Перекрытие поддержек: ${rangeHint(LIMITS.supportOverlapMm, 'мм')}`);
+    throw new Error(tr('Перекрытие поддержек: {0}', rangeHint(LIMITS.supportOverlapMm, tr('мм'))));
   return [['supportOverlapMm', String(Number(value))]];
 }
 
@@ -87,8 +88,8 @@ export function buildTimeFields(state: TimeFormState, amsAvailable: boolean): [s
   const fields: [string, string][] = [];
   if (state.windowOn) {
     if (!inRange(state.windowHours, LIMITS.windowHours))
-      throw new Error(`Окно печати: ${rangeHint(LIMITS.windowHours, 'ч')}`);
-    if (!inRange(state.marginPct, LIMITS.marginPct)) throw new Error(`Запас: ${rangeHint(LIMITS.marginPct, '%')}`);
+      throw new Error(tr('Окно печати: {0}', rangeHint(LIMITS.windowHours, tr('ч'))));
+    if (!inRange(state.marginPct, LIMITS.marginPct)) throw new Error(tr('Запас: {0}', rangeHint(LIMITS.marginPct, '%')));
     fields.push(['timeWindowHours', String(Number(state.windowHours))]);
     fields.push(['timeMarginPct', String(Number(state.marginPct))]);
   }
@@ -96,7 +97,7 @@ export function buildTimeFields(state: TimeFormState, amsAvailable: boolean): [s
     fields.push(['amsCorrection', 'true']);
     if (state.changeSeconds.trim() !== '') {
       if (!inRange(state.changeSeconds, LIMITS.changeSeconds))
-        throw new Error(`Смена прутка: ${rangeHint(LIMITS.changeSeconds, 'с')}`);
+        throw new Error(tr('Смена прутка: {0}', rangeHint(LIMITS.changeSeconds, tr('с'))));
       fields.push(['changeSeconds', String(Number(state.changeSeconds))]);
     }
   }

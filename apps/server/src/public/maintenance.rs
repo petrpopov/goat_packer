@@ -9,7 +9,7 @@ pub(super) const PHYSICAL: &str =
          from object_gc),0)+coalesce((select sum(size_bytes)
          from probe_cache_entries),0)+coalesce((select sum(reserved_bytes)
          from queue_jobs),0)+coalesce((select sum(expected_bytes)
-         from uploads where state in ('UPLOADING','RECEIVING')),0))::bigint";
+         from uploads where state in ('WAITING','UPLOADING','RECEIVING')),0))::bigint";
 pub(super) async fn owner_used(tx: &mut Tx<'_>, id: &str) -> Result<i64> {
     Ok(sqlx::query_scalar(
         "select (coalesce((select sum(expected_bytes) from uploads

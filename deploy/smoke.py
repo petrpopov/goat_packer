@@ -30,7 +30,15 @@ class Client:
     def upload(self, path):
         data=path.read_bytes()
         u=self.call('POST','/uploads',{'name':path.name,'sizeBytes':len(data)})
-        return self.call('PUT',f'/uploads/{u["fileId"]}/content',data)
+        route='/uploads/'+u['fileId']
+        deadline=time.monotonic()+300
+        while u['state']=='WAITING':
+            if time.monotonic()>=deadline:
+                self.call('DELETE',route)
+                raise TimeoutError('upload queue')
+            time.sleep(2)
+            u=self.call('POST',route+'/claim')
+        return self.call('PUT',route+'/content',data)
     def job(self, body):return self.call('POST','/jobs',body,{'Idempotency-Key':str(uuid.uuid4())})
     def wait(self, id, timeout):
         deadline=time.monotonic()+timeout;previous=None

@@ -1,5 +1,7 @@
 # Self-contained test data
 
+[Software license: GPL-3.0-only](../../LICENSE) · [GitHub](https://github.com/petrpopov/goat_packer) · [Third-party notices](../../THIRD_PARTY.md)
+
 Shared by `crates/packer`, `crates/jobs`, `apps/cli` and `apps/server`. Tests resolve this directory from their crate manifest, never from the process cwd.
 
 Every file here is a regular, versionable project file. Tests never resolve sibling model

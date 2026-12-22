@@ -1,6 +1,8 @@
+import SubmissionNotice from '@/components/SubmissionNotice';
+import { useJobSubmission } from '@/hooks/useJobSubmission';
+import { tr } from '@/i18n';
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { useMutation } from '@tanstack/react-query';
 import { startCalibrationJob } from '@/api/services';
 import AmsCalculator from '@/components/AmsCalculator';
 import Field from '@/components/Field';
@@ -12,13 +14,13 @@ import { useProfileDetection } from '@/hooks/useProfileDetection';
 import { useProfiles } from '@/hooks/useProfiles';
 import { pushToast } from '@/store/useToastStore';
 import { calibrationValues, readStoredCalibration, storeCalibration } from '@/utils/calibration';
-import { apiErrorMessage, errorMessage } from '@/utils/jobs';
+import { errorMessage } from '@/utils/jobs';
 
 type Variant = 'normal' | 'perfectionist';
 
 const VARIANTS: { value: Variant; label: string }[] = [
-  { value: 'normal', label: 'Обычный — 10 смен, ≈±12 с' },
-  { value: 'perfectionist', label: 'Перфекционист — 30 смен, ≈±4 с' },
+  { value: 'normal', get label() { return tr('Обычный — 10 смен, ≈±12 с'); } },
+  { value: 'perfectionist', get label() { return tr('Перфекционист — 30 смен, ≈±4 с'); } },
 ];
 
 /**
@@ -50,21 +52,20 @@ export default function CalibrationPage({ embedded = false, onClose }: { embedde
   }, [result]);
 
   const detectionError = detection.isError
-    ? errorMessage(detection.error, 'Не удалось проверить файл')
+    ? errorMessage(detection.error, tr('Не удалось проверить файл'))
     : file !== null && detection.isSuccess && detectedProfileId === null
       ? detection.data?.printerModel
-        ? `Для принтера «${detection.data.printerModel}» не найден подходящий профиль.`
-        : 'В проекте не указан printer_model. Сохраните проект с выбранным принтером в слайсере.'
+        ? tr('Для принтера «{0}» не найден подходящий профиль.', detection.data.printerModel)
+        : tr('В проекте не указан printer_model. Сохраните проект с выбранным принтером в слайсере.')
       : null;
 
-  const startMutation = useMutation({
-    mutationFn: startCalibrationJob,
-    onSuccess: (response) => {
+  const startMutation = useJobSubmission(
+    startCalibrationJob,
+    (response) => {
       setJobId(response.jobId);
-      pushToast('Готовлю тестовые файлы', 'success');
+      pushToast(tr('Готовлю тестовые файлы'), 'success');
     },
-    onError: (error) => pushToast(apiErrorMessage(error, 'Не удалось выполнить запрос'), 'error'),
-  });
+  );
 
   const busy = jobActive || startMutation.isPending;
   const canSubmit = file !== null && profile !== null && calibrationNeeded && detectedProfileId !== null && !busy;
@@ -85,13 +86,13 @@ export default function CalibrationPage({ embedded = false, onClose }: { embedde
     <div className={embedded ? 'stack' : 'page'}>
       {embedded ? (
         <div className="side-head">
-          <h2>Калибровка смены прутка</h2>
+          <h2>{tr('Калибровка смены прутка')}</h2>
           <button
             type="button"
             className="icon-btn"
             onClick={onClose}
-            aria-label="Закрыть"
-            data-tip="Закрыть"
+            aria-label={tr('Закрыть')}
+            data-tip={tr('Закрыть')}
             data-tip-align="end"
           >
             <Icon name="x" />
@@ -99,10 +100,9 @@ export default function CalibrationPage({ embedded = false, onClose }: { embedde
         </div>
       ) : (
         <div>
-          <h1 className="page-title">Калибровка AMS</h1>
+          <h1 className="page-title">{tr('Калибровка AMS')}</h1>
           <p className="page-subtitle">
-            Слайсер занижает время смены прутка. Две короткие печати из вашего проекта покажут, сколько смена длится на
-            самом деле — это значение уточнит оценки упаковки и расписания.
+            {tr('Слайсер занижает время смены прутка. Две короткие печати из вашего проекта покажут, сколько смена длится на самом деле — это значение уточнит оценки упаковки и расписания.')}
           </p>
         </div>
       )}
@@ -112,8 +112,8 @@ export default function CalibrationPage({ embedded = false, onClose }: { embedde
           {/* В узкой панели поля идут в одну колонку. */}
           <div className={embedded ? 'stack' : 'form-grid'}>
             <Field
-              label="Профиль принтера"
-              hint={detectedProfileId ? 'Определён по файлу — выбор заблокирован' : undefined}
+              label={tr('Профиль принтера')}
+              hint={detectedProfileId ? tr('Определён по файлу — выбор заблокирован') : undefined}
             >
               <select
                 className="input"
@@ -121,7 +121,7 @@ export default function CalibrationPage({ embedded = false, onClose }: { embedde
                 onChange={(event) => setChosenProfileId(event.target.value)}
                 disabled={detectedProfileId !== null || busy}
               >
-                <option value="">{profilesLoading ? 'Загрузка…' : '— выберите профиль —'}</option>
+                <option value="">{profilesLoading ? tr('Загрузка…') : tr('— выберите профиль —')}</option>
                 {profiles.map((candidate) => (
                   <option key={candidate.id} value={candidate.id}>
                     {candidate.name}
@@ -129,7 +129,7 @@ export default function CalibrationPage({ embedded = false, onClose }: { embedde
                 ))}
               </select>
             </Field>
-            <Field label="Вариант теста" hint="больше смен — дольше печать B, но точнее результат">
+            <Field label={tr('Вариант теста')} hint={tr('больше смен — дольше печать B, но точнее результат')}>
               <select
                 className="input"
                 value={variant}
@@ -147,14 +147,12 @@ export default function CalibrationPage({ embedded = false, onClose }: { embedde
 
           {!calibrationNeeded ? (
             <div className="warn-block">
-              Для этого принтера калибровка не нужна: он меняет пруток без AMS, коррекция времени смены ему не
-              требуется.
+              {tr('Для этого принтера калибровка не нужна: он меняет пруток без AMS, коррекция времени смены ему не требуется.')}
             </div>
           ) : (
             <>
               <p className="field-hint">
-                Загрузите любой свой проект 3MF для этого принтера минимум с двумя филаментами: тест возьмёт из него
-                принтер, настройки печати, филаменты и тип AMS.
+                {tr('Загрузите любой свой проект 3MF для этого принтера минимум с двумя филаментами: тест возьмёт из него принтер, настройки печати, филаменты и тип AMS.')}
               </p>
               <FileDrop file={file} onFileChange={setFile} disabled={busy} />
               {detectionError ? <div className="error-block">{detectionError}</div> : null}
@@ -164,15 +162,16 @@ export default function CalibrationPage({ embedded = false, onClose }: { embedde
           <div className="form-actions">
             <button type="submit" className="btn btn-primary" disabled={!canSubmit}>
               {startMutation.isPending ? <span className="spinner" aria-hidden="true" /> : null}
-              Подготовить тест
+              {tr('Подготовить тест')}
             </button>
             {file !== null && detection.isPending ? (
-              <span className="field-hint">Определяю принтер по файлу…</span>
+              <span className="field-hint">{tr('Определяю принтер по файлу…')}</span>
             ) : null}
           </div>
         </section>
       </form>
 
+      <SubmissionNotice pending={startMutation.pending} />
       <JobCard
         jobId={jobId}
         onDismiss={() => setJobId(null)}

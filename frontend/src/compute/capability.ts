@@ -1,8 +1,9 @@
+import { tr } from '@/i18n';
 /**
  * Может ли этот браузер считать упаковку сам. Проверки дешёвые и без расчёта; скорость
  * проверяет отдельно калибровочный тест (benchmark.ts).
  */
-import { localThreads } from './packer';
+import { localThreads, singleThread } from './packer';
 
 /** Меньше потоков — расчёт заметно дольше сервера, предлагать не стоит. */
 const MIN_THREADS = 4;
@@ -21,7 +22,7 @@ export type Capability = { ok: true; threads: number } | { ok: false; reason: st
 function canReserveJobMemory(): boolean {
   try {
     const pages = Math.ceil(JOB_MEMORY_BYTES / PAGE_BYTES);
-    new WebAssembly.Memory({ initial: pages, maximum: pages, shared: true });
+    new WebAssembly.Memory({ initial: pages, maximum: pages, shared: !singleThread });
     return true;
   } catch {
     return false;
@@ -29,18 +30,17 @@ function canReserveJobMemory(): boolean {
 }
 
 export function localCapability(): Capability {
-  if (
-    typeof SharedArrayBuffer === 'undefined' ||
-    !globalThis.crossOriginIsolated ||
-    typeof WebAssembly === 'undefined'
-  ) {
-    return { ok: false, reason: 'браузер не даёт нужных функций (SharedArrayBuffer)' };
+  if (typeof WebAssembly === 'undefined')
+    return { ok: false, reason: tr('WebAssembly недоступен. Откройте страницу в браузере с поддержкой WebAssembly.') };
+  if (!singleThread && (typeof SharedArrayBuffer === 'undefined' || !globalThis.crossOriginIsolated)) {
+    return { ok: false, reason: tr('браузер не даёт нужных функций (SharedArrayBuffer)') };
   }
   const threads = localThreads();
-  if (threads < MIN_THREADS) return { ok: false, reason: `у компьютера ${threads} потока — расчёт был бы долгим` };
+  if (!singleThread && threads < MIN_THREADS)
+    return { ok: false, reason: tr('у компьютера {0} потока — расчёт был бы долгим', threads) };
   const deviceMemory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
   if ((deviceMemory !== undefined && deviceMemory < MIN_DEVICE_MEMORY_GB) || !canReserveJobMemory()) {
-    return { ok: false, reason: 'браузеру не хватает памяти для расчёта (нужно ~1.3 ГБ)' };
+    return { ok: false, reason: tr('браузеру не хватает памяти для расчёта (нужно ~1.3 ГБ)') };
   }
   return { ok: true, threads };
 }

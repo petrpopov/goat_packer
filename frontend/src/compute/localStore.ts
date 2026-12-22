@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 /**
  * IndexedDB этого браузера: задачи, посчитанные на компьютере (вход, результат, лог), и кэш
  * пакера (`--cache-dir`: модели поддержек, огибающие, раскладки) между задачами. На сервер
@@ -13,7 +14,7 @@ export function bindLocalOwner(id: string) {
   if (dbName && next !== dbName) {
     // В другой вкладке сменился аккаунт; очищаем также живые задачи и кэши React Query.
     location.reload();
-    throw new Error('Аккаунт изменился');
+    throw new Error(tr('Аккаунт изменился'));
   }
   dbName = next;
 }
@@ -55,7 +56,7 @@ interface CacheEntry {
 let opened: Promise<IDBDatabase> | null = null;
 
 function database(): Promise<IDBDatabase> {
-  if (!dbName) throw new Error('Войдите, чтобы открыть локальные задачи');
+  if (!dbName) throw new Error(tr('Войдите, чтобы открыть локальные задачи'));
   const name = dbName;
   opened ??= new Promise((resolve, reject) => {
     const request = indexedDB.open(name, DB_VERSION);

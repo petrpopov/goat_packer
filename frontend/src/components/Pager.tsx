@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 import type { ReactNode } from 'react';
 
 /** «Назад · N · Далее» для списков, которые бэкенд отдаёт страницами по pageSize. */
@@ -17,11 +18,11 @@ export default function Pager({
   return (
     <div className="form-actions">
       <button className="btn" disabled={page === 0} onClick={() => onChange(page - 1)}>
-        Назад
+        {tr('Назад')}
       </button>
       <span>{label}</span>
       <button className="btn" disabled={(page + 1) * pageSize >= total} onClick={() => onChange(page + 1)}>
-        Далее
+        {tr('Далее')}
       </button>
     </div>
   );

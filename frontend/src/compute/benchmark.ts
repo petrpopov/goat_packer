@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 /**
  * Калибровочный тест этого компьютера: `colored_3mf_packer --benchmark` в браузере (тот же тест
  * сервер гоняет нативно на старте исполнителя). Результат хранится в localStorage на сборку и
@@ -53,7 +54,7 @@ export async function measureBenchmark(signal?: AbortSignal): Promise<LocalBench
     signal,
   });
   const seconds = benchmarkSeconds(stdout);
-  if (result.code !== 0 || seconds === null) throw new Error('Тест скорости в браузере не удался');
+  if (result.code !== 0 || seconds === null) throw new Error(tr('Тест скорости в браузере не удался'));
   const measured: LocalBenchmark = {
     seconds,
     threads: localThreads(),

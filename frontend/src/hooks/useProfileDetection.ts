@@ -1,3 +1,5 @@
+import { standalone } from '@/api/http';
+import { tr } from '@/i18n';
 import { randomId } from '../utils/randomId';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -19,8 +21,8 @@ export function useProfileDetection(file: File | null, profiles: PrinterProfile[
     // Определение на сервере идёт в браузере по каталогу: без каталога его не сделать.
     enabled: file !== null && profiles.length > 0,
     queryFn: async ({ signal }) => {
-      if (!file) throw new Error('Файл не выбран');
-      setUpload({ sent: 0, total: file.size });
+      if (!file) throw new Error(tr('Файл не выбран'));
+      if (!standalone) setUpload({ sent: 0, total: file.size });
       try {
         return await detectProfile(file, profiles, signal, (sent, total) => setUpload({ sent, total }));
       } finally {

@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 /**
  * Прогресс задачи, посчитанной в браузере, из JSON-событий пакера (GOAT_LOG_FORMAT=json): тот же
  * JobStage, процент и русское сообщение, что сервер строит в ProgressTracker.kt / PackStage.kt /
@@ -144,12 +145,12 @@ export class LocalProgress {
   }
 
   private note(stage: string): string | null {
-    if (stage === 'modelling') return this.rotations.length > 0 ? `повороты ${this.rotations.join(', ')}` : null;
+    if (stage === 'modelling') return this.rotations.length > 0 ? tr('повороты {0}', this.rotations.join(', ')) : null;
     if (stage !== 'packing') return null;
     const parts: string[] = [];
     if (this.variants > 1)
-      parts.push(`${this.variants} ${pluralRu(this.variants, ['вариант', 'варианта', 'вариантов'])} зазора`);
-    if (this.resolutions.length > 0) parts.push(`сетка ${this.resolutions.join(' → ')} мм`);
+      parts.push(tr('{0} {1} зазора', this.variants, pluralRu(this.variants, [tr('вариант'), tr('варианта'), tr('вариантов')])));
+    if (this.resolutions.length > 0) parts.push(tr('сетка {0} мм', this.resolutions.join(' → ')));
     return parts.length > 0 ? parts.join(' · ') : null;
   }
 
@@ -180,21 +181,21 @@ export class LocalProgress {
     const sub = this.label ? ` · ${this.label}` : '';
     switch (this.stage) {
       case 'orientation':
-        return `Подбор угла${sub}`;
+        return tr('Подбор угла{0}', sub);
       case 'geometry':
-        return `Геометрия модели${sub}`;
+        return tr('Геометрия модели{0}', sub);
       case 'modelling':
-        return `Модель поддержек${sub}`;
+        return tr('Модель поддержек{0}', sub);
       case 'packing':
-        return `Раскладка объектов${sub}`;
+        return tr('Раскладка объектов{0}', sub);
       case 'estimating':
-        return `Оценка времени печати${sub}`;
+        return tr('Оценка времени печати{0}', sub);
       case 'assembling':
-        return `Сборка проекта${this.objects ? ` (${objectsText(this.objects)})` : ''}`;
+        return tr('Сборка проекта{0}', this.objects ? ` (${objectsText(this.objects)})` : '');
       case 'writing':
-        return 'Запись результата';
+        return tr('Запись результата');
       default:
-        return 'Запуск расчёта в браузере';
+        return tr('Запуск расчёта в браузере');
     }
   }
 

@@ -124,7 +124,10 @@ impl JobRequest {
                 return Err(Error::bad("Значение вне допустимого диапазона"));
             }
         }
-        if (r.auto_orient || r.tower_width.is_some() || r.slicer.is_some() || r.custom_bed.is_some())
+        if (r.auto_orient
+            || r.tower_width.is_some()
+            || r.slicer.is_some()
+            || r.custom_bed.is_some())
             && r.kind != Kind::Pack
         {
             return Err(Error::bad("Настройка доступна только для упаковки"));

@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 import { useEffect } from 'react';
 import type { ReactNode } from 'react';
 import Icon from './Icon';
@@ -26,8 +27,8 @@ export default function ScenePopover({
         <button
           type="button"
           className="icon-btn"
-          aria-label="Закрыть"
-          data-tip="Закрыть"
+          aria-label={tr('Закрыть')}
+          data-tip={tr('Закрыть')}
           data-tip-align="end"
           onClick={onClose}
         >

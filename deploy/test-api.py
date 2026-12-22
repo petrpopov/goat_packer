@@ -6,6 +6,7 @@ The server, local object store, printer catalog and generated project are privat
 """
 import argparse
 import contextlib
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
@@ -62,7 +63,7 @@ def server(binary, root):
                GOAT_BIND=f'127.0.0.1:{port}', GOAT_JOBS_ROOT=str(root / 'jobs'),
                GOAT_PROFILES_DIR=str(FIXTURES / 'profiles'), LOCAL_STORAGE_ROOT=str(root / 'files'),
                STORAGE_MODE='file', COOKIE_SECURE='false',
-               WORKER_CPUS='2', ADMIN_LOGIN='admin', ADMIN_PASSWORD=uuid.uuid4().hex)
+               WORKER_CPUS='2', MAX_QUEUE='10', MAX_UPLOAD_BYTES=str(50 << 20), UPLOAD_MEMORY_MIB='256', ADMIN_LOGIN='admin', ADMIN_PASSWORD=uuid.uuid4().hex)
     with log.open('wb') as out, subprocess.Popen([binary], env=env, stdout=out, stderr=out) as proc:
         try:
             for _ in range(120):
@@ -89,6 +90,90 @@ def server(binary, root):
                 proc.kill()
 
 
+def upload_queue(origin, owner, reader, project):
+    clients = [owner, reader]
+    for _ in range(8):
+        client = Client(origin)
+        client.call('POST', '/auth/register', {'login':'native-'+uuid.uuid4().hex[:12], 'password':uuid.uuid4().hex})
+        clients.append(client)
+
+    def reserve(client, size):
+        return client.call('POST', '/uploads', {'name':project.name, 'sizeBytes':size})
+
+    # Ten small files fit at once; a pair of maximum-size files uses most of the same budget.
+    data = project.read_bytes()
+    with ThreadPoolExecutor(max_workers=10) as pool:
+        small = list(pool.map(lambda c: reserve(c, len(data)), clients))
+        assert all(t['state']=='UPLOADING' for t in small)
+        def send(pair):
+            client, ticket = pair
+            route = '/uploads/'+ticket['fileId']
+            ready = client.call('PUT', route+'/content', data)
+            assert ready['state']=='READY'
+            return client.job({'kind':'PACK', 'fileId':ready['fileId'], 'profileId':ready['profileId']})['jobId']
+        jobs = list(pool.map(send, zip(clients, small)))
+        positions = [c.call('GET', '/jobs/'+j)['queuePosition'] for c,j in zip(clients, jobs)]
+        assert sorted(positions) == list(range(1, 11))
+
+        # Workers are paused. A full compute queue must stall new uploads without losing their place.
+        overflow = reserve(owner, len(data))
+        pending = '/uploads/'+overflow['fileId']
+        assert overflow['state']=='WAITING'
+        assert owner.call('POST', pending+'/claim')['queuePosition']==1
+        i = positions.index(1)
+        clients[i].call('POST', '/jobs/'+jobs[i]+'/cancel')
+        assert owner.call('POST', pending+'/claim')['state']=='UPLOADING'
+        owner.call('DELETE', pending)
+        for client, job, ticket, pos in zip(clients, jobs, small, positions):
+            route = '/jobs/'+job
+            if pos != 1:
+                client.call('POST', route+'/cancel')
+            assert client.call('GET', route)['status']=='CANCELLED'
+            client.call('DELETE', route)
+            client.call('DELETE', '/uploads/'+ticket['fileId'])
+
+        heavy = list(pool.map(lambda c: reserve(c, 50 << 20), clients))
+    active = [(c, t) for c, t in zip(clients, heavy) if t['state']=='UPLOADING']
+    waiting = sorted([(c, t) for c, t in zip(clients, heavy) if t['state']=='WAITING'],
+                     key=lambda pair: pair[1]['queuePosition'])
+    assert len(active)==2 and [t['queuePosition'] for _,t in waiting]==list(range(1,9))
+    first, first_ticket = waiting[0]
+    route = '/uploads/'+first_ticket['fileId']
+    outsider = active[0][0]
+    expect_error(404, lambda: outsider.call('POST', route+'/claim'))
+    expect_error(404, lambda: outsider.call('DELETE', route))
+    expect_error(400, lambda: first.call('PUT', route+'/content', data))
+    assert first.call('POST', route+'/claim')['queuePosition']==1
+    assert first.call('GET', '/uploads')[0]['queuePosition']==1
+    expect_error(404, lambda: outsider.call('POST', route+'/cancel'))
+    first.call('POST', route+'/cancel')
+    expect_error(404, lambda: first.call('POST', route+'/claim'))
+    next_client, next_ticket = waiting[1]
+    claim = '/uploads/'+next_ticket['fileId']+'/claim'
+    assert next_client.call('POST', claim)['queuePosition']==1
+    outsider.call('DELETE', '/uploads/'+active[0][1]['fileId'])
+    last, last_ticket = waiting[-1]
+    assert last.call('POST', '/uploads/'+last_ticket['fileId']+'/claim')['state']=='WAITING'
+    for _ in range(2):
+        assert next_client.call('POST', claim)['state']=='UPLOADING'
+    for client,ticket in active[1:] + waiting[1:]:
+        client.call('DELETE', '/uploads/'+ticket['fileId'])
+
+    # Same account: a second upload waits instead of being rejected.
+    one = reserve(owner, len(data))
+    two = reserve(owner, len(data))
+    assert two['state']=='WAITING'
+    second = '/uploads/'+two['fileId']
+    expect_error(400, lambda: owner.call('PUT', second+'/content', data))
+    owner.call('DELETE', '/uploads/'+one['fileId'])
+    assert owner.call('POST', second+'/claim')['state']=='UPLOADING'
+    assert owner.call('PUT', second+'/content', data)['state']=='READY'
+    expect_error(404, lambda: owner.call('POST', second+'/cancel'))
+    assert owner.call('GET', second)['state']=='READY'
+    owner.call('DELETE', second)
+    print('PASS: 10 concurrent uploads, weighted admission, FIFO, cancellation and ownership')
+
+
 def check(binary):
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
@@ -113,6 +198,7 @@ def check(binary):
                 expect_error(401, lambda: client.call('GET', '/jobs'))
                 assert client.call('POST', '/auth/login', creds)['id'] == account['id']
             expect_error(403, lambda: owner.call('POST', '/uploads', {}, {'X-XSRF-TOKEN':'invalid'}))
+            upload_queue(origin, owner, reader, project)
             upload = owner.upload(project)
             assert upload['profileId'] == 'test_corner_bed' and upload['originalName'] == project.name
             body = {'kind':'PACK', 'fileId':upload['fileId'], 'profileId':upload['profileId'], 'attempts':50, 'precision':'fast', 'layout':'grid'}
@@ -132,7 +218,10 @@ def check(binary):
             expect_error(404, lambda: reader.call('DELETE', route))
             owner.call('POST', route+'/share')
             expect_error(404, lambda: reader.call('GET', route))
-            owner.call('DELETE', route)
+            expect_error(404, lambda: reader.call('POST', route+'/cancel'))
+            assert owner.call('GET', route)['queuePosition'] == 1
+            owner.call('POST', route+'/cancel')
+            owner.call('POST', route+'/cancel')
             assert owner.call('GET', route)['status'] == 'CANCELLED'
             owner.call('DELETE', route)
             pause(False)
@@ -140,6 +229,8 @@ def check(binary):
                 job = owner.job(body)['jobId']
                 result = owner.wait(job, 120)
                 assert result['pack']['objectCount'] > 0
+                owner.call('POST', '/jobs/'+job+'/cancel')
+                assert owner.call('GET', '/jobs/'+job)['status']=='SUCCEEDED'
                 owner.verify_downloads(result)
                 report = next(a for a in result['artifacts'] if a['name'].endswith('verification.json'))
                 url = owner.call('POST', f'/jobs/{job}/artifacts/{report["id"]}/download')['url']

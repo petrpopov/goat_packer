@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 /** Файлы задачи: что показывать пользователю, как подписать и как скачать. */
 
 import { downloadArtifact } from '../api/services';
@@ -13,10 +14,10 @@ export const isPlateFile = (artifact: JobArtifact) => artifact.name.endsWith('.3
 
 /** Человеческие подписи файлов упаковки; результат — первым. */
 export function describeArtifact(name: string): { label: string; order: number } {
-  if (name.endsWith('.3mf')) return { label: `${name} — стол для слайсера`, order: 0 };
-  if (name === PACK_LOG) return { label: 'Журнал упаковки', order: 1 };
-  if (name.endsWith('verification.json')) return { label: 'Отчёт пакера (JSON)', order: 2 };
-  if (name === 'placements.json') return { label: 'Координаты объектов (JSON)', order: 3 };
+  if (name.endsWith('.3mf')) return { label: tr('{0} — стол для слайсера', name), order: 0 };
+  if (name === PACK_LOG) return { label: tr('Журнал упаковки'), order: 1 };
+  if (name.endsWith('verification.json')) return { label: tr('Отчёт пакера (JSON)'), order: 2 };
+  if (name === 'placements.json') return { label: tr('Координаты объектов (JSON)'), order: 3 };
   return { label: name, order: 4 };
 }
 
@@ -29,6 +30,6 @@ export function visibleArtifacts(artifacts: JobArtifact[]): JobArtifact[] {
 /** Скачать файл; ошибка (например, истёкшая подписанная ссылка) — тостом. */
 export function startDownload(artifact: JobArtifact): void {
   downloadArtifact(artifact).catch((error: unknown) =>
-    pushToast(errorMessage(error, 'Не удалось скачать файл'), 'error')
+    pushToast(errorMessage(error, tr('Не удалось скачать файл')), 'error')
   );
 }

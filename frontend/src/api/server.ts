@@ -30,6 +30,7 @@ export const listJobs = (page: number) => serverApi.get<PageOf<JobStatusResponse
 export const removeJob = (id: string) => serverApi.delete(`/jobs/${id}`);
 
 export const listUploads = () => serverApi.get<UploadedFile[]>('/uploads');
+export const cancelUpload = (id: string) => serverApi.post<void>(`/uploads/${encodeURIComponent(id)}/cancel`);
 export const removeUpload = (id: string) => serverApi.delete(`/uploads/${id}`);
 
 /** Ключи кэша админки: действия сбрасывают свои списки и журнал. */

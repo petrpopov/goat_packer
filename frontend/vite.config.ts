@@ -1,4 +1,5 @@
 import react from '@vitejs/plugin-react';
+import { licenseFiles } from './licenses';
 import { fileURLToPath, URL } from 'node:url';
 import { execSync } from 'node:child_process';
 import { defineConfig, loadEnv } from 'vite';
@@ -30,7 +31,7 @@ export default defineConfig(({ mode }) => {
   // The DB-free API has no /api/v2/auth endpoints. Do not send portal logins to it.
   const target = env.GOAT_API_TARGET ?? (portal ? 'http://127.0.0.1:19191' : 'http://127.0.0.1:19190');
   return {
-    plugins: [react()],
+    plugins: [react(), licenseFiles()],
     define: {
       __GOAT_BUILD__: JSON.stringify(build),
       'import.meta.env.VITE_SERVER_MODE': JSON.stringify(String(portal)),

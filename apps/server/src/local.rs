@@ -35,6 +35,7 @@ struct Local {
 struct Job {
     dir: tempfile::TempDir,
     stop: Arc<AtomicBool>,
+    cancelled: tokio::sync::Notify,
     live: Live,
     view: Mutex<V>,
     original: String,
@@ -179,6 +180,7 @@ async fn start(State(s): State<S>, Path(kind): Path<String>, m: Multipart) -> Re
         dir,
         live: Default::default(),
         stop: Default::default(),
+        cancelled: Default::default(),
         view: Mutex::new(view),
         kind: r.kind,
         original: original.clone(),
@@ -212,8 +214,17 @@ async fn start(State(s): State<S>, Path(kind): Path<String>, m: Multipart) -> Re
     };
     let jid = id.clone();
     tokio::spawn(async move {
-        let _slot = s.slots.clone().acquire_owned().await.unwrap();
-        job.view.lock().unwrap()["status"] = "RUNNING".into();
+        let _slot = tokio::select! {
+            _ = job.cancelled.notified() => return,
+            slot = s.slots.clone().acquire_owned() => slot.unwrap(),
+        };
+        {
+            let mut view = job.view.lock().unwrap();
+            if job.stop.load(Ordering::Relaxed) {
+                return;
+            }
+            view["status"] = "RUNNING".into();
+        }
         let j = job.clone();
         let result = tokio::task::spawn_blocking(move || {
             task.run(&j.live, j.stop.clone(), s.config.threads, s.config.timeout)
@@ -251,6 +262,18 @@ async fn start(State(s): State<S>, Path(kind): Path<String>, m: Multipart) -> Re
 async fn status(State(s): State<S>, Path(id): Path<String>) -> Result<Json<V>> {
     let j = s.job(&id)?;
     let mut v = j.view.lock().unwrap().clone();
+    if v["status"] == "QUEUED" {
+        let ahead = s
+            .jobs
+            .lock()
+            .unwrap()
+            .values()
+            .filter(|other| {
+                other.created < j.created && other.view.lock().unwrap()["status"] == "QUEUED"
+            })
+            .count();
+        v["queuePosition"] = json!(ahead + 1);
+    }
     let live = j.live.status();
     for key in ["stage", "layout", "phaseMessage"] {
         v[key] = live[key].clone()
@@ -264,9 +287,16 @@ async fn status(State(s): State<S>, Path(id): Path<String>) -> Result<Json<V>> {
 async fn cancel(State(s): State<S>, Path(id): Path<String>) -> Result<Json<V>> {
     let mut jobs = s.jobs.lock().unwrap();
     let job = jobs.get(&id).ok_or_else(Error::missing)?;
-    if job.view.lock().unwrap()["finishedAt"].is_null() {
-        job.stop.store(true, Ordering::Relaxed)
+    let mut view = job.view.lock().unwrap();
+    if view["finishedAt"].is_null() {
+        job.stop.store(true, Ordering::Relaxed);
+        if view["status"] == "QUEUED" {
+            view["status"] = "CANCELLED".into();
+            view["finishedAt"] = json!(Utc::now());
+            job.cancelled.notify_one();
+        }
     } else {
+        drop(view);
         jobs.remove(&id);
     }
     Ok(Json(json!({})))

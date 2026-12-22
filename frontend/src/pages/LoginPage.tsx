@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 import { useState, type FormEvent } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { serverApi } from '@/api/http';
@@ -18,7 +19,7 @@ export default function LoginPage({ step, next }: { step: LoginStep; next: strin
     onLink = useLinkHandler();
   const register = step === 'register',
     reset = step === 'code';
-  const action = register ? 'Создать аккаунт' : reset ? 'Сохранить пароль' : 'Войти';
+  const action = register ? tr('Создать аккаунт') : reset ? tr('Сохранить пароль') : tr('Войти');
   const mutation = useMutation({
     mutationFn: async () => {
       const request = authRequest(step, { login, password, token });
@@ -27,7 +28,7 @@ export default function LoginPage({ step, next }: { step: LoginStep; next: strin
     },
     onSuccess: () => {
       if (reset) {
-        pushToast('Пароль изменён. Войдите с новым паролем.', 'success');
+        pushToast(tr('Пароль изменён. Войдите с новым паролем.'), 'success');
         navigate(loginLink('signin', next), { replace: true });
       } else {
         // Start the owner's workspace with clean query, form and file caches.
@@ -52,23 +53,23 @@ export default function LoginPage({ step, next }: { step: LoginStep; next: strin
           <i />
           Goat Packer
         </p>
-        <h1>{register ? 'Создать аккаунт' : reset ? 'Новый пароль' : 'Вход в кабинет'}</h1>
+        <h1>{register ? tr('Создать аккаунт') : reset ? tr('Новый пароль') : tr('Вход в кабинет')}</h1>
         <p className="auth-sub">
           {register
-            ? 'Логин и пароль откроют упаковщик и расписание.'
+            ? tr('Логин и пароль откроют упаковщик и расписание.')
             : reset
-              ? 'Попросите у администратора одноразовый код и введите его здесь.'
+              ? tr('Попросите у администратора одноразовый код и введите его здесь.')
               : next.startsWith('/schedule')
-                ? 'Войдите, чтобы составить расписание печати.'
+                ? tr('Войдите, чтобы составить расписание печати.')
                 : next.startsWith('/pack')
-                  ? 'Войдите, чтобы открыть упаковщик.'
-                  : 'Здесь ваши инструменты и задачи печати.'}
+                  ? tr('Войдите, чтобы открыть упаковщик.')
+                  : tr('Здесь ваши инструменты и задачи печати.')}
         </p>
         <form onSubmit={submit}>
           {reset ? (
             <div className="field">
               <label className="field-label" htmlFor="tk">
-                Код администратора
+                {tr('Код администратора')}
               </label>
               <input
                 id="tk"
@@ -82,7 +83,7 @@ export default function LoginPage({ step, next }: { step: LoginStep; next: strin
           ) : (
             <div className="field">
               <label className="field-label" htmlFor="lg">
-                Логин
+                {tr('Логин')}
               </label>
               <input
                 id="lg"
@@ -96,13 +97,13 @@ export default function LoginPage({ step, next }: { step: LoginStep; next: strin
                 onChange={(e) => setLogin(e.target.value)}
                 required
               />
-              {register && <span className="field-hint">От 3 символов. Можно использовать адрес электронной почты.</span>}
+              {register && <span className="field-hint">{tr('От 3 символов. Можно использовать адрес электронной почты.')}</span>}
             </div>
           )}
           <div className="field">
             <span className="field-label label-row">
-              <label htmlFor="pw">{reset ? 'Новый пароль' : 'Пароль'}</label>
-              {step === 'signin' && link('code', 'Забыли пароль?')}
+              <label htmlFor="pw">{reset ? tr('Новый пароль') : tr('Пароль')}</label>
+              {step === 'signin' && link('code', tr('Забыли пароль?'))}
             </span>
             <div className="input-suffix">
               <input
@@ -119,13 +120,13 @@ export default function LoginPage({ step, next }: { step: LoginStep; next: strin
               <button
                 type="button"
                 className="icon-btn"
-                aria-label={shown ? 'Скрыть пароль' : 'Показать пароль'}
+                aria-label={shown ? tr('Скрыть пароль') : tr('Показать пароль')}
                 onClick={() => setShown((v) => !v)}
               >
                 <Icon name={shown ? 'eye-off' : 'eye'} />
               </button>
             </div>
-            {step !== 'signin' && <span className="field-hint">Минимум {PASSWORD_MIN} символов</span>}
+            {step !== 'signin' && <span className="field-hint">{tr('Минимум')} {PASSWORD_MIN} {tr('символов')}</span>}
           </div>
           {mutation.isError && (
             <p role="alert" className="error-block">
@@ -133,16 +134,16 @@ export default function LoginPage({ step, next }: { step: LoginStep; next: strin
             </p>
           )}
           <button className="btn btn-primary btn-lg" disabled={mutation.isPending}>
-            {mutation.isPending ? 'Подождите…' : action}
+            {mutation.isPending ? tr('Подождите…') : action}
           </button>
         </form>
         <p className="auth-foot">
           {register ? (
-            <>Уже есть аккаунт? {link('signin', 'Войти')}</>
+            <>{tr('Уже есть аккаунт?')} {link('signin', tr('Войти'))}</>
           ) : reset ? (
-            link('signin', 'Вернуться ко входу')
+            link('signin', tr('Вернуться ко входу'))
           ) : (
-            <>Нет аккаунта? {link('register', 'Создать аккаунт')}</>
+            <>{tr('Нет аккаунта?')} {link('register', tr('Создать аккаунт'))}</>
           )}
         </p>
       </div>

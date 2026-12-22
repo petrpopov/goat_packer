@@ -1,6 +1,9 @@
+import { standalone } from '@/api/http';
+import { useJobSubmission } from '@/hooks/useJobSubmission';
+import { tr } from '@/i18n';
 import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { fetchPackerProfile, startPackJob } from '@/api/services';
 import type { PrinterProfile } from '@/api/types';
 import { isLocalJobId, localParamsView, startLocalPack } from '@/compute/localJobs';
@@ -9,9 +12,8 @@ import { useAmsCorrection } from '@/hooks/useAmsCorrection';
 import { useNow } from '@/hooks/useNow';
 import { useProfiles } from '@/hooks/useProfiles';
 import CalibrationPage from '@/pages/CalibrationPage';
-import { pushToast } from '@/store/useToastStore';
 import { useUiStore } from '@/store/useUiStore';
-import { apiErrorMessage, isActiveStatus, snapmakerTowerNote, towerWarning } from '@/utils/jobs';
+import { isActiveStatus } from '@/utils/jobs';
 import { effectiveSlicer, slicerOptions, type CustomBedInput } from '@/utils/printers';
 import { DEFAULT_PACK_FORM, EMPTY_BED, packFormData, packRequestParts } from './packFormValues';
 import type { PackFormValues } from './packFormValues';
@@ -114,28 +116,34 @@ export default function PackPage() {
     custom: selection.custom,
   });
 
-  const startMutation = useMutation({
-    mutationFn: async (form: FormData) => {
-      if (computePlace.place !== 'local') return startPackJob(form);
-      // На компьютере: профиль для пакера — с сервера (каталог, не данные пользователя), файл остаётся здесь.
+  const startMutation = useJobSubmission(
+    async (form, flow) => {
+      if (!standalone && computePlace.place !== 'local') return startPackJob(form, flow);
+      // Free ships the catalog with the app; the portal serves individual profiles.
       const profile = selection.selectedProfile as PrinterProfile;
       const packerProfile = await fetchPackerProfile(profile.id, stlSlicer);
       const jobId = startLocalPack({ file: file!, form, profile, params: localParamsView(form), packerProfile });
       return { jobId };
     },
-    onSuccess: (response, submitted) => {
+    (response, submitted) => {
       // Строка статуса сама показывает запуск — без тоста; у задачи сразу свой адрес.
       rememberJobInput(client, response.jobId, submitted);
       navigate(`/pack/${response.jobId}`);
     },
-    onError: (error) => pushToast(apiErrorMessage(error, 'Не удалось выполнить запрос'), 'error'),
-  });
+  );
+
+  // A fresh draft must not be replaced later by the previous draft's queued upload.
+  const cancelSubmission = startMutation.cancel;
+  useEffect(() => {
+    if (draftNonce !== 0) cancelSubmission();
+  }, [draftNonce, cancelSubmission]);
 
   const canSubmit =
     file !== null &&
     // Свой стол: selectedProfile есть, только когда все размеры в границах (parseCustomBed).
     selection.selectedProfile !== null &&
     parts.valid &&
+    (!standalone || (computePlace.localReady && !preview.parsing)) &&
     selection.detection === 'ok' &&
     !viewing &&
     !startMutation.isPending;
@@ -174,24 +182,19 @@ export default function PackPage() {
   const busy = pack.active || startMutation.isPending;
   const now = useNow(pack.running);
   const closeInfo = useCallback(() => setInfoOpen(false), []);
-  /** Готовый стол с башней: GUI слайсера при открытии её сдвинет — над сценой просим вернуть её в угол. */
-  const towerNotice = jobId !== null ? towerWarning(job?.status, pack.result) : null;
-  /** Snapmaker Orca может увидеть конфликт линий башни и подставки соседней фигурки — пакер из-за этого фигурку не убирает. */
-  const conflictNote = jobId !== null ? snapmakerTowerNote(job?.status, pack.result, profile) : null;
-
   /** Файл задачи не скачался (истёк срок хранения, нет сети): сцена без модели — сказать прямо. */
-  const sceneFailed = viewing && pack.input.isError ? 'Файл задачи недоступен — стол без модели' : null;
+  const sceneFailed = viewing && pack.input.isError ? tr('Файл задачи недоступен — стол без модели') : null;
   /** Текст поверх сцены, пока её нечем заполнить. */
   const sceneBusy = sceneFailed
     ? null
     : viewing && pack.query.isPending
-      ? 'Загружаю задачу…'
+      ? tr('Загружаю задачу…')
       : viewing && pack.input.isPending && job?.kind === 'pack'
-        ? 'Загружаю файл задачи…'
+        ? tr('Загружаю файл задачи…')
         : preview.parsing
-          ? 'Читаю модель…'
+          ? tr('Читаю модель…')
           : !viewing && file && selection.detection === 'detecting' && !profile
-            ? 'Определяю принтер…'
+            ? tr('Определяю принтер…')
             : null;
 
   return (
@@ -223,9 +226,9 @@ export default function PackPage() {
             <div className="repack">
               <button type="button" className="btn btn-block" onClick={repack} disabled={repackDisabled}>
                 <Icon name="refresh" />
-                Упаковать заново
+                {tr('Упаковать заново')}
               </button>
-              <span className="field-hint">Тот же файл, параметры снова можно менять. Получится новая задача.</span>
+              <span className="field-hint">{tr('Тот же файл, параметры снова можно менять. Получится новая задача.')}</span>
             </div>
           ) : null
         }
@@ -251,32 +254,21 @@ export default function PackPage() {
             parsing={preview.parsing}
             canSubmit={canSubmit}
             submitting={startMutation.isPending}
+            pending={startMutation.pending}
             submitLabel={
               computePlace.shown
                 ? computePlace.place === 'local'
-                  ? 'Упаковать на компьютере'
-                  : 'Упаковать на сервере'
-                : 'Упаковать'
+                  ? tr('Упаковать на компьютере')
+                  : tr('Упаковать на сервере')
+                : tr('Упаковать')
             }
           />
         )}
         {isLocalJobId(jobId) && job ? (
           <div className="local-note" role="note">
             {isActiveStatus(job.status)
-              ? 'Считается на этом компьютере: файл не отправлялся на сервер. Вкладку не закрывайте до конца расчёта.'
-              : 'Посчитано на этом компьютере: файл и результат не отправлялись на сервер. Результат хранится в этом браузере (Мои задачи → На этом компьютере), ссылкой им не поделиться.'}
-          </div>
-        ) : null}
-        {towerNotice ? (
-          <div className="warn-block tower-notice" role="note">
-            <Icon name="alert" />
-            {towerNotice}
-          </div>
-        ) : null}
-        {conflictNote ? (
-          <div className="warn-block tower-notice" role="note">
-            <Icon name="alert" />
-            {conflictNote}
+              ? tr('Считается на этом компьютере: файл не отправлялся на сервер. Вкладку не закрывайте до конца расчёта.')
+              : tr('Посчитано на этом компьютере: файл и результат не отправлялись на сервер. Результат хранится в этом браузере (Мои задачи → На этом компьютере), ссылкой им не поделиться.')}
           </div>
         ) : null}
         <PackScene
@@ -296,7 +288,7 @@ export default function PackPage() {
 
       {/* Скрыта, а не размонтирована: jobId калибровки живёт в её состоянии и терялся при закрытии. */}
       <aside className="side-col" hidden={!calibOpen}>
-        <CalibrationPage embedded onClose={() => setCalibOpen(false)} />
+        {!standalone && <CalibrationPage embedded onClose={() => setCalibOpen(false)} />}
       </aside>
     </div>
   );

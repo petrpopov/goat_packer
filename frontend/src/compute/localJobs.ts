@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 /**
  * Задачи упаковки, посчитанные в этом браузере. Идущая задача живёт в памяти вкладки (её прогресс
  * строится из событий пакера), законченная — в IndexedDB. Статус отдаётся в форме ответа сервера
@@ -115,7 +116,7 @@ export function packInfo(
 /** Последняя строка `error: …` пакера — причина отказа для пользователя. */
 function failureReason(log: string[]): string {
   const line = [...log].reverse().find((entry) => entry.startsWith('error:'));
-  return line ? line.slice('error:'.length).trim() : 'Расчёт в браузере не удался';
+  return line ? line.slice('error:'.length).trim() : tr('Расчёт в браузере не удался');
 }
 
 const numberOrNull = (form: FormData, name: string) => {
@@ -262,7 +263,7 @@ export async function localJobStatus(jobId: string): Promise<JobStatusResponse |
   // Вкладку закрыли посреди расчёта: запись осталась «идущей», но считать её некому.
   if (record?.status === 'RUNNING') {
     record.status = 'FAILED';
-    record.error = 'Расчёт прервался: вкладку закрыли или перезагрузили до конца';
+    record.error = tr('Расчёт прервался: вкладку закрыли или перезагрузили до конца');
     await saveLocalJob(record);
   }
   return record ? statusOf(record, undefined) : null;

@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 import { useEffect, useRef, useState } from 'react';
 import type { MouseEvent } from 'react';
 import { logout as endSession } from '@/api/server';
@@ -53,7 +54,7 @@ export default function AccountMenu({ user }: { user: Session }) {
       accountChanged();
       location.replace('/');
     } catch (e) {
-      pushToast(e instanceof Error ? e.message : 'Не удалось выйти', 'error');
+      pushToast(e instanceof Error ? e.message : tr('Не удалось выйти'), 'error');
     }
   };
 
@@ -64,7 +65,7 @@ export default function AccountMenu({ user }: { user: Session }) {
         type="button"
         className="avatar"
         aria-expanded={open}
-        aria-label={`Аккаунт: ${user.login ?? ''}`}
+        aria-label={tr('Аккаунт: {0}', user.login ?? '')}
         data-tip={user.login ?? ''}
         data-tip-align="end"
         onClick={() => setOpen((v) => !v)}
@@ -76,22 +77,22 @@ export default function AccountMenu({ user }: { user: Session }) {
         <div className="menu">
           <div className="menu-head">
             <b>{user.login}</b>
-            <span>{user.role === 'ADMIN' ? 'администратор' : 'аккаунт'}</span>
+            <span>{user.role === 'ADMIN' ? tr('администратор') : tr('аккаунт')}</span>
           </div>
           <a className="menu-item" href="/jobs" onClick={go}>
             <Icon name="list" />
-            Мои задачи
+            {tr('Мои задачи')}
           </a>
           {user.role === 'ADMIN' && (
             <a className="menu-item" href="/admin" onClick={go}>
               <Icon name="shield" />
-              Администрирование
+              {tr('Администрирование')}
             </a>
           )}
           <div className="menu-sep" aria-hidden="true" />
           <button type="button" className="menu-item" onClick={() => void logout()}>
             <Icon name="logout" />
-            Выйти
+            {tr('Выйти')}
           </button>
         </div>
       )}

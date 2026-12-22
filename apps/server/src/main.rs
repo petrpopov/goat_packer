@@ -77,6 +77,12 @@ async fn main() -> anyhow::Result<()> {
                 .unwrap_or_else(|_| "goat_server=info".into()),
         )
         .init();
+    // Build-time only: reuse the exact same profiles as /api/v2 without a database.
+    if std::env::args().nth(1).as_deref() == Some("export-web-catalog") {
+        let catalog = catalog::Catalog::load(Path::new("profiles"))?;
+        serde_json::to_writer(std::io::stdout(), &catalog.web_bundle())?;
+        return Ok(());
+    }
     let cfg = Arc::new(Config::load()?);
     let catalog = Arc::new(catalog::Catalog::load(&cfg.profiles)?);
     let app = if cfg.public {

@@ -1,6 +1,8 @@
 *
 !Cargo.toml
 !Cargo.lock
+!LICENSE
+!THIRD_PARTY.md
 !crates
 !apps
 !profiles
@@ -17,3 +19,8 @@
 **/.impeccable
 **/.hallmark
 frontend/public/wasm
+
+/Screenshot*.png
+/Snapmaker-Innovation-Fund/
+
+frontend/public/free

@@ -1,12 +1,14 @@
+import { serverText, tr } from '@/i18n';
 const API_PREFIX = '/api';
-export const serverMode = import.meta.env?.VITE_SERVER_MODE === 'true';
+export const standalone = import.meta.env?.VITE_STANDALONE === 'true';
+export const serverMode = !standalone && import.meta.env?.VITE_SERVER_MODE === 'true';
 
 export class ApiError extends Error {
   readonly code: string | null;
   readonly status: number;
 
   constructor(message: string, code: string | null, status: number) {
-    super(message);
+    super(serverText(message));
     this.name = 'ApiError';
     this.code = code;
     this.status = status;
@@ -48,6 +50,7 @@ function sendWithProgress<T>(
   signal?: AbortSignal,
   contentType?: string
 ): Promise<T> {
+  if (standalone) return Promise.reject(new Error(tr('В Free нет серверного API')));
   return new Promise<T>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open(method, `${API_PREFIX}${path}`);
@@ -74,10 +77,13 @@ function sendWithProgress<T>(
       }
       reject(new ApiError(body?.message || body?.error || `HTTP ${xhr.status}`, body?.code ?? null, xhr.status));
     };
-    xhr.onerror = () => reject(new TypeError('Сеть недоступна'));
-    xhr.onabort = () => reject(new DOMException('Загрузка отменена', 'AbortError'));
+    xhr.onerror = () => reject(new TypeError(tr('Сеть недоступна')));
+    xhr.onabort = () => reject(new DOMException(tr('Загрузка отменена'), 'AbortError'));
     if (signal) {
-      if (signal.aborted) return xhr.abort();
+      if (signal.aborted) {
+        reject(signal.reason);
+        return;
+      }
       signal.addEventListener('abort', () => xhr.abort(), { once: true });
     }
     xhr.send(body);
@@ -85,6 +91,7 @@ function sendWithProgress<T>(
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  if (standalone) throw new ApiError(tr('В Free нет серверного API'), 'OFFLINE', 404);
   const isFormData = options.body instanceof FormData;
   const headers = new Headers(
     isFormData ? options.headers : { 'Content-Type': 'application/json', ...(options.headers ?? {}) }
@@ -104,7 +111,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     const message =
       body?.message ||
       body?.error ||
-      (authUnavailable ? 'Сервис аккаунтов недоступен. Попробуйте позже.' : `HTTP ${response.status}`);
+      (authUnavailable ? tr('Сервис аккаунтов недоступен. Попробуйте позже.') : `HTTP ${response.status}`);
     throw new ApiError(message, body?.code ?? null, response.status);
   }
 

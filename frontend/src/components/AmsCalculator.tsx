@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 import { useState } from 'react';
 import { pushToast } from '@/store/useToastStore';
 import { useCalibrationStore } from '@/store/useCalibrationStore';
@@ -48,7 +49,7 @@ export default function AmsCalculator({ profileId, profileName, initial }: AmsCa
   const applyPasted = () => {
     const parsed = parseCalibrationJson(pasted);
     if (!parsed) {
-      pushToast('Это не calibration.json: нужны estimate_a_s, estimate_b_s, changes_sliced, slicer_change_s', 'error');
+      pushToast(tr('Это не calibration.json: нужны estimate_a_s, estimate_b_s, changes_sliced, slicer_change_s'), 'error');
       return;
     }
     setEstimateA(String(parsed.estimateASeconds));
@@ -62,7 +63,7 @@ export default function AmsCalculator({ profileId, profileName, initial }: AmsCa
     if (!profileId || !outcome.ok) return;
     saveChangeSeconds(profileId, outcome.realSeconds);
     storeCalibration(profileId, values);
-    pushToast(`Смена прутка ${outcome.realSeconds} с сохранена для «${profileName ?? profileId}»`, 'success');
+    pushToast(tr('Смена прутка {0} с сохранена для «{1}»', outcome.realSeconds, profileName ?? profileId), 'success');
   };
 
   const clockField = (key: keyof typeof clocks, label: string) => (
@@ -79,31 +80,31 @@ export default function AmsCalculator({ profileId, profileName, initial }: AmsCa
   return (
     <section className="card stack">
       <div>
-        <h2 className="job-card-title">Расчёт после печати</h2>
+        <h2 className="job-card-title">{tr('Расчёт после печати')}</h2>
         <p className="field-hint">
-          Время нажатия «Печать» и уведомления «Печать завершена», ЧЧ:ММ; конец раньше начала — после полуночи.
+          {tr('Время нажатия «Печать» и уведомления «Печать завершена», ЧЧ:ММ; конец раньше начала — после полуночи.')}
         </p>
       </div>
       <div className="form-grid">
-        {clockField('aStart', 'A: начало')}
-        {clockField('aFinish', 'A: конец')}
-        {clockField('bStart', 'B: начало')}
-        {clockField('bFinish', 'B: конец')}
+        {clockField('aStart', tr('A: начало'))}
+        {clockField('aFinish', tr('A: конец'))}
+        {clockField('bStart', tr('B: начало'))}
+        {clockField('bFinish', tr('B: конец'))}
       </div>
 
       <details className="params" open={initial === null}>
-        <summary className="params-summary">Значения из calibration.json</summary>
+        <summary className="params-summary">{tr('Значения из calibration.json')}</summary>
         <div className="form-grid">
-          <Field label="Оценка A, с">
+          <Field label={tr('Оценка A, с')}>
             <NumberInput value={estimateA} onChange={setEstimateA} />
           </Field>
-          <Field label="Оценка B, с">
+          <Field label={tr('Оценка B, с')}>
             <NumberInput value={estimateB} onChange={setEstimateB} />
           </Field>
-          <Field label="Смен в B">
+          <Field label={tr('Смен в B')}>
             <NumberInput min={1} step={1} value={changes} onChange={setChanges} />
           </Field>
-          <Field label="Смена по настройкам проекта, с">
+          <Field label={tr('Смена по настройкам проекта, с')}>
             <NumberInput value={slicerChange} onChange={setSlicerChange} />
           </Field>
         </div>
@@ -111,13 +112,13 @@ export default function AmsCalculator({ profileId, profileName, initial }: AmsCa
           <textarea
             className="input mono"
             rows={3}
-            placeholder="…или вставьте сюда содержимое calibration.json"
+            placeholder={tr('…или вставьте сюда содержимое calibration.json')}
             value={pasted}
             onChange={(e) => setPasted(e.target.value)}
           />
           <div>
             <button type="button" className="btn" disabled={pasted.trim() === ''} onClick={applyPasted}>
-              Подставить из calibration.json
+              {tr('Подставить из calibration.json')}
             </button>
           </div>
         </div>
@@ -125,8 +126,8 @@ export default function AmsCalculator({ profileId, profileName, initial }: AmsCa
 
       {outcome.ok ? (
         <div className="stack-sm">
-          <p className="result-title">Полная длительность одной смены: {outcome.realSeconds} с</p>
-          <p className="time-summary">сверх оценки проекта: {outcome.extraSeconds} с на смену</p>
+          <p className="result-title">{tr('Полная длительность одной смены:')} {outcome.realSeconds} {tr('с')}</p>
+          <p className="time-summary">{tr('сверх оценки проекта:')} {outcome.extraSeconds} {tr('с на смену')}</p>
           {outcome.warning ? <div className="warn-block">{outcome.warning}</div> : null}
           <div className="form-actions">
             <button
@@ -135,11 +136,11 @@ export default function AmsCalculator({ profileId, profileName, initial }: AmsCa
               disabled={!profileId || !storable}
               onClick={applyCorrection}
             >
-              Использовать как коррекцию
+              {tr('Использовать как коррекцию')}
             </button>
-            {!profileId ? <span className="field-hint">выберите принтер, чтобы сохранить</span> : null}
+            {!profileId ? <span className="field-hint">{tr('выберите принтер, чтобы сохранить')}</span> : null}
             {profileId && !storable ? (
-              <span className="field-hint">коррекция принимает {rangeHint(LIMITS.changeSeconds, 'с')}</span>
+              <span className="field-hint">{tr('коррекция принимает')} {rangeHint(LIMITS.changeSeconds, tr('с'))}</span>
             ) : null}
           </div>
         </div>

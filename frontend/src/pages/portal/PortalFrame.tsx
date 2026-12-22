@@ -1,5 +1,8 @@
+import ProjectLinks from '@/components/ProjectLinks';
+import LanguageSwitch from '@/components/LanguageSwitch';
+import { tr } from '@/i18n';
 import type { ReactNode } from 'react';
-import { serverMode } from '@/api/http';
+import { serverMode, standalone } from '@/api/http';
 import BrandMark from '@/components/BrandMark';
 import Icon from '@/components/Icon';
 import { useLinkHandler } from '@/hooks/useLinkHandler';
@@ -20,9 +23,9 @@ export function EntryLink({ member, small = false }: { member: boolean; small?: 
   return (
     <PortalLink
       className={`btn ${small ? 'portal-entry' : 'btn-primary portal-primary'}`}
-      href={ready ? '/cabinet' : loginLink(small ? 'signin' : 'register', next)}
+      href={standalone ? '/pack' : ready ? '/cabinet' : loginLink(small ? 'signin' : 'register', next)}
     >
-      {ready ? (serverMode ? 'В кабинет' : 'Открыть инструменты') : small ? 'Войти' : 'Создать аккаунт'}
+      {standalone ? tr('Открыть упаковщик') : ready ? (serverMode ? tr('В кабинет') : tr('Открыть инструменты')) : small ? tr('Войти') : tr('Создать аккаунт')}
       <Icon name="arrow-right" />
     </PortalLink>
   );
@@ -33,21 +36,22 @@ export default function PortalFrame({ member, children }: { member: boolean; chi
   return (
     <div className="portal">
       <a className="skip-link" href="#portal-main">
-        К содержанию
+        {tr('К содержанию')}
       </a>
       <header className="portal-head">
         <div className="portal-wrap masthead">
           <PortalLink href="/" className="brand">
             <BrandMark size={30} />
-            Goat Packer
+            Goat Packer{standalone && <small className="free-label">Free</small>}
           </PortalLink>
-          <nav aria-label="На главной">
-            <PortalLink href="/#tools">Инструменты</PortalLink>
-            <PortalLink href="/#news">Новости</PortalLink>
-            <PortalLink href="/#faq">Вопросы</PortalLink>
+          <nav aria-label={tr('На главной')}>
+            <PortalLink href="/#tools">{tr('Инструменты')}</PortalLink>
+            <PortalLink href="/#news">{tr('Новости')}</PortalLink>
+            <PortalLink href="/#faq">{tr('Вопросы')}</PortalLink>
           </nav>
           <div className="portal-actions">
-            <button className="icon-btn" type="button" aria-label="Переключить тему" onClick={toggle}>
+            <LanguageSwitch />
+            <button className="icon-btn" type="button" aria-label={tr('Переключить тему')} onClick={toggle}>
               <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={18} />
             </button>
             <EntryLink member={member} small />
@@ -62,20 +66,21 @@ export default function PortalFrame({ member, children }: { member: boolean; chi
           <div>
             <PortalLink href="/" className="brand">
               <BrandMark />
-              Goat Packer
+              Goat Packer{standalone && <small className="free-label">Free</small>}
             </PortalLink>
-            <p>Инструменты для серийной FDM-печати</p>
+            <p>{tr('Инструменты для серийной FDM-печати')}</p>
+            <ProjectLinks notices />
           </div>
-          <nav aria-label="Инструменты">
-            <b>Инструменты</b>
-            <PortalLink href="/pack">Упаковка стола</PortalLink>
-            <PortalLink href="/schedule">Расписание печати</PortalLink>
+          <nav aria-label={tr('Инструменты')}>
+            <b>{tr('Инструменты')}</b>
+            <PortalLink href="/pack">{tr('Упаковка стола')}</PortalLink>
+            <PortalLink href="/schedule">{tr('Расписание печати')}{standalone && ' · Server'}</PortalLink>
           </nav>
-          <nav aria-label="О портале">
-            <b>Портал</b>
-            <PortalLink href="/#news">Новости</PortalLink>
-            <PortalLink href="/#faq">Частые вопросы</PortalLink>
-            <PortalLink href="/cabinet">Личный кабинет</PortalLink>
+          <nav aria-label={tr('О портале')}>
+            <b>{tr('Портал')}</b>
+            <PortalLink href="/#news">{tr('Новости')}</PortalLink>
+            <PortalLink href="/#faq">{tr('Частые вопросы')}</PortalLink>
+            <PortalLink href="/cabinet">{standalone ? tr('Рабочий стол') : tr('Личный кабинет')}</PortalLink>
           </nav>
         </div>
       </footer>

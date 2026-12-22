@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 import { parseModel } from './model3d';
 import { projectTriangles, type ProjectionMask } from './projection';
 
@@ -23,7 +24,7 @@ scope.onmessage = (event: MessageEvent<ParseRequest>) => {
     // Проекция — тоже здесь: в основном потоке растеризация сотен тысяч граней замораживала вкладку.
     response = { ok: true, ...mesh, projection: projectTriangles(mesh.positions, mesh.triangles) };
   } catch (error) {
-    response = { ok: false, error: error instanceof Error ? error.message : 'Не удалось прочитать модель' };
+    response = { ok: false, error: error instanceof Error ? error.message : tr('Не удалось прочитать модель') };
   }
   // Буфер треугольников передаётся без копирования.
   scope.postMessage(response, response.ok ? [response.positions.buffer, response.projection.mask.buffer] : []);

@@ -13,6 +13,7 @@ WORKDIR /src
 COPY frontend/package.json frontend/bun.lock ./
 RUN --mount=type=cache,target=/root/.bun/install/cache bun install --frozen-lockfile
 COPY frontend/ ./
+COPY LICENSE THIRD_PARTY.md /
 COPY --from=wasm /out/packer.wasm ./public/wasm/packer.wasm
 ENV VITE_SERVER_MODE=true
 # Версия и коммит в углу меню (в контексте сборки нет .git: их передаёт build-images.sh).
@@ -21,7 +22,7 @@ ARG GOAT_COMMIT=
 ENV GOAT_VERSION=$GOAT_VERSION GOAT_COMMIT=$GOAT_COMMIT
 RUN bun run build
 FROM nginx:1.28-alpine
-LABEL goat-packer=1
+LABEL goat-packer=1 org.opencontainers.image.source="https://github.com/petrpopov/goat_packer"
 COPY --from=build /src/dist /usr/share/nginx/html
 # Шаблон: entrypoint nginx подставляет определённые переменные окружения (GOAT_PUBLIC_SCHEME) в conf.d.
 COPY deploy/nginx.conf /etc/nginx/templates/default.conf.template

@@ -1,4 +1,5 @@
-import { serverMode } from '@/api/http';
+import { tr } from '@/i18n';
+import { serverMode, standalone } from '@/api/http';
 import { useRef, useState } from 'react';
 import type { DragEvent } from 'react';
 import { pushToast } from '@/store/useToastStore';
@@ -19,14 +20,14 @@ interface FileDropProps {
 function validateFile(file: File, allowStl: boolean): string | null {
   const name = file.name.toLowerCase();
   if (!name.endsWith('.3mf') && !(allowStl && name.endsWith('.stl')))
-    return allowStl ? 'Выберите .3mf или .stl' : 'Поддерживаются только файлы .3mf';
-  if (file.size === 0) return 'Файл пуст';
-  if (file.size > MAX_FILE_SIZE_BYTES) return `Файл больше ${MAX_FILE_SIZE_MB} МБ`;
+    return allowStl ? tr('Выберите .3mf или .stl') : tr('Поддерживаются только файлы .3mf');
+  if (file.size === 0) return tr('Файл пуст');
+  if (file.size > MAX_FILE_SIZE_BYTES) return tr('Файл больше {0} МБ', MAX_FILE_SIZE_MB);
   return null;
 }
 
 export default function FileDrop({ file, onFileChange, disabled = false, allowStl = false }: FileDropProps) {
-  const kinds = allowStl ? '.3mf или .stl' : '.3mf';
+  const kinds = allowStl ? tr('.3mf или .stl') : '.3mf';
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = useState(false);
 
@@ -55,7 +56,7 @@ export default function FileDrop({ file, onFileChange, disabled = false, allowSt
       role="button"
       tabIndex={disabled ? -1 : 0}
       aria-disabled={disabled}
-      aria-label={`Загрузить файл ${kinds}`}
+      aria-label={standalone ? tr('Открыть файл {0} на компьютере', kinds) : tr('Загрузить файл {0}', kinds)}
       onClick={() => {
         if (!disabled) inputRef.current?.click();
       }}
@@ -91,12 +92,12 @@ export default function FileDrop({ file, onFileChange, disabled = false, allowSt
       {file ? (
         <>
           <span className="file-name mono" title={file.name}>{file.name}</span>
-          <span className="file-size">{formatBytes(file.size)} · нажмите, чтобы выбрать другой файл</span>
+          <span className="file-size">{formatBytes(file.size)} {tr('· нажмите, чтобы выбрать другой файл')}</span>
         </>
       ) : (
         <>
-          <span className="file-name">Перетащите файл {kinds} сюда</span>
-          <span className="file-size">или нажмите для выбора · до {MAX_FILE_SIZE_MB} МБ</span>
+          <span className="file-name">{tr('Перетащите файл')} {kinds} {tr('сюда')}</span>
+          <span className="file-size">{tr('или нажмите для выбора · до')} {MAX_FILE_SIZE_MB} {tr('МБ')}</span>
         </>
       )}
       <input

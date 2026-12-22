@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 import { splitJobError } from '@/utils/jobs';
 
 /**
@@ -12,7 +13,7 @@ export default function JobError({ error, collapsible = false }: { error: string
       <div className="error-block">{headline}</div>
       {log && collapsible ? (
         <details className="params">
-          <summary className="params-summary">Подробности журнала</summary>
+          <summary className="params-summary">{tr('Подробности журнала')}</summary>
           {log}
         </details>
       ) : (

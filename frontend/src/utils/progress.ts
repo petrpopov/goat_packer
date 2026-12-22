@@ -1,3 +1,4 @@
+import { serverText, tr } from '@/i18n';
 /** Этапы упаковки для шкалы и строки статуса (протокол stage-событий colored_3mf_packer). */
 
 import type { JobStage, PackStageId, StageSpan } from '../api/types';
@@ -7,20 +8,20 @@ import { formatDuration } from './format';
 /** Канонический порядок этапов; необязательные — те, в которые пакер заходит не всегда. */
 const ORDER: { id: PackStageId; label: string; optional: boolean }[] = [
   // У прежних задач без плана остаются исторические этапы нарезки.
-  { id: 'probe_slice', label: 'Пробная нарезка 1 объекта', optional: false },
-  { id: 'modelling', label: 'Модель поддержек', optional: true },
-  { id: 'geometry', label: 'Геометрия модели', optional: true },
-  { id: 'orientation', label: 'Подбор угла', optional: true },
-  { id: 'packing', label: 'Раскладка', optional: false },
-  { id: 'sample_slice', label: 'Пробная нарезка нескольких объектов', optional: true },
-  { id: 'estimating', label: 'Оценка времени печати', optional: true },
-  { id: 'scheduling', label: 'Расписание и файлы', optional: true },
-  { id: 'assembling', label: 'Сборка проекта', optional: false },
-  { id: 'final_slice', label: 'Нарезка стола', optional: false },
-  { id: 'gcode_check', label: 'Проверка поддержек по слоям', optional: true },
-  { id: 'repacking', label: 'Перепаковка', optional: true },
-  { id: 'window_slice', label: 'Подбор под окно времени', optional: true },
-  { id: 'writing', label: 'Запись результата', optional: false },
+  { id: 'probe_slice', get label() { return tr('Пробная нарезка 1 объекта'); }, optional: false },
+  { id: 'modelling', get label() { return tr('Модель поддержек'); }, optional: true },
+  { id: 'geometry', get label() { return tr('Геометрия модели'); }, optional: true },
+  { id: 'orientation', get label() { return tr('Подбор угла'); }, optional: true },
+  { id: 'packing', get label() { return tr('Раскладка'); }, optional: false },
+  { id: 'sample_slice', get label() { return tr('Пробная нарезка нескольких объектов'); }, optional: true },
+  { id: 'estimating', get label() { return tr('Оценка времени печати'); }, optional: true },
+  { id: 'scheduling', get label() { return tr('Расписание и файлы'); }, optional: true },
+  { id: 'assembling', get label() { return tr('Сборка проекта'); }, optional: false },
+  { id: 'final_slice', get label() { return tr('Нарезка стола'); }, optional: false },
+  { id: 'gcode_check', get label() { return tr('Проверка поддержек по слоям'); }, optional: true },
+  { id: 'repacking', get label() { return tr('Перепаковка'); }, optional: true },
+  { id: 'window_slice', get label() { return tr('Подбор под окно времени'); }, optional: true },
+  { id: 'writing', get label() { return tr('Запись результата'); }, optional: false },
 ];
 
 /** Older auto-orient workers interleaved model/pack spans until assembly. Present that
@@ -36,7 +37,7 @@ export function packProgress(stage: JobStage, autoOrient: boolean): JobStage {
   const first = history[0],
     last = history[end - 1];
   const grouped = [
-    { ...first, id: 'orientation', endedAtMs: last.endedAtMs, note: 'включая итоговую раскладку' },
+    { ...first, id: 'orientation', endedAtMs: last.endedAtMs, note: tr('включая итоговую раскладку') },
     ...history.slice(end),
   ];
   const current = next < 0;
@@ -53,7 +54,7 @@ export function packProgress(stage: JobStage, autoOrient: boolean): JobStage {
           attempt: 1,
           elapsedSeconds: stage.elapsedSeconds + (stage.startedAtMs - first.startedAtMs) / 1000,
           expectedSeconds: null,
-          label: angle ? `поворот ${angle}°` : 'сравнение раскладок',
+          label: angle ? tr('поворот {0}°', angle) : tr('сравнение раскладок'),
         }
       : {}),
   };
@@ -64,9 +65,9 @@ export function remainingText(elapsedSeconds: number, expectedSeconds: number | 
   if (expectedSeconds == null || !Number.isFinite(expectedSeconds) || expectedSeconds <= 0) return null;
   const left = expectedSeconds - elapsedSeconds;
   // Оценка пакера грубая: перебор до полутора оценок — ещё норма, «< 1 мин», а не тревога.
-  if (left <= 0) return elapsedSeconds < expectedSeconds * 1.5 ? 'осталось < 1 мин' : 'дольше обычного';
-  if (left < 60) return 'осталось < 1 мин';
-  return `осталось ≈ ${Math.ceil(left / 60)} мин`;
+  if (left <= 0) return elapsedSeconds < expectedSeconds * 1.5 ? tr('осталось < 1 мин') : tr('дольше обычного');
+  if (left < 60) return tr('осталось < 1 мин');
+  return tr('осталось ≈ {0} мин', Math.ceil(left / 60));
 }
 
 /** Сколько этап идёт сейчас: серверное значение + время, прошедшее с получения ответа. */
@@ -99,9 +100,9 @@ const BANDS: Partial<Record<PackStageId, [number, number]>> = {
 
 /** Подписи повторного захода: после перепаковки пакер снова собирает, режет и проверяет. */
 const REPEAT_LABEL: Partial<Record<PackStageId, string>> = {
-  assembling: 'Повторная сборка',
-  final_slice: 'Повторная нарезка',
-  gcode_check: 'Повторная проверка поддержек',
+  get assembling() { return tr('Повторная сборка'); },
+  get final_slice() { return tr('Повторная нарезка'); },
+  get gcode_check() { return tr('Повторная проверка поддержек'); },
 };
 
 /** Высота плоскости среза в сцене как доля высоты модели (1 — модель целиком). */
@@ -152,14 +153,14 @@ function stagePlan(stage: JobStage) {
   const label =
     (repeat ? REPEAT_LABEL[stage.id as PackStageId] : undefined) ??
     ORDER.find((step) => step.id === stage.id)?.label ??
-    'Упаковка';
+    tr('Упаковка');
   return { visited, repeat, remaining, label };
 }
 
 export function stripStage(stage: JobStage): StripStage {
   const { visited, repeat, remaining, label } = stagePlan(stage);
   const step = visited.length + (repeat ? Math.max(1, stage.attempt - 1) : 0);
-  return { label, step, steps: step + remaining.length, sublabel: stage.label ?? undefined };
+  return { label, step, steps: step + remaining.length, sublabel: stage.label ? serverText(stage.label) : undefined };
 }
 
 export function stageItems(stage: JobStage): StageItem[] {
@@ -233,7 +234,7 @@ export function stageRows(
       label: (repeat ? REPEAT_LABEL[span.id as PackStageId] : undefined) ?? labelOf(span.id),
       state: current ? 'current' : failed && last ? 'failed' : 'done',
       seconds: seconds == null ? null : Math.max(0, seconds),
-      ...(note ? { note } : {}),
+      ...(note ? { note: serverText(note) } : {}),
     };
   });
   if (running)

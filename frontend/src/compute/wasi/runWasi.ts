@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 /**
  * Запуск WASI-программы (пакер, wasm32-wasip1-threads) в браузере: ядро с файловой системой,
  * пул потоков и главный поток — каждый в своём воркере. Требует crossOriginIsolated
@@ -5,7 +6,8 @@
  */
 import { CHANNEL_BYTES, type RuntimeMessage, poolBuffer } from './channel';
 import type { KernelInit } from './kernel.worker';
-import type { ThreadInit } from './thread.worker';
+import type { ThreadInit } from './program';
+import type { SingleInit } from './single.worker';
 
 export interface WasiRun {
   module: WebAssembly.Module;
@@ -37,11 +39,36 @@ const SPARE_THREADS = 4;
 
 export class WasiAborted extends Error {
   constructor() {
-    super('Расчёт остановлен');
+    super(tr('Расчёт остановлен'));
   }
 }
 
-export async function runWasi(run: WasiRun): Promise<WasiResult> {
+async function runSingle({ signal, onOutput, ...data }: WasiRun): Promise<WasiResult> {
+  const worker = new Worker(new URL('./single.worker.ts', import.meta.url), { type: 'module' });
+  let cancel: () => void = () => undefined;
+  try {
+    return await new Promise<WasiResult>((resolve, reject) => {
+      cancel = () => reject(new WasiAborted());
+      if (signal?.aborted) return cancel();
+      signal?.addEventListener('abort', cancel, { once: true });
+      let result: Extract<RuntimeMessage, { kind: 'done' }> | undefined;
+      worker.onerror = (error) => reject(new Error(error.message));
+      worker.onmessage = ({ data: msg }: MessageEvent<RuntimeMessage>) => {
+        if (msg.kind === 'output') onOutput(msg.fd, msg.text);
+        if (msg.kind === 'trap') reject(new Error(msg.error));
+        if (msg.kind === 'done') result = msg;
+        if (msg.kind === 'files' && result) resolve({ ...result, files: msg.files, traps: [] });
+      };
+      worker.postMessage(data satisfies SingleInit);
+    });
+  } finally {
+    signal?.removeEventListener('abort', cancel);
+    worker.terminate();
+  }
+}
+
+export async function runWasi(run: WasiRun, single = false): Promise<WasiResult> {
+  if (single) return runSingle(run);
   const memory = new WebAssembly.Memory({ initial: INITIAL_PAGES, maximum: MAXIMUM_PAGES, shared: true });
   const channel = new SharedArrayBuffer(CHANNEL_BYTES);
   const poolSize = run.threads + SPARE_THREADS;
@@ -73,11 +100,14 @@ export async function runWasi(run: WasiRun): Promise<WasiResult> {
     const onThreadMessage = ({ data }: MessageEvent<RuntimeMessage>) => {
       if (data.kind !== 'trap') return;
       traps.push(`thread ${data.tid}: ${data.error}`);
-      trapped(new Error(`Расчёт в браузере упал: ${data.error.split('\n')[0]}`));
+      trapped(new Error(tr('Расчёт в браузере упал: {0}', data.error.split('\n')[0])));
     };
-    await Promise.all(
+    const workerError = (event: ErrorEvent) => trapped(new Error(event.message || tr('Расчёт в браузере не удался')));
+    kernel.onerror = workerError;
+    const poolReady = Promise.all(
       Array.from({ length: poolSize }, (_, slot) => {
         const worker = new Worker(new URL('./thread.worker.ts', import.meta.url), { type: 'module' });
+        worker.onerror = workerError;
         workers.push(worker);
         return new Promise<void>((ready) => {
           worker.onmessage = (event: MessageEvent<RuntimeMessage>) => {
@@ -89,7 +119,9 @@ export async function runWasi(run: WasiRun): Promise<WasiResult> {
       })
     );
 
+    await Promise.race([poolReady, trap]);
     const main = new Worker(new URL('./thread.worker.ts', import.meta.url), { type: 'module' });
+    main.onerror = workerError;
     workers.push(main);
     const aborted = new Promise<never>((_, reject) => {
       if (run.signal?.aborted) reject(new WasiAborted());

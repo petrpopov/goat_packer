@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 import type { ProjectBed } from '@/api/types';
 import Field from '@/components/Field';
 import NumberInput from '@/components/NumberInput';
@@ -54,11 +55,11 @@ export default function CustomBedFields({
         error={outOfRange || marginTooLarge}
         hint={
           outOfRange
-            ? rangeHint(range, 'мм')
+            ? rangeHint(range, tr('мм'))
             : marginTooLarge
-              ? 'отступ больше половины стола'
+              ? tr('отступ больше половины стола')
               : fixed
-                ? 'из проекта'
+                ? tr('из проекта')
                 : hint
         }
       >
@@ -79,11 +80,11 @@ export default function CustomBedFields({
   return (
     <div className="nested custom-bed">
       <div className="row3">
-        {field('width', 'Ширина, мм', SIZE)}
-        {field('depth', 'Глубина, мм', SIZE)}
-        {field('height', 'Высота, мм', SIZE)}
+        {field('width', tr('Ширина, мм'), SIZE)}
+        {field('depth', tr('Глубина, мм'), SIZE)}
+        {field('height', tr('Высота, мм'), SIZE)}
       </div>
-      {field('margin', 'Отступ от края, мм', MARGIN, 'линия прочистки неизвестна — держим запас')}
+      {field('margin', tr('Отступ от края, мм'), MARGIN, tr('линия прочистки неизвестна — держим запас'))}
     </div>
   );
 }

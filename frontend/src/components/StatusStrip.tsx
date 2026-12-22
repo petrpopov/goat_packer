@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 import type { ReactNode } from 'react';
 
 /** Полоса по низу строки: progress — доля 0..100 (только растёт), waiting — очередь, ok/fail — итог. */
@@ -31,7 +32,7 @@ export default function StatusStrip({ title, detail, line, lineLabel, actions, l
       <div
         className={`strip-line ${line.kind === 'progress' ? '' : line.kind}`}
         role={percent !== null || line.kind === 'waiting' ? 'progressbar' : undefined}
-        aria-label={percent !== null || line.kind === 'waiting' ? 'Ход задачи' : undefined}
+        aria-label={percent !== null || line.kind === 'waiting' ? tr('Ход задачи') : undefined}
         aria-valuemin={percent !== null ? 0 : undefined}
         aria-valuemax={percent !== null ? 100 : undefined}
         aria-valuenow={percent !== null ? Math.round(percent) : undefined}

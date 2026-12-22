@@ -1,3 +1,5 @@
+import { cancelServerJob, enqueueJob, uploadFile, type Submission } from './submission';
+import { tr } from '@/i18n';
 import {
   cancelLocalJob,
   isLocalDownload,
@@ -11,7 +13,7 @@ import type { ServerCompute } from '../compute/estimate';
 import { isStlName } from '../utils/printers';
 import { detectInBrowser } from '../utils/projectDetection';
 import { randomId } from '../utils/randomId';
-import { ApiError, api, serverApi, serverMode, type UploadProgress } from './http';
+import { ApiError, api, serverApi, serverMode, standalone, type UploadProgress } from './http';
 import type {
   DetectProfileResponse,
   JobArtifact,
@@ -21,7 +23,23 @@ import type {
   StartJobResponse,
 } from './types';
 
+interface StaticCatalog {
+  profiles: PrinterProfile[];
+  packer: Record<string, unknown>;
+}
+let bundle: Promise<StaticCatalog> | undefined;
+function freeCatalog() {
+  bundle ??= fetch('/free/catalog.json').then(async (response): Promise<StaticCatalog> => {
+    if (!response.ok) throw new Error(tr('Не удалось загрузить профили'));
+    return response.json();
+  }).catch((error: unknown) => {
+    bundle = undefined;
+    throw error;
+  });
+  return bundle;
+}
 export async function fetchProfiles(): Promise<PrinterProfile[]> {
+  if (standalone) return (await freeCatalog()).profiles;
   return serverMode ? serverApi.get<PrinterProfile[]>('/profiles') : api.get<PrinterProfile[]>('/profiles');
 }
 
@@ -35,7 +53,7 @@ export async function detectProfile(
   signal?: AbortSignal,
   onProgress?: UploadProgress
 ): Promise<DetectProfileResponse> {
-  if (serverMode) return detectInBrowser(file, profiles);
+  if (standalone || serverMode) return detectInBrowser(file, profiles);
   // Локально STL определять нечего (принтер выбирает пользователь): без лишней отправки файла.
   if (isStlName(file.name)) return { profileId: null, printerModel: null, kind: 'stl', projectBed: null };
   const form = new FormData();
@@ -49,41 +67,22 @@ export async function detectProfile(
   };
 }
 
-/** Отправка файла на сервер (резервируем место, затем передаём содержимое) → fileId. */
-async function uploadFile(file: File, signal?: AbortSignal, onProgress?: UploadProgress): Promise<string> {
-  const known = uploadedFiles.get(file);
-  if (known) return known;
-  const intent = await serverApi.post<{ fileId: string }>(
-    '/uploads',
-    { name: file.name, sizeBytes: file.size },
-    signal
-  );
-  try {
-    await serverApi.putFile<DetectProfileResponse>(`/uploads/${intent.fileId}/content`, file, signal, onProgress);
-  } catch (error) {
-    await serverApi.delete(`/uploads/${intent.fileId}`).catch(() => undefined);
-    throw error;
-  }
-  uploadedFiles.set(file, intent.fileId);
-  return intent.fileId;
+export async function startPackJob(form: FormData, flow?: Submission): Promise<StartJobResponse> {
+  return serverMode ? submitServer('PACK', form, flow) : api.postForm<StartJobResponse>('/pack/jobs', form);
 }
 
-export async function startPackJob(form: FormData): Promise<StartJobResponse> {
-  return serverMode ? submitServer('PACK', form) : api.postForm<StartJobResponse>('/pack/jobs', form);
+export async function startScheduleJob(form: FormData, flow?: Submission): Promise<StartJobResponse> {
+  return serverMode ? submitServer('SCHEDULE', form, flow) : api.postForm<StartJobResponse>('/schedule/jobs', form);
 }
 
-export async function startScheduleJob(form: FormData): Promise<StartJobResponse> {
-  return serverMode ? submitServer('SCHEDULE', form) : api.postForm<StartJobResponse>('/schedule/jobs', form);
-}
-
-export async function startCalibrationJob(form: FormData): Promise<StartJobResponse> {
-  return serverMode ? submitServer('CALIBRATION', form) : api.postForm<StartJobResponse>('/calibration/jobs', form);
+export async function startCalibrationJob(form: FormData, flow?: Submission): Promise<StartJobResponse> {
+  return serverMode ? submitServer('CALIBRATION', form, flow) : api.postForm<StartJobResponse>('/calibration/jobs', form);
 }
 
 export async function getJob(id: string, signal?: AbortSignal): Promise<JobStatusResponse> {
   if (isLocalJobId(id)) {
     const local = await localJobStatus(id);
-    if (!local) throw new ApiError('Задачи нет в этом браузере', 'NOT_FOUND', 404);
+    if (!local) throw new ApiError(tr('Задачи нет в этом браузере'), 'NOT_FOUND', 404);
     return local;
   }
   return serverMode
@@ -92,6 +91,10 @@ export async function getJob(id: string, signal?: AbortSignal): Promise<JobStatu
         signal
       )
     : api.get<JobStatusResponse>(`/jobs/${encodeURIComponent(id)}`, signal);
+}
+
+export function cancelJob(id: string): Promise<void> {
+  return serverMode && !isLocalJobId(id) ? cancelServerJob(id) : deleteJob(id);
 }
 
 export async function deleteJob(id: string): Promise<void> {
@@ -107,9 +110,13 @@ export async function deleteJob(id: string): Promise<void> {
 
 const uploadedFiles = new WeakMap<File, string>();
 const pendingRequests = new WeakMap<FormData, string>();
-async function submitServer(kind: 'PACK' | 'SCHEDULE' | 'CALIBRATION', form: FormData): Promise<StartJobResponse> {
+async function submitServer(kind: 'PACK' | 'SCHEDULE' | 'CALIBRATION', form: FormData, flow?: Submission): Promise<StartJobResponse> {
   const file = form.get('file');
-  const fileId = file instanceof File ? await uploadFile(file) : undefined;
+  let fileId: string | undefined;
+  if (file instanceof File) {
+    fileId = uploadedFiles.get(file) ?? await uploadFile(file, flow);
+    uploadedFiles.set(file, fileId);
+  }
   const body: Record<string, unknown> = { kind };
   // Свой стол: в локальном API — поля custom*, в серверном — объект customBed.
   const customBed: Record<string, number> = {};
@@ -143,7 +150,7 @@ async function submitServer(kind: 'PACK' | 'SCHEDULE' | 'CALIBRATION', form: For
     key = randomId();
     pendingRequests.set(form, key);
   }
-  const created = await serverApi.createJob<StartJobResponse & { readToken?: string }>(body, key);
+  const created = await enqueueJob(body, key, flow);
   rememberAccess(created);
   return created;
 }
@@ -166,15 +173,16 @@ export function jobLink(jobId: string): string {
 export async function downloadJobInput(jobId: string, name: string, signal?: AbortSignal): Promise<File> {
   if (isLocalJobId(jobId)) {
     const local = await localJobInput(jobId);
-    if (!local) throw new Error('Файла задачи нет в этом браузере');
+    if (!local) throw new Error(tr('Файла задачи нет в этом браузере'));
     return local;
   }
+  if (standalone) throw new Error(tr('Задачи нет в этом браузере'));
   const id = encodeURIComponent(jobId);
   const url = serverMode
     ? (await serverApi.post<{ url: string }>(`/jobs/${id}/input/download`, {}, signal)).url
     : `/api/jobs/${id}/input`;
   const response = await fetch(url, { signal });
-  if (!response.ok) throw new Error('Не удалось получить файл задачи');
+  if (!response.ok) throw new Error(tr('Не удалось получить файл задачи'));
   return new File([await response.blob()], name);
 }
 
@@ -182,7 +190,7 @@ export async function downloadJobInput(jobId: string, name: string, signal?: Abo
 export async function downloadArtifact(artifact: JobArtifact): Promise<void> {
   if (isLocalDownload(artifact.downloadUrl)) {
     const local = await localDownload(artifact.downloadUrl);
-    if (!local) throw new Error('Файла нет в этом браузере');
+    if (!local) throw new Error(tr('Файла нет в этом браузере'));
     saveBlob(local.blob, local.name);
     return;
   }
@@ -219,11 +227,17 @@ export async function fetchPackerProfile(
   slicer: string | null,
   signal?: AbortSignal
 ): Promise<Uint8Array> {
+  if (standalone) {
+    // 3MF uses its native profile; slicer selection only applies to STL.
+    const { packer } = await freeCatalog();
+    if (slicer || !Object.hasOwn(packer, profileId)) throw new Error(tr('Не удалось получить профиль принтера для расчёта'));
+    return new TextEncoder().encode(JSON.stringify(packer[profileId]));
+  }
   const query = new URLSearchParams({ slicer: slicer ?? '' });
   const response = await fetch(`/api/v2/profiles/${encodeURIComponent(profileId)}/packer-profile?${query}`, {
     credentials: 'same-origin',
     signal,
   });
-  if (!response.ok) throw new Error('Не удалось получить профиль принтера для расчёта');
+  if (!response.ok) throw new Error(tr('Не удалось получить профиль принтера для расчёта'));
   return new Uint8Array(await response.arrayBuffer());
 }

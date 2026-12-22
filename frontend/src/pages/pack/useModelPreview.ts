@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 import { useEffect, useState } from 'react';
 import type { ModelMesh } from '@/scene/model3d';
 import { parseModelInWorker, PREVIEW_MAX_BYTES } from '@/scene/parseModelAsync';
@@ -32,7 +33,7 @@ export function useModelPreview(file: File | null): { model: ModelMesh | null; p
       .catch((error: unknown) => {
         if (cancelled) return;
         setResult({ file, model: null });
-        pushToast(errorMessage(error, 'Не удалось прочитать модель'), 'error');
+        pushToast(errorMessage(error, tr('Не удалось прочитать модель')), 'error');
       });
     return () => {
       cancelled = true;

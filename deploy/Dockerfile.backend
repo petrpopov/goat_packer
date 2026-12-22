@@ -11,7 +11,8 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,targe
     && cp target/release/goat-server target/release/goat-slicer-sandbox target/release/stl_templates /out/
 
 FROM debian:bookworm-slim AS api
-LABEL goat-packer=1
+LABEL goat-packer=1 org.opencontainers.image.source="https://github.com/petrpopov/goat_packer"
+COPY LICENSE THIRD_PARTY.md /usr/share/doc/goat-packer/
 ARG APT_MIRROR
 RUN --mount=type=bind,source=deploy/apt-mirror.sh,target=/tmp/apt-mirror.sh sh /tmp/apt-mirror.sh
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl && rm -rf /var/lib/apt/lists/*
@@ -37,10 +38,11 @@ USER 1000:1000
 
 # Small deploy-only supervisor. No packer, profiles, DB credentials or API listener.
 FROM docker:29-cli AS sandbox
-LABEL goat-packer=1
+LABEL goat-packer=1 org.opencontainers.image.source="https://github.com/petrpopov/goat_packer"
 # Rust binary is dynamically linked against glibc: copy the client into Debian, not vice versa.
 FROM debian:bookworm-slim AS supervisor
-LABEL goat-packer=1
+LABEL goat-packer=1 org.opencontainers.image.source="https://github.com/petrpopov/goat_packer"
+COPY LICENSE THIRD_PARTY.md /usr/share/doc/goat-packer/
 COPY --from=sandbox /usr/local/bin/docker /usr/local/bin/docker
 COPY --from=build /out/goat-slicer-sandbox /usr/local/bin/
 ENTRYPOINT ["goat-slicer-sandbox", "serve"]

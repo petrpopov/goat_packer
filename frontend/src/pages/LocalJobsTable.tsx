@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { deleteLocalJob, listLocalJobs } from '@/compute/localStore';
 import Icon from '@/components/Icon';
@@ -27,14 +28,14 @@ export default function LocalJobsTable() {
   return (
     <section className="page-section">
       <h2>
-        На этом компьютере <span className="field-hint">— хранятся только в этом браузере, ссылкой не поделиться</span>
+        {tr('На этом компьютере')} <span className="field-hint">{tr('— хранятся только в этом браузере, ссылкой не поделиться')}</span>
       </h2>
       <table className="table table-plain">
         <thead>
           <tr>
-            <th>Файл</th>
-            <th>Статус</th>
-            <th>Создана</th>
+            <th>{tr('Файл')}</th>
+            <th>{tr('Статус')}</th>
+            <th>{tr('Создана')}</th>
             <th />
           </tr>
         </thead>
@@ -53,7 +54,7 @@ export default function LocalJobsTable() {
                   <a className="link" href={href} onClick={onLink}>
                     {job.originalName}
                   </a>
-                  {job.pack ? <div className="row-sub">{objectsText(job.pack.objectCount)} на столе</div> : null}
+                  {job.pack ? <div className="row-sub">{objectsText(job.pack.objectCount)} {tr('на столе')}</div> : null}
                 </td>
                 <td>
                   <StatusPill status={job.status} />
@@ -63,12 +64,12 @@ export default function LocalJobsTable() {
                   {job.status !== 'RUNNING' && (
                     <button
                       className="icon-btn"
-                      aria-label="Удалить задачу"
-                      data-tip="Удалить задачу из этого браузера"
+                      aria-label={tr('Удалить задачу')}
+                      data-tip={tr('Удалить задачу из этого браузера')}
                       data-tip-align="end"
                       disabled={remove.isPending}
                       onClick={() => {
-                        if (window.confirm('Удалить задачу и её файлы из этого браузера?')) remove.mutate(job.jobId);
+                        if (window.confirm(tr('Удалить задачу и её файлы из этого браузера?'))) remove.mutate(job.jobId);
                       }}
                     >
                       <Icon name="x" />

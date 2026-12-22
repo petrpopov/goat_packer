@@ -1,5 +1,7 @@
 # Printer catalog (OrcaSlicer import)
 
+[Software license: GPL-3.0-only](../../LICENSE) · [GitHub](https://github.com/petrpopov/goat_packer) · [Third-party notices](../../THIRD_PARTY.md)
+
 `profiles/*.json` for consumer printers are generated from OrcaSlicer's JSON machine presets and
 qualified by slicing in the runner image. Design: `docs/superpowers/specs/2026-11-01-printer-catalog-and-stl-design.md`
 (the "CLI spike" appendix has the verified slicer commands); plan: `docs/superpowers/plans/2026-11-01-printer-catalog-tool.md`.

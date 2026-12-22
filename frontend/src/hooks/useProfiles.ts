@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 import { useEffect, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { fetchProfiles } from '@/api/services';
@@ -12,7 +13,7 @@ export function useProfiles(notifyErrors = false) {
   const query = useQuery({ queryKey: ['profiles'], queryFn: fetchProfiles });
   const profiles = useMemo(() => query.data ?? [], [query.data]);
   useEffect(() => {
-    if (notifyErrors && query.isError) pushToast(apiErrorMessage(query.error, 'Не удалось загрузить профили'), 'error');
+    if (notifyErrors && query.isError) pushToast(apiErrorMessage(query.error, tr('Не удалось загрузить профили')), 'error');
   }, [notifyErrors, query.isError, query.error]);
   return { profiles, loading: query.isPending };
 }

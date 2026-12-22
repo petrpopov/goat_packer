@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 /**
  * Калькулятор теста смены прутка AMS (спека 2026-10-26, раздел 5) и хранение результата в
  * localStorage. Чистые функции: страница, история задач и поле «Смена прутка, с» пользуются
@@ -72,14 +73,14 @@ export function printDurationSeconds(start: string, finish: string): number | nu
 export function computeChangeSeconds(clocks: CalibrationClocks, values: CalibrationValues): CalibrationOutcome {
   const factA = printDurationSeconds(clocks.aStart, clocks.aFinish);
   const factB = printDurationSeconds(clocks.bStart, clocks.bFinish);
-  if (factA === null || factB === null) return { ok: false, error: 'Введите все четыре времени в формате ЧЧ:ММ' };
+  if (factA === null || factB === null) return { ok: false, error: tr('Введите все четыре времени в формате ЧЧ:ММ') };
   const { estimateASeconds, estimateBSeconds, changes, slicerChangeSeconds } = values;
   if (![estimateASeconds, estimateBSeconds, slicerChangeSeconds].every(Number.isFinite))
-    return { ok: false, error: 'Укажите оценки времени для A и B и время смены из проекта' };
-  if (!Number.isInteger(changes) || changes < 1) return { ok: false, error: 'Число смен должно быть целым ≥ 1' };
+    return { ok: false, error: tr('Укажите оценки времени для A и B и время смены из проекта') };
+  if (!Number.isInteger(changes) || changes < 1) return { ok: false, error: tr('Число смен должно быть целым ≥ 1') };
   const extra = (factB - estimateBSeconds - (factA - estimateASeconds)) / changes;
   const realSeconds = Math.round(extra + slicerChangeSeconds);
-  const warning = extra < EXTRA_MIN_SECONDS || extra > EXTRA_MAX_SECONDS ? SUSPICIOUS_TIME_WARNING : null;
+  const warning = extra < EXTRA_MIN_SECONDS || extra > EXTRA_MAX_SECONDS ? tr(SUSPICIOUS_TIME_WARNING) : null;
   return { ok: true, extraSeconds: Math.round(extra), realSeconds, warning };
 }
 

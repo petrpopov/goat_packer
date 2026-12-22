@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import type { PrinterProfile } from '../api/types';
@@ -42,7 +43,7 @@ export default function PrinterPicker({
   locked = false,
   disabled = false,
   id,
-  placeholder = 'Выберите принтер',
+  placeholder = tr('Выберите принтер'),
   customOnly = false,
 }: PrinterPickerProps) {
   const autoId = useId();
@@ -66,7 +67,7 @@ export default function PrinterPicker({
   const values = useMemo(() => [...groups.flatMap((g) => g.items.map((p) => p.id)), CUSTOM_PRINTER], [groups]);
   const indexOf = useMemo(() => new Map(values.map((v, i) => [v, i])), [values]);
 
-  const selectedLabel = value === CUSTOM_PRINTER ? CUSTOM_LABEL : (profiles.find((p) => p.id === value)?.name ?? '');
+  const selectedLabel = value === CUSTOM_PRINTER ? tr(CUSTOM_LABEL) : (profiles.find((p) => p.id === value)?.name ?? '');
 
   const openList = () => {
     if (open) return;
@@ -125,7 +126,7 @@ export default function PrinterPicker({
       <div className="printer-picker">
         <output id={inputId} className="input printer-picker-locked">
           <span className="printer-picker-value">{selectedLabel || '—'}</span>
-          <span className="printer-picker-note">определён по файлу</span>
+          <span className="printer-picker-note">{tr('определён по файлу')}</span>
         </output>
       </div>
     );
@@ -216,7 +217,7 @@ export default function PrinterPicker({
         autoComplete="off"
         spellCheck={false}
         disabled={disabled}
-        placeholder={open ? selectedLabel || 'Поиск: производитель или модель' : placeholder}
+        placeholder={open ? selectedLabel || tr('Поиск: производитель или модель') : placeholder}
         value={open ? query : selectedLabel}
         onChange={(e) => {
           if (!open) openList();
@@ -251,7 +252,7 @@ export default function PrinterPicker({
         <div
           id={listId}
           role="listbox"
-          aria-label="Принтеры"
+          aria-label={tr('Принтеры')}
           className="printer-list"
           // Клик по списку (и по его полосе прокрутки) не уводит фокус из поля.
           onMouseDown={(e) => e.preventDefault()}
@@ -270,11 +271,11 @@ export default function PrinterPicker({
           })}
           {empty ? (
             <div role="presentation" className="printer-list-empty">
-              Ничего не найдено
+              {tr('Ничего не найдено')}
             </div>
           ) : null}
           {customOnly ? null : <div role="presentation" className="printer-list-sep" />}
-          {option(CUSTOM_PRINTER, CUSTOM_LABEL)}
+          {option(CUSTOM_PRINTER, tr(CUSTOM_LABEL))}
         </div>
       ) : null}
     </div>

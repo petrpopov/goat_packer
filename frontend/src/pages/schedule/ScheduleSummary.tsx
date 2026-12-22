@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 import type { ScheduleInfo } from '@/api/types';
 import { formatGrams, formatMinutes } from '@/utils/format';
 
@@ -5,29 +6,29 @@ import { formatGrams, formatMinutes } from '@/utils/format';
 export default function ScheduleSummary({ schedule }: { schedule: ScheduleInfo }) {
   return (
     <div className="stack-sm">
-      <p className="section-caption">Сводка</p>
-      {schedule.source === 'model' && <p className="hint">Время и расход расчётные; фактическая печать может отличаться.</p>}
+      <p className="section-caption">{tr('Сводка')}</p>
+      {schedule.source === 'model' && <p className="hint">{tr('Время и расход расчётные; фактическая печать может отличаться.')}</p>}
       <div className="kv panel-2">
-        <SummaryItem label="Принтер" value={schedule.printer} />
-        <SummaryItem label="Всего объектов" value={schedule.totalObjects} mono />
-        <SummaryItem label="Филамент" value={`${formatGrams(schedule.totalFilamentGrams)} г`} mono />
-        <SummaryItem label="Завершение" value={schedule.completionClock} mono />
+        <SummaryItem label={tr('Принтер')} value={schedule.printer} />
+        <SummaryItem label={tr('Всего объектов')} value={schedule.totalObjects} mono />
+        <SummaryItem label={tr('Филамент')} value={tr('{0} г', formatGrams(schedule.totalFilamentGrams))} mono />
+        <SummaryItem label={tr('Завершение')} value={schedule.completionClock} mono />
       </div>
 
-      <p className="section-caption">Работы</p>
+      <p className="section-caption">{tr('Работы')}</p>
       <div className="table-wrap">
         <table className="table table-compact">
           <thead>
             <tr>
-              <th className="num">№</th>
-              <th className="num">Партия</th>
-              <th>Начало</th>
-              <th>Конец</th>
-              <th className="num">Печать, мин</th>
-              <th className="num">Подготовка, мин</th>
-              <th className="num">Филамент, г</th>
-              <th className="num">Накопительно</th>
-              <th>Ночь</th>
+              <th className="num">#</th>
+              <th className="num">{tr('Партия')}</th>
+              <th>{tr('Начало')}</th>
+              <th>{tr('Конец')}</th>
+              <th className="num">{tr('Печать, мин')}</th>
+              <th className="num">{tr('Подготовка, мин')}</th>
+              <th className="num">{tr('Филамент, г')}</th>
+              <th className="num">{tr('Накопительно')}</th>
+              <th>{tr('Ночь')}</th>
             </tr>
           </thead>
           <tbody>
@@ -43,9 +44,9 @@ export default function ScheduleSummary({ schedule }: { schedule: ScheduleInfo }
                 <td className="num mono">{entry.cumulativeObjects}</td>
                 <td>
                   {entry.overnight ? (
-                    <span className="pill pill-warn">да</span>
+                    <span className="pill pill-warn">{tr('да')}</span>
                   ) : (
-                    <span className="pill pill-muted">нет</span>
+                    <span className="pill pill-muted">{tr('нет')}</span>
                   )}
                 </td>
               </tr>
@@ -56,7 +57,7 @@ export default function ScheduleSummary({ schedule }: { schedule: ScheduleInfo }
 
       {schedule.plates.length > 0 && (
         <>
-          <p className="section-caption">Листы</p>
+          <p className="section-caption">{tr('Листы')}</p>
           <div className="pill-row">
             {schedule.plates.map((plate) => (
               <span className="pill pill-cyan" key={plate.label}>
