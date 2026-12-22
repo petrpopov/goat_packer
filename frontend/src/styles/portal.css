@@ -182,10 +182,32 @@
 .benefit-grid article:first-child { padding-left:0; border-left:0; }
 .benefit-grid article:last-child { padding-right:0; }
 .benefit-grid svg { display:block; width:min(240px,100%); margin:0 0 20px -8px; color:var(--muted); }
-.benefit-grid p,.local-explainer p,.cloud-plan p { color:var(--muted); font-size:16px; line-height:1.55; margin:10px 0 0; max-width:62ch; }
-.local-explainer p:first-child { margin-top:0; }
-.local-explainer a { color:var(--accent); text-underline-offset:3px; }
-.cloud-plan h3 { color:var(--accent); }
+.benefit-grid p { color:var(--muted); font-size:16px; line-height:1.55; margin:10px 0 0; max-width:62ch; }
+.compute-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.compute-options article:first-child { padding-right:clamp(24px,4vw,70px); }
+.compute-options article + article { padding-left:clamp(24px,4vw,70px); border-left:1px solid var(--border-strong); }
+.portal .compute-options h2 { font-size:clamp(24px,2.4vw,40px); letter-spacing:-.04em; }
+.compute-options p { margin:10px 0 24px; color:var(--accent); font-size:15px; font-weight:600; }
+.compute-options article + article p { color:var(--muted); }
+.compute-options ul { margin:0; padding:0; list-style:none; display:grid; gap:15px; max-width:56ch; font-size:16px; }
+.compute-options li { position:relative; padding-left:23px; line-height:1.5; color:var(--muted); }
+.compute-options li::before { content:''; position:absolute; top:.68em; left:0; width:12px; height:2px; background:var(--accent-fill); }
+.compute-options article + article li::before { background:var(--border-strong); }
+.compute-options a { color:var(--accent); text-underline-offset:3px; }
+@supports (grid-template-rows: subgrid) {
+  @media (min-width:761px) {
+    .compute-options { grid-template-rows: repeat(6, auto); }
+    .compute-options article { display:grid; grid-template-rows:subgrid; grid-row:1 / -1; }
+    .compute-options ul { grid-row:3 / -1; grid-template-rows:subgrid; gap:0; }
+    .compute-options li:not(:last-child) { padding-bottom:15px; }
+  }
+}
+@media (max-width:760px) {
+  .compute-options { grid-template-columns:1fr; gap:28px; }
+  .compute-options article:first-child { padding-right:0; }
+  .compute-options article + article { padding:28px 0 0; border-top:1px solid var(--border); border-left:0; }
+  .compute-options ul { font-size:15px; }
+}
 .schedule-help .btn { justify-self:start; }
 .schedule-help p { margin:0; color:var(--muted); font-size:15px; line-height:1.5; max-width:60ch; }
 @media (max-width: 860px) {

@@ -1,3 +1,4 @@
+import type { Execution } from './threads';
 import { tr } from '@/i18n';
 /**
  * Задачи упаковки, посчитанные в этом браузере. Идущая задача живёт в памяти вкладки (её прогресс
@@ -34,6 +35,7 @@ const OUTPUT_NAMES = { plate: 'packed.3mf', report: 'packed.verification.json', 
 const MIME_3MF = 'model/3mf';
 
 interface LiveJob {
+  activeWorkers?:number;
   record: LocalJobRecord;
   progress: LocalProgress;
   log: string[];
@@ -43,6 +45,7 @@ interface LiveJob {
 const live = new Map<string, LiveJob>();
 
 export interface LocalPackRequest {
+  execution: Execution;
   file: File;
   form: FormData;
   profile: PrinterProfile;
@@ -164,7 +167,7 @@ export function localParamsView(form: FormData): PackParamsView {
   };
 }
 
-type LocalScheduleRequest = Omit<LocalPackRequest, 'params'> & { params: null };
+type LocalScheduleRequest = Omit<LocalPackRequest, 'params' | 'execution'> & { params: null };
 type Request = LocalPackRequest | LocalScheduleRequest;
 
 export async function scheduleSource(form: FormData, profile: PrinterProfile): Promise<File> {
@@ -189,6 +192,7 @@ function startJob(request: Request): string {
   const record: LocalJobRecord = {
     jobId,
     kind: request.params === null ? 'schedule' : 'pack',
+    execution:request.params===null ? undefined : request.execution,
     originalName: request.file.name,
     createdAt: new Date().toISOString(),
     finishedAt: null,
@@ -250,6 +254,8 @@ async function runJob(job: LiveJob, request: Request) {
       const cache = await loadPackerCache(LOCAL_PATHS.cacheDir);
       const result = await runPacker({
         args: localPackArgs(request.form, stl),
+        execution: request.execution,
+        onActive: (n)=>{job.activeWorkers=n;},
         files: { ...cache, ...files },
         dirs: [LOCAL_PATHS.workDir, LOCAL_PATHS.cacheDir],
         collect: [LOCAL_PATHS.output, LOCAL_PATHS.report, `${LOCAL_PATHS.cacheDir}/`],
@@ -311,6 +317,8 @@ function statusOf(record: LocalJobRecord, job: LiveJob | undefined): JobStatusRe
   return {
     jobId: record.jobId,
     kind: record.kind ?? 'pack',
+    execution:record.execution,
+    activeWorkers: running ? job?.activeWorkers : undefined,
     canManage: true,
     originalName: record.originalName,
     status: record.status,

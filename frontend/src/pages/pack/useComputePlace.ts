@@ -6,6 +6,7 @@ import { fetchCompute } from '@/api/services';
 import type { PackPrecision } from '@/api/types';
 import { cachedBenchmark, measureBenchmark } from '@/compute/benchmark';
 import { type Capability, localCapability } from '@/compute/capability';
+import { device, threadPlan, preference, THREAD_KEY } from '@/compute/threads';
 import { placeEstimate } from '@/compute/estimate';
 
 export type ComputePlace = 'local' | 'server';
@@ -22,6 +23,7 @@ interface PlaceInput {
    * теряла WebGL, 2026-11-18; в приватном окне тот же файл читался).
    */
   ready: boolean;
+  autoOrient: boolean;
   profileId: string | null;
   precision: PackPrecision;
   stl: boolean;
@@ -36,7 +38,8 @@ function storedPlace(): ComputePlace | null {
 
 /** Почему этот запуск нельзя посчитать в браузере; null — можно. */
 function localBlocker(input: PlaceInput, capabilityReason: string | null): string | null {
-  if (standalone && input.needsSupportProbes) return tr('Для Tree Hybrid нужна пробная нарезка. Выберите другой тип поддержек в слайсере и сохраните проект.');
+  if (standalone && input.needsSupportProbes)
+    return tr('Для Tree Hybrid нужна пробная нарезка. Выберите другой тип поддержек в слайсере и сохраните проект.');
   if (standalone && input.custom) return tr('Для расчёта в браузере выберите принтер из каталога.');
   if (input.needsSupportProbes) return tr('для измерения поддержек Tree Hybrid нужна пробная нарезка на сервере');
   if (capabilityReason) return capabilityReason;
@@ -47,18 +50,34 @@ function localBlocker(input: PlaceInput, capabilityReason: string | null): strin
 
 /** «Где считать»: доступность компьютера, тест его скорости, живые данные сервера и оценка. */
 export function useComputePlace(input: PlaceInput) {
-  const [capability, setCapability] = useState<Capability | null>(null);
+  const [hardware] = useState(device);
+  const [request, setRequest] = useState(preference);
+  const plan = threadPlan(hardware, request, input.autoOrient, standalone);
+  const { execution } = plan;
+  function selectThreads(n: number | null) {
+    setRequest(n);
+    try {
+      if (n === null) localStorage.removeItem(THREAD_KEY);
+      else localStorage.setItem(THREAD_KEY, String(n));
+    } catch {
+      /* The choice remains valid in this tab. */
+    }
+  }
+  const [measured, setMeasured] = useState<{ key: string; value: Capability } | null>(null);
+  const key = execution.mode + ':' + execution.threads;
+  const capability = measured?.key === key ? measured.value : null;
+  const { mode, threads } = execution;
   useEffect(() => {
-    if ((standalone || serverMode) && input.ready && !input.needsSupportProbes && capability === null)
-      setCapability(localCapability());
-  }, [input.ready, input.needsSupportProbes, capability]);
+    if ((standalone || serverMode) && input.ready && !input.needsSupportProbes && !capability)
+      setMeasured({ key, value: localCapability({ mode, threads }) });
+  }, [input.ready, input.needsSupportProbes, capability, key, mode, threads]);
   const blocker = localBlocker(input, capability && !capability.ok ? capability.reason : null);
   const checking = (standalone || serverMode) && !input.needsSupportProbes && capability === null;
   const [remeasure, setRemeasure] = useState(0);
   const benchmark = useQuery({
-    queryKey: ['local-benchmark', remeasure],
+    queryKey: ['local-benchmark', threads, remeasure],
     enabled: !standalone && capability?.ok === true && input.ready && blocker === null,
-    queryFn: ({ signal }) => (remeasure === 0 ? cachedBenchmark() : null) ?? measureBenchmark(signal),
+    queryFn: ({ signal }) => (remeasure === 0 ? cachedBenchmark(threads) : null) ?? measureBenchmark(signal, threads),
     staleTime: Infinity,
     retry: false,
   });
@@ -83,6 +102,10 @@ export function useComputePlace(input: PlaceInput) {
   return {
     /** Only the local native API has no choice of compute location. */
     shown: standalone || serverMode,
+    plan,
+    hardware,
+    request,
+    selectThreads,
     localReady,
     place,
     choose,

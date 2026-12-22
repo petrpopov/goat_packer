@@ -23,6 +23,7 @@ import PackInfoPanel from './PackInfoPanel';
 import PackScene from './PackScene';
 import { DraftStatusStrip, JobStatusStrip } from './PackStatusStrip';
 import { useModelPreview } from './useModelPreview';
+import { ThreadStatus } from './ThreadControls';
 import { useComputePlace } from './useComputePlace';
 import { usePackJob } from './usePackJob';
 import { usePrinterSelection } from './usePrinterSelection';
@@ -110,6 +111,7 @@ export default function PackPage() {
   });
 
   const computePlace = useComputePlace({
+    autoOrient: values.autoOrient,
     ready: !viewing && file !== null && selection.detection === 'ok' && !preview.parsing,
     profileId: viewing || selection.custom ? null : selection.profileId,
     precision: values.precision,
@@ -124,7 +126,7 @@ export default function PackPage() {
       // Free ships the catalog with the app; the portal serves individual profiles.
       const profile = selection.selectedProfile as PrinterProfile;
       const packerProfile = await fetchPackerProfile(profile.id, stlSlicer);
-      const jobId = startLocalPack({ file: file!, form, profile, params: localParamsView(form), packerProfile });
+      const jobId = startLocalPack({ execution: computePlace.plan.execution, file: file!, form, profile, params: localParamsView(form), packerProfile });
       return { jobId };
     },
     (response, submitted) => {
@@ -268,6 +270,7 @@ export default function PackPage() {
         )}
         {isLocalJobId(jobId) && job ? (
           <div className="local-note" role="note">
+            {job.execution && <><ThreadStatus job={job} /> · </>}
             {isActiveStatus(job.status)
               ? tr('Расчёт идёт на вашем устройстве. Не закрывайте вкладку до завершения.')
               : tr('Результат сохранён в этом браузере в разделе «Мои задачи».')}

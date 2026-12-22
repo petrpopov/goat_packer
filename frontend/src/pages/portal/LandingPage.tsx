@@ -67,25 +67,33 @@ export default function LandingPage({ member }: { member: boolean }) {
         </div>
       </section>
       {standalone && (
-        <section className="portal-section editorial local-explainer">
-          <h2>{tr('Быстрый расчёт в браузере')}</h2>
-          <div>
-            <p>
-              {tr(
-                'Упаковка и расписание рассчитываются прямо на вашем устройстве. То же ядро, что и в консольной версии, работает в браузере'
-              )}{' '}
-              (
-              <a href="https://webassembly.org/" target="_blank" rel="noopener noreferrer">
-                WebAssembly
-              </a>
-              ).
-            </p>
-            <p>
-              {tr(
-                'При упаковке на совместимых устройствах несколько ядер процессора проверяют варианты одновременно. Не нужно загружать модель на сайт или ждать в очереди. Не закрывайте вкладку до конца расчёта.'
-              )}
-            </p>
-          </div>
+        <section className="portal-section compute-options" id="cloud" aria-label={tr('Где выполняется расчёт')}>
+          <article>
+            <h2>{tr('Быстрый расчёт в браузере')}</h2>
+            <p>{tr('Доступно сейчас · бесплатно')}</p>
+            <ul>
+              <li>{tr('Упаковка и расписание работают на вашем устройстве без установки и регистрации.')}</li>
+              <li>
+                {tr('Несколько потоков проверяют варианты раскладки одновременно')} (
+                <a href="https://webassembly.org/" target="_blank" rel="noopener noreferrer">
+                  WebAssembly
+                </a>
+                ).
+              </li>
+              <li>{tr('Вы сами выбираете, сколько потоков отдать упаковщику.')}</li>
+              <li>{tr('Модели и история остаются в браузере. До конца расчёта держите вкладку открытой.')}</li>
+            </ul>
+          </article>
+          <article>
+            <h2>Goat Packer Cloud</h2>
+            <p>{tr('В планах · платная версия')}</p>
+            <ul>
+              <li>{tr('Расчёты на сервере не займут процессор вашего компьютера.')}</li>
+              <li>{tr('Задачи продолжат выполняться, даже если закрыть вкладку или выключить компьютер.')}</li>
+              <li>{tr('В личном кабинете будут храниться проекты, результаты и история задач.')}</li>
+              <li>{tr('Готовые файлы можно будет скачать с другого устройства.')}</li>
+            </ul>
+          </article>
         </section>
       )}
       <section id="news" className="portal-section editorial">
@@ -118,24 +126,6 @@ export default function LandingPage({ member }: { member: boolean }) {
           ))}
         </div>
       </section>
-      {standalone && (
-        <section className="portal-section editorial cloud-plan" id="cloud">
-          <h2>Goat Packer Cloud</h2>
-          <div>
-            <h3>{tr('В планах, ещё не запущен')}</h3>
-            <p>
-              {tr(
-                'Если будет спрос, предложим платную облачную версию. В личном кабинете можно будет хранить проекты и историю задач, открывать результаты с других устройств и запускать расчёты на сервере. Тогда вкладку можно будет закрыть, а компьютер выключить.'
-              )}
-            </p>
-            <p>
-              {tr(
-                'Сейчас файлы и история остаются только в вашем браузере. Для работы без подписки уже доступны оба инструмента.'
-              )}
-            </p>
-          </div>
-        </section>
-      )}
       <section id="faq" className="portal-section editorial">
         <div className="editorial-title">
           <h2>{tr('Частые вопросы')}</h2>

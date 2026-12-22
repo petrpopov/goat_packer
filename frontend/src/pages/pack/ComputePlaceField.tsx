@@ -1,4 +1,3 @@
-import { singleThread } from '@/compute/packer';
 import { standalone } from '@/api/http';
 import { tr } from '@/i18n';
 import type { Range } from '@/compute/estimate';
@@ -72,7 +71,7 @@ export default function ComputePlaceField({ state, disabled }: { state: ComputeP
       <Option
         place="local"
         state={state}
-        title={singleThread ? tr('На этом компьютере · один поток') : tr('На этом компьютере')}
+        title={state.plan.execution.threads === 1 ? tr('На этом компьютере · один поток') : tr('На этом компьютере')}
         estimate={standalone ? null : state.waiting ? tr('оценка — после чтения модели') : local ? rangeText(local) : null}
         note={state.measuring ? null : tr('Файл не уходит на сервер, очереди нет. Вкладку не закрывайте до конца расчёта.')}
         disabledReason={state.blocker ?? (state.measureFailed ? tr('тест скорости в браузере не удался') : null)}

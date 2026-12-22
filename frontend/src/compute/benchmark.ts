@@ -19,10 +19,10 @@ function buildId(): string {
   return `${__GOAT_BUILD__.version}+${__GOAT_BUILD__.commit}`;
 }
 
-export function cachedBenchmark(): LocalBenchmark | null {
+export function cachedBenchmark(threads = localThreads()): LocalBenchmark | null {
   try {
     const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as LocalBenchmark | null;
-    return stored && stored.build === buildId() && stored.threads === localThreads() ? stored : null;
+    return stored && stored.build === buildId() && stored.threads === threads ? stored : null;
   } catch {
     return null;
   }
@@ -41,10 +41,11 @@ export function benchmarkSeconds(stdout: string): number | null {
   return null;
 }
 
-export async function measureBenchmark(signal?: AbortSignal): Promise<LocalBenchmark> {
+export async function measureBenchmark(signal?: AbortSignal, threads = localThreads()): Promise<LocalBenchmark> {
   let stdout = '';
   const result = await runPacker({
     args: ['colored_3mf_packer', '--benchmark'],
+    execution: { mode: threads === 1 ? 'single' : 'shared', threads },
     files: {},
     dirs: [],
     collect: [],
@@ -57,7 +58,7 @@ export async function measureBenchmark(signal?: AbortSignal): Promise<LocalBench
   if (result.code !== 0 || seconds === null) throw new Error(tr('Тест скорости в браузере не удался'));
   const measured: LocalBenchmark = {
     seconds,
-    threads: localThreads(),
+    threads,
     build: buildId(),
     measuredAt: new Date().toISOString(),
   };

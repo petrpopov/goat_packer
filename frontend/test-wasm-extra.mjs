@@ -97,3 +97,33 @@ assert.ok(result[schedulePaths.csv].length > 0);
 const multi = unzipSync(result[schedulePaths.plates]);
 assert.equal(strFromU8(multi['Metadata/model_settings.config']).match(/<plate>/g)?.length, schedule.plates.length);
 console.log('STL → 3MF → schedule: %d batches, %d distinct plates', schedule.jobs.length, schedule.plates.length);
+
+// Compare an actual multi-wave, independent-worker search with ordinary single-threaded WASM.
+const { independentPack } = await import('./src/compute/parallel');
+form.set('autoOrient', 'true');
+const turnArgs = [...localPackArgs(form), '--resolution', '1'];
+const turnInput = {
+  module: new WebAssembly.Module(read('single.wasm')),
+  args: turnArgs,
+  env: { GOAT_LOG_FORMAT: 'json', RAYON_NUM_THREADS: '1' },
+  threads: 2,
+  dirs: ['/job', '/job/work', '/cache'],
+  files: { [LOCAL_PATHS.input]: read('goat-tag.3mf'), [LOCAL_PATHS.profile]: profile },
+  collect: [LOCAL_PATHS.output, LOCAL_PATHS.report, '/cache/'],
+  onOutput: () => {},
+  signal: AbortSignal.timeout(60000),
+};
+const active = [];
+const parallel = await independentPack(turnInput, (n) => active.push(n));
+assert.equal(parallel.code, 0);
+assert.equal(Math.max(...active), 2);
+assert.equal(active.at(-1), 0);
+assert.ok(!Object.keys(parallel.files).some((p) => p.startsWith('/parallel/')));
+const serial = await runWasi({ ...turnInput, threads: 1 }, true);
+assert.equal(serial.code, 0);
+assert.deepEqual(parallel.files[LOCAL_PATHS.output], serial.files[LOCAL_PATHS.output]);
+const stop = new AbortController();
+const cancelled = independentPack({ ...turnInput, signal: stop.signal });
+stop.abort();
+await assert.rejects(cancelled);
+console.log('Independent workers: auto rotation matches serial 3MF; cancellation passed');

@@ -1,3 +1,4 @@
+import type { Execution } from '../compute/threads';
 /** Контракт API бэкенда Goat Packer. */
 
 export type SlicerKind = string;
@@ -261,6 +262,8 @@ export interface PackParamsView {
 }
 
 export interface JobStatusResponse {
+  execution?:Execution;
+  activeWorkers?:number;
   canManage?: boolean;
   originalName?: string;
   queuePosition?: number | null;

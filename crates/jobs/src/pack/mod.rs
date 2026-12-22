@@ -42,6 +42,8 @@ mod time_report;
 mod time_window;
 mod tower;
 mod verify;
+#[cfg(target_family = "wasm")]
+pub mod web_tasks;
 
 use std::fs;
 use crate::AppResult;

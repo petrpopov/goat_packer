@@ -14,6 +14,7 @@ export const decimal = (value: number) => String(Number(value.toFixed(3))).repla
 
 export function stepLabel(stage: string, detail: StageDetail): string | null {
   if (stage === 'orientation') {
+    if (detail.phase === 'parallel') return tr('проверено углов: {0} из {1}',detail.step??0,detail.steps);
     if (detail.phase === 'estimate') return tr('оценка по геометрии');
     if (detail.turn_deg !== undefined) {
       const angle = `${decimal(detail.turn_deg)}°`;

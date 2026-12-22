@@ -35,7 +35,7 @@ The script pipes a compressed Docker image over SSH. No registry or server build
 - Open `/pack`, choose **Try a sample · Snapmaker U1**, pack and download the plate. The 3MF should contain multiple copies. Check the slice before printing.
 - Try **Schedule print** on a completed plate or open an existing packed single-plate 3MF. The separate `/free/schedule.wasm` worker uses model estimates, not slicing. Verify the CSV and multi-plate output. `frontend/test-wasm-extra.mjs` tests the real STL → plate → schedule pipeline at build time.
 - GET `/health` returns `goat-free`, GET `/api/v2/profiles` returns 404, POST is rejected.
-- Keep the COOP/COEP and CSP headers in [nginx.conf](nginx.conf). All three WASM files must have MIME type `application/wasm`. On compatible computers the app uses shared memory and multiple threads. When isolation or shared memory is unavailable, or the browser reports fewer than four threads, it loads the single-thread engine instead.
+- Keep the COOP/COEP and CSP headers in [nginx.conf](nginx.conf). All three WASM files must have MIME type `application/wasm`. On compatible computers the app uses shared memory and multiple threads. Without shared memory, independent workers run separate instances of that same engine: up to two base rotations at once and up to four trials for angle search. Each worker owns its own memory. Setting CPU threads to 1 uses a single worker. The scheduler always runs separately.
 - For arbitrary beds, vendor STL templates, slicer probes, automatic calibration and background compute, deploy the [full server stack](../README.md). Free never silently uploads a project.
 
 ## Monitoring and opt-in analytics

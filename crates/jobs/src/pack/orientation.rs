@@ -78,16 +78,11 @@ pub struct Found {
     pub report: OrientationReport,
 }
 
-/// Screens the turns of the job's classes, packs the unturned plate and the best screened
-/// turns in full, and keeps the best pack.
-pub fn search(job: &Job) -> AppResult<Found> {
-    let base = model_plate(job, &job.args.rotations)?;
-    // Never use a rigidly turned probe for the final pack. Use it only to rank potential
-    // turns, so an auto job needs at most one extra set of single-object slices.
+/// The same shortlist is used for serial and independent browser workers.
+pub(super) fn candidates(job: &Job, base: &Modelled) -> AppResult<(Vec<TurnCount>, Vec<f64>)> {
     let live = base.source == SupportSource::Probe.as_str();
-    let started = std::time::Instant::now();
     let turns = screen_turns(&job.args.rotations);
-    let (estimated, trials) = if job.args.orientation == Orientation::Exhaustive {
+    let pair = if job.args.orientation == Orientation::Exhaustive {
         (Vec::new(), turns)
     } else {
         progress::stage_step(
@@ -113,6 +108,23 @@ pub fn search(job: &Job) -> AppResult<Found> {
         let trials = shortlist::trial_turns(&estimated, &plan.prints[0].silhouette, roof);
         (estimated, trials)
     };
+    Ok(pair)
+}
+
+#[cfg(target_family = "wasm")]
+pub(super) fn screen_one(job: &Job, base: &Modelled, turn: f64) -> AppResult<TurnCount> {
+    screen::screen(job, &[turn], base)?.counts.pop().ok_or_else(|| "empty turn result".into())
+}
+
+/// Screens the turns of the job's classes, packs the unturned plate and the best screened
+/// turns in full, and keeps the best pack.
+pub fn search(job: &Job) -> AppResult<Found> {
+    let base = model_plate(job, &job.args.rotations)?;
+    // Never use a rigidly turned probe for the final pack. Use it only to rank potential
+    // turns, so an auto job needs at most one extra set of single-object slices.
+    let live = base.source == SupportSource::Probe.as_str();
+    let started = std::time::Instant::now();
+    let (estimated, trials) = candidates(job, &base)?;
     let screen::Screen {
         counts: screened,
         mut fast_finalist,

@@ -28,6 +28,10 @@ use crate::pack::tower::tower_spec;
 
 /// Predicts every rotation class of `rotations` and builds the plan.
 pub fn modelled_plate(job: &Job, rotations: &[f64]) -> AppResult<Modelled> {
+    #[cfg(target_family = "wasm")]
+    if let Some(base) = super::web_tasks::completed_base(job, rotations)? {
+        return Ok(base);
+    }
     modelled_plate_at(job, rotations, job.args.precision, true)
 }
 

@@ -348,6 +348,9 @@ export function mount(data: KernelInit) {
 export function collectFiles(data: KernelInit) {
   const collected: Record<string, Uint8Array> = {};
   for (const [path, file] of files) {
+    // Immutable cache hits already exist in the caller's snapshot. Do not copy
+    // them back from every isolated worker.
+    if (path.startsWith('/cache/') && data.files[path] === file.data) continue;
     if (data.collect.some((prefix) => path.startsWith(prefix))) collected[path] = file.data.slice(0, file.size);
   }
   post({ kind: 'files', files: collected });

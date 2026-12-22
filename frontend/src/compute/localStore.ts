@@ -1,3 +1,4 @@
+import type { Execution } from './threads';
 import { tr } from '@/i18n';
 /**
  * IndexedDB этого браузера: задачи, посчитанные на компьютере (вход, результат, лог), и кэш
@@ -30,6 +31,7 @@ const CACHE_LIMIT_BYTES = 100 * 1024 ** 2;
 export type LocalJobStatus = 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'CANCELLED';
 
 export interface LocalJobRecord {
+  execution?:Execution;
   /** Old records predate browser scheduling and are always pack jobs. */
   kind?: 'pack' | 'schedule';
   schedule?: ScheduleInfo | null;

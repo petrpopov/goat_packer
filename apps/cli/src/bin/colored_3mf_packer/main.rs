@@ -45,7 +45,14 @@ fn main() {
         }
         args
     };
-    if let Err(error) = pack::args::parse_args_from(args).and_then(pack::run) {
+    let run = |args| {
+        #[cfg(target_family = "wasm")]
+        if let Ok(task) = std::env::var("GOAT_WORKER_TASK") {
+            return pack::web_tasks::execute(args, &task);
+        }
+        pack::run(args).map(|_| ())
+    };
+    if let Err(error) = pack::args::parse_args_from(args).and_then(run) {
         eprintln!("error: {error}");
         std::process::exit(1);
     }

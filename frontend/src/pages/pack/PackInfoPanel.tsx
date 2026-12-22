@@ -6,6 +6,7 @@ import ScenePopover from '@/components/ScenePopover';
 import { formatDuration, objectsText } from '@/utils/format';
 import { PRELIMINARY_HINT, isActiveStatus } from '@/utils/jobs';
 import { stageElapsed, stageRows } from '@/utils/progress';
+import { ThreadStatus } from './ThreadControls';
 import type { PackJob } from './usePackJob';
 
 /** Панель «Инфо» поверх сцены: этапы задачи с длительностями, ошибка, файлы. */
@@ -25,6 +26,7 @@ export default function PackInfoPanel({
   const active = isActiveStatus(job.status);
   return (
     <ScenePopover title={tr('Задача #{0}', jobId.slice(0, 8))} onClose={onClose}>
+      {job.execution && <p className="info-note"><ThreadStatus job={job} details /></p>}
       {job.status === 'RETRY_WAIT' || job.status === 'LOST' ? (
         <p className="hint info-note">{job.phaseMessage ?? tr('Задача запущена заново')}{tr(': этапы начнутся сначала.')}</p>
       ) : null}

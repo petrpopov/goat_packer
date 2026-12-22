@@ -16,6 +16,7 @@ import CustomBedFields from './CustomBedFields';
 import { DEFAULT_TOWER_WIDTH_MM, towerWidthValid, type PackFormValues, type PackRequestParts } from './packFormValues';
 import { PACK_FORM_ID } from './PackStatusStrip';
 import type { PrinterSelection } from './usePrinterSelection';
+import { ThreadControls } from './ThreadControls';
 import ComputePlaceField from './ComputePlaceField';
 import type { ComputePlaceState } from './useComputePlace';
 
@@ -81,6 +82,8 @@ export default function PackForm(props: PackFormProps) {
       {!viewing && selection.detectionError ? <div className="error-block">{selection.detectionError}</div> : null}
       <fieldset className="form-lock" disabled={props.locked}>
         <PrinterField {...props} />
+        {!viewing && (standalone || (props.computePlace.shown && props.computePlace.place === 'local')) &&
+          <ThreadControls state={props.computePlace} disabled={busy}/>}
         {props.slicer ? (
           <SlicerField
             options={props.slicer.options}
