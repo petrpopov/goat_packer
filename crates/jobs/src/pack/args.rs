@@ -45,7 +45,7 @@ const MAX_TIME_MARGIN_PCT: f64 = 50.0;
 /// Where the supports of a plate come from (`--support-source`).
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum SupportSource {
-    /// Live probes for enabled Tree Hybrid; otherwise the model, with probes on refusal (raft, normal
+    /// Live probes for enabled Tree Hybrid or Organic with an explicit interface filament; otherwise the model, with probes on refusal (raft, normal
     /// supports, ...; `SupportError::Unsupported`). The default since 2026-11-04: probes
     /// only see the thread class and platform of the machine that slices them, and the
     /// v0.6.x P1S plates they packed conflicted in every macOS slice.

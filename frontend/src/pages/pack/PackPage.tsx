@@ -159,7 +159,9 @@ export default function PackPage() {
       selection.custom && selection.customBed
         ? ({ kind: 'custom', bed: selection.customBed } as const)
         : ({ kind: 'profile', profileId: selection.profileId } as const);
-    startMutation.mutate(packFormData(file, requestedValues, target, parts, stlSlicer));
+    const form = packFormData(file, requestedValues, target, parts, stlSlicer);
+    if (standalone || (computePlace.shown && computePlace.place === 'local')) form.delete('supportMethod');
+    startMutation.mutate(form);
   };
 
   /** Новый файл — новая упаковка: открытая задача к нему не относится (идущая продолжает работать). */

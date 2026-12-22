@@ -1,5 +1,14 @@
 // Source messages are also the fallback when the active locale is Russian.
 export const english = {
+  "Угол раскладки, °": "Layout angle, °",
+  "Поворот относительно исходной модели. Например, 30° даёт пару 30° и 210°.": "Rotation from the original model. For example, 30° uses 30° and 210°.",
+  "Источник поддержек": "Support geometry",
+  "Слайсер нарежет одну деталь для каждого угла и проверит готовый стол. Это дольше.": "The slicer measures one part at each angle and verifies the packed plate. This takes longer.",
+  "Пакер оценит форму поддержек без пробной нарезки.": "Predict supports without running a slicer.",
+  "Для Tree Hybrid и Organic с отдельным филаментом контактного слоя пакер запустит слайсер.": "The slicer measures Tree Hybrid and Organic with an explicit support interface filament.",
+  "Автоматически": "Automatic",
+  "Пробная нарезка и проверка": "Test slices and verification",
+  "Использованы замеры Organic из 3MF. Проверьте итоговую нарезку.": "Using Organic support measurements from the 3MF. Check the final slice.",
   "Поддерживаемые принтеры": "Supported printers",
   "Профилей: {0} · Производителей: {1}": "Profiles: {0} · Manufacturers: {1}",
   "Все профили": "Browse all profiles",

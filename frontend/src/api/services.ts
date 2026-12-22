@@ -146,6 +146,7 @@ async function submitServer(kind: 'PACK' | 'SCHEDULE' | 'CALIBRATION', form: For
       'changeSeconds',
       'timeMarginPct',
       'supportOverlapMm',
+      'orientationDeg',
     ].includes(name)
       ? Number(value)
       : name === 'amsCorrection' || name === 'autoOrient'

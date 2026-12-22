@@ -235,7 +235,12 @@ impl Task {
         match r.kind {
             Kind::Pack => {
                 let mut a = pack::Args::new(project, path, d.join("packed.3mf"));
-                a.support_source = pack::args::SupportSource::Auto;
+                a.support_source = match r.support_method.as_str() {
+                    "probe" => pack::args::SupportSource::Probe,
+                    "model" => pack::args::SupportSource::Model,
+                    _ => pack::args::SupportSource::Auto,
+                };
+                a.verify = r.support_method == "probe";
                 a.work_dir = d.join("work");
                 a.layout = if r.layout == "grid" {
                     pack::Layout::Grid
@@ -244,6 +249,10 @@ impl Task {
                 };
                 if r.auto_orient {
                     a.orientation = pack::args::Orientation::Auto;
+                } else if let Some(turn) = r.orientation_deg {
+                    a.rotations = pack::args::turned_rotations(&a.rotations, turn)
+                        .map_err(|e| anyhow::anyhow!("{e}"))?;
+                    a.orientation = pack::args::Orientation::Turn(turn);
                 }
                 a.clearance = r.clearance;
                 a.attempts = r.attempts as usize;

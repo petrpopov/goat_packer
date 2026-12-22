@@ -14,7 +14,7 @@ use goat_packer::progress;
 use std::fs;
 
 pub fn execute(args: Args, task: &str) -> AppResult<()> {
-    if args.support_source != SupportSource::Offline || args.verify || args.rotations != [0., 180.]
+    if args.support_source != SupportSource::Offline || args.verify || args.rotations.len() != 2
     {
         return Err("unsupported parallel job".into());
     }
@@ -57,6 +57,11 @@ pub fn execute(args: Args, task: &str) -> AppResult<()> {
 
 pub(super) fn completed_base(job: &Job, rotations: &[f64]) -> AppResult<Option<Modelled>> {
     if !std::path::Path::new("/parallel/base-0").is_file() {
+        return Ok(None);
+    }
+    // A measured pair must use the original tower and observations together.
+    // Never combine a single measured class with a predicted neighbour.
+    if super::measured::intersects_reference(job, rotations) {
         return Ok(None);
     }
     let mut prints = Vec::new();

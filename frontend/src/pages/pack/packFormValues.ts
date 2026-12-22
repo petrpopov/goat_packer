@@ -21,6 +21,8 @@ export interface PackFormValues {
   layout: PackLayoutMode;
   precision: PackPrecision;
   autoOrient: boolean;
+  orientationDeg: string;
+  supportMethod: 'auto' | 'probe' | 'model';
   cleanMode: NozzleCleanMode;
   globalEvery: string;
   fromZ: string;
@@ -50,6 +52,8 @@ export const DEFAULT_PACK_FORM: PackFormValues = {
   layout: 'dense',
   precision: 'precise',
   autoOrient: false,
+  orientationDeg: '',
+  supportMethod: 'auto',
   cleanMode: 'off',
   globalEvery: '10',
   fromZ: '',
@@ -76,6 +80,8 @@ export function valuesFromParams(params: PackParamsView, current: PackFormValues
     layout: params.layout === 'grid' ? 'grid' : 'dense',
     precision: params.precision === 'fast' ? 'fast' : 'precise',
     autoOrient: params.autoOrient ?? false,
+    orientationDeg: String(params.orientationDeg ?? ''),
+    supportMethod: params.supportMethod ?? 'auto',
     cleanMode: clean.mode,
     globalEvery: clean.mode === 'global' ? clean.every : current.globalEvery,
     fromZ: clean.mode === 'from-z' ? clean.fromZ : current.fromZ,
@@ -151,6 +157,7 @@ export function packRequestParts(values: PackFormValues, context: PackRequestCon
   );
   const support = attempt<Fields>(() => buildSupportOverlap(values.supportOverlap), []);
   const numbersValid =
+    (values.autoOrient || values.orientationDeg === '' || Math.abs(Number(values.orientationDeg)) <= 360) &&
     inRange(values.clearance, LIMITS.clearanceMm) &&
     (values.edgeMargin.trim() === '' || inRange(values.edgeMargin, LIMITS.edgeMarginMm)) &&
     towerWidthValid(values.towerWidth);
@@ -195,6 +202,8 @@ export function packFormData(
   form.append('layout', values.layout);
   form.append('precision', values.precision);
   if (values.autoOrient) form.append('autoOrient', 'true');
+  else if (values.orientationDeg !== '') form.append('orientationDeg', String(Number(values.orientationDeg)));
+  if (values.supportMethod !== 'auto') form.append('supportMethod', values.supportMethod);
   // Пустой отступ = дефолт профиля (у Snapmaker U1 — 4 мм против качания головки). Свой стол
   // несёт отступ в customMargin, второй (из «Дополнительно», там скрыт) не шлём.
   if (target.kind !== 'custom' && values.edgeMargin.trim() !== '') form.append('edgeMargin', values.edgeMargin.trim());

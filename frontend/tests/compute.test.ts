@@ -103,6 +103,17 @@ describe('localPackArgs', () => {
         { kind: 'profile', profileId: 'test_bed' },
         parts
       );
+    const manual = packFormData(
+      new File(['mesh'], 'part.3mf'),
+      { ...values, autoOrient: false, orientationDeg: '30', supportMethod: 'probe' },
+      { kind: 'profile', profileId: 'test_bed' },
+      parts
+    );
+    expect(manual.get('supportMethod')).toBe('probe');
+    const manualArgs = localPackArgs(manual);
+    expect(manualArgs[manualArgs.indexOf('--orientation') + 1]).toBe('30');
+    expect(manualArgs[manualArgs.indexOf('--support-source') + 1]).toBe('offline');
+    expect(valuesFromParams(localParamsView(manual), DEFAULT_PACK_FORM).orientationDeg).toBe('30');
     expect(form(false).has('autoOrient')).toBe(false);
     expect(form(true).get('autoOrient')).toBe('true');
     const params = localParamsView(form(true));

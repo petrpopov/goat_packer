@@ -58,6 +58,7 @@ interface PackFormProps {
 /** Левая колонка упаковки: файл, принтер, раскладка, чистка, окно печати, дополнительное. */
 export default function PackForm(props: PackFormProps) {
   const { values, update, busy, viewing, selection, profile, custom, parts } = props;
+  const native = !standalone && (!props.computePlace.shown || props.computePlace.place === 'server');
   const plainStl = standalone && Boolean(props.shownFile?.name.toLowerCase().endsWith('.stl'));
   const nozzleCleanAvailable = profile === null || profile.supportsNozzleClean;
   return (
@@ -142,7 +143,27 @@ export default function PackForm(props: PackFormProps) {
             </small>
           </span>
         </label>
-        {!plainStl && (
+        {!values.autoOrient && (
+          <Field label={tr('Угол раскладки, °')} hint={tr('Поворот относительно исходной модели. Например, 30° даёт пару 30° и 210°.')}>
+            <NumberInput value={values.orientationDeg} min={-360} max={360} placeholder="0"
+              disabled={busy} onChange={(v) => update('orientationDeg', v)} />
+          </Field>
+        )}
+        {native && (
+          <Field label={tr('Источник поддержек')} hint={
+            values.supportMethod === 'probe' ? tr('Слайсер нарежет одну деталь для каждого угла и проверит готовый стол. Это дольше.')
+              : values.supportMethod === 'model' ? tr('Пакер оценит форму поддержек без пробной нарезки.')
+              : tr('Для Tree Hybrid и Organic с отдельным филаментом контактного слоя пакер запустит слайсер.')
+          }>
+            <select className="input" disabled={busy} value={values.supportMethod}
+              onChange={(e) => update('supportMethod', e.target.value as PackFormValues['supportMethod'])}>
+              <option value="auto">{tr('Автоматически')}</option>
+              <option value="probe">{tr('Пробная нарезка и проверка')}</option>
+              <option value="model">{tr('Прогноз без нарезки')}</option>
+            </select>
+          </Field>
+        )}
+        {!plainStl && !(native && values.supportMethod === 'probe') && (
           <Field
             label={tr('Расчёт поддержек')}
             hint={

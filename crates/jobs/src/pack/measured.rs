@@ -1,4 +1,4 @@
-//! Reuse an actual, angle-specific Bambu Tree Hybrid probe union without a runtime slicer.
+//! Reuse an actual, angle-specific Bambu tree support probe union without a runtime slicer.
 //! No placements or bed rules are imported. The old probe path still builds the landing,
 //! tower, margins and prints; the current job still packs and validates them from scratch.
 mod archive;
@@ -55,7 +55,7 @@ fn eligible(job: &Job) -> bool {
         && job.profile.slicer_kind == "bambu"
         && job.model_settings().is_ok_and(|s| {
             s.enable_support
-                && s.is_tree_hybrid()
+                && (s.is_tree_hybrid() || s.support_style == "tree_organic")
                 && check_supported(s, job.flavour.flavour).is_ok()
         })
 }
@@ -70,7 +70,7 @@ pub(super) fn check_export(job: &Job) -> AppResult<()> {
             || !matches!(job.args.orientation, Orientation::Turn(_))
             || !eligible(job)
         {
-            return Err("--export-probes needs a fresh --support-source probe run at fixed rotations on a supported Bambu 02.09 Tree Hybrid project".into());
+            return Err("--export-probes needs a fresh --support-source probe run at fixed rotations on a supported Bambu 02.09 Tree Hybrid or Organic project".into());
         }
         if !path
             .extension()
@@ -201,8 +201,29 @@ fn reference(job: &Job) -> Option<&Reference> {
     }
     job.measured.get_or_init(|| match load(job) {
         Ok(data) => data,
-        Err(e) => { eprintln!("warning: ignoring saved Tree Hybrid observations ({e}); using the support model"); None }
+        Err(e) => { eprintln!("warning: ignoring saved support observations ({e}); using the support model"); None }
     }).as_ref()
+}
+
+#[cfg(target_family = "wasm")]
+pub(super) fn intersects_reference(job: &Job, rotations: &[f64]) -> bool {
+    reference(job).is_some_and(|r| rotations.iter().any(|&a| r.at(a).is_some()))
+}
+
+/// A complete measured turn deserves a full solve, even if the rough lattice
+/// estimate ranked it poorly. Limit extra work to one turn per uploaded archive.
+pub(super) fn saved_turn(job: &Job) -> Option<f64> {
+    let saved = reference(job)?;
+    let base = &job.args.rotations;
+    if saved.covers(base) {
+        return None;
+    }
+    let first = *base.first()?;
+    saved.classes.iter().find_map(|probe| {
+        let turn = (probe.rotation_deg - first).rem_euclid(360.);
+        let angles = super::args::turned_rotations(base, turn).ok()?;
+        saved.covers(&angles).then_some(turn)
+    })
 }
 
 /// All classes or none: never turn a measured foot to an unmeasured angle, never mix

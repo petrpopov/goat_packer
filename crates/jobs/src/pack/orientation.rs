@@ -130,7 +130,13 @@ pub fn search(job: &Job) -> AppResult<Found> {
         mut fast_finalist,
     } = screen::screen(job, &trials, &base)?;
     let screen_seconds = started.elapsed().as_secs_f64();
-    let finalists = finalists(&screened);
+    let mut finalists = finalists(&screened);
+    // Append after the screening winner: fast_finalist belongs to that winner.
+    if let Some(turn) = super::measured::saved_turn(job)
+        && !finalists.contains(&turn)
+    {
+        finalists.push(turn);
+    }
     eprintln!(
         "orientation: screened {} turns in {:.1} s ({}); packing turns {:?} in full",
         screened.len(),

@@ -44,6 +44,8 @@ pub struct JobRequest {
     pub layout: String,
     pub precision: String,
     pub auto_orient: bool,
+    pub orientation_deg: Option<f64>,
+    pub support_method: String,
     pub clearance: f64,
     pub attempts: u64,
     pub edge_margin: Option<f64>,
@@ -74,6 +76,8 @@ impl Default for JobRequest {
             layout: "dense".into(),
             precision: "precise".into(),
             auto_orient: false,
+            orientation_deg: None,
+            support_method: "auto".into(),
             clearance: 0.7,
             attempts: 16000,
             edge_margin: None,
@@ -104,6 +108,8 @@ impl JobRequest {
             return Err(Error::bad("Укажите один подходящий источник"));
         }
         if !matches!(r.layout.as_str(), "dense" | "grid" | "search")
+            || !matches!(r.support_method.as_str(), "auto" | "model" | "probe")
+            || (r.auto_orient && r.orientation_deg.is_some())
             || !matches!(r.precision.as_str(), "fast" | "precise")
             || !matches!(r.variant.as_str(), "normal" | "perfectionist")
             || !matches!(r.bench_mode.as_str(), "model" | "adaptive" | "full")
@@ -112,6 +118,7 @@ impl JobRequest {
             return Err(Error::bad("Некорректный режим расчёта"));
         }
         for (v, min, max) in [
+            (r.orientation_deg, -360., 360.),
             (Some(r.clearance), 0.05, 10.),
             (r.edge_margin, 0., 20.),
             (r.tower_width, 5., 60.),
@@ -125,6 +132,8 @@ impl JobRequest {
             }
         }
         if (r.auto_orient
+            || r.orientation_deg.is_some()
+            || r.support_method != "auto"
             || r.tower_width.is_some()
             || r.slicer.is_some()
             || r.custom_bed.is_some())

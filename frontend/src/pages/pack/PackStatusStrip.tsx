@@ -359,6 +359,9 @@ function succeededContent(pack: PackJob, result: PackJobInfo): StripContent {
   if (result.supportSource === 'probe') {
     parts.push(<>{tr('Поддержки измерены пробной нарезкой одной детали. Готовую пластину проверьте в слайсере.')}</>);
   }
+  if (result.supportModel === 'tree_organic_measured') {
+    parts.push(<>{tr('Использованы замеры Organic из 3MF. Проверьте итоговую нарезку.')}</>);
+  }
   if (result.supportModel === 'tree_hybrid_measured') {
     parts.push(<>{tr('Tree Hybrid: использованы сохранённые измерения поддержек. Пластина не проверена нарезкой.')}</>);
   }

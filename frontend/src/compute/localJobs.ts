@@ -154,6 +154,7 @@ export function localParamsView(form: FormData): PackParamsView {
     layout: text('layout') === 'grid' ? 'grid' : 'dense',
     precision: text('precision') === 'fast' ? 'fast' : 'precise',
     autoOrient: text('autoOrient') === 'true',
+    orientationDeg: numberOrNull(form, 'orientationDeg'),
     nozzleClean: text('nozzleClean').toLowerCase() === 'off' ? '' : text('nozzleClean'),
     edgeMargin: numberOrNull(form, 'edgeMargin'),
     towerWidth: numberOrNull(form, 'towerWidth'),

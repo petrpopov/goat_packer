@@ -28,6 +28,16 @@ cd frontend && bun install --frozen-lockfile && bun run dev
 
 Open <http://localhost:3007>. See server configuration in `apps/server/README.md`, [frontend and WASM](../frontend/README.md), and [deployment](../deploy/README.md).
 
+## Measured Organic supports in the browser
+
+```sh
+./target/release/colored_3mf_packer --source input.3mf --profile profiles/p1s.json \
+  --support-source probe --orientation 30 --export-probes measured.3mf \
+  --output packed.3mf --verify
+```
+
+For supported Bambu Studio 02.09 projects. Open the new `measured.3mf` in the browser. Enter 30° or enable rotation search. The packer checks that measurements match the project and profile. Unmeasured angles use prediction. Check the slice before printing. On a native server, “Test slices and verification” also slices the final plate.
+
 ## Build and tests
 
 ```bash
@@ -54,8 +64,8 @@ The native CLI uses the slicer in the printer profile for probes and final slice
 | `--output` | — | packed 3MF to write |
 | `--work-dir` | `<output>.work` | scratch dir for slicer runs |
 | `--rotations` | `0,180` | rotation classes the layout may use, degrees about the object's centre; supports are probed per class |
-| `--support-source` | `auto` (native) | `auto`: live probes for enabled Tree Hybrid or on model refusal; `model`: predictions only; `probe`: always measure; `offline`: optional matching measurements or the model, never a slicer |
-| `--export-probes` | off | on a native Hybrid `probe` run, write a **single-object** input 3MF with reusable observations; `--probe-library DIR` optionally installs them for the original file too |
+| `--support-source` | `auto` (native) | `auto`: live probes for Tree Hybrid, Organic with an explicit interface filament, or on model refusal; `model`: predictions only; `probe`: always measure; `offline`: optional matching measurements or the model, never a slicer |
+| `--export-probes` | off | on a native Bambu Studio 02.09 Hybrid or Organic `probe` run, write a **single-object** input 3MF with reusable observations; `--probe-library DIR` optionally installs them for the original file too |
 | `--cache-dir` | off | keeps the support probes between runs (key: meshes, paint, project settings, slicer binary, rotation); a hit runs no slicer |
 | `--verify` | off | slice the assembled plate and check it (support contacts, GUI rules, bed, tower); learns once and repacks, leftovers are fatal. `--finish-state` implies it; a time window alone does not |
 | `--finish-state` | — | verify the plate of a saved `<output>.state.json` without packing again |

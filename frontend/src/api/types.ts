@@ -248,6 +248,8 @@ export interface PackParamsView {
   /** Расчёт поддержек; нет поля — старый бэкенд (точный). */
   precision?: PackPrecision;
   autoOrient?: boolean;
+  orientationDeg?: number | null;
+  supportMethod?: 'auto' | 'probe' | 'model';
   /** Спецификация чистки сопла пакера; '' — выключена. */
   nozzleClean: string;
   edgeMargin: number | null;

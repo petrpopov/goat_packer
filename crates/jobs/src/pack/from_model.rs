@@ -46,7 +46,7 @@ pub fn modelled_plate_at(
     let settings = job.model_settings()?;
     if let Some(measured) = super::measured::plate(job, rotations)? {
         if announce_classes {
-            progress::stage(Stage::Modelling, "Tree Hybrid: using saved single-object support measurements", None, None);
+            progress::stage(Stage::Modelling, "Using saved single-object support measurements", None, None);
         }
         return Ok(measured);
     }

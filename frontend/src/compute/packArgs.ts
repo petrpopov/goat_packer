@@ -55,7 +55,7 @@ export function localPackArgs(form: FormData, stl = false): string[] {
   option('--edge-margin', field(form, 'edgeMargin'));
   option('--tower-width', field(form, 'towerWidth'));
   option('--layout', field(form, 'layout'));
-  if (field(form, 'autoOrient') === 'true') option('--orientation', 'auto');
+  option('--orientation', field(form, 'autoOrient') === 'true' ? 'auto' : field(form, 'orientationDeg'));
   const precision = field(form, 'precision');
   if (precision !== null && precision !== DEFAULT_PRECISION) option('--precision', precision);
   const nozzle = field(form, 'nozzleClean');

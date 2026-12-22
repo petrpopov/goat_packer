@@ -110,7 +110,7 @@ async fn form(mut m: Multipart, max: i64) -> Result<Form> {
                 params[&key] = match key.as_str() {
                     "clearance" | "attempts" | "edgeMargin" | "towerWidth" | "timeWindowHours"
                     | "turnaroundMin" | "prepMin" | "changeSeconds" | "timeMarginPct"
-                    | "supportOverlapMm" | "amsCorrection" | "autoOrient" => {
+                    | "orientationDeg" | "supportOverlapMm" | "amsCorrection" | "autoOrient" => {
                         serde_json::from_str(&text).map_err(Error::bad)?
                     }
                     _ => text.into(),

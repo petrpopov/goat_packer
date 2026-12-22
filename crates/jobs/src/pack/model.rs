@@ -45,18 +45,21 @@ pub struct Modelled {
     pub model_seconds: f64,
 }
 
-/// Live measurements are the default for enabled Tree Hybrid, independently of mesh, bed,
+/// Live measurements are the default for Hybrid and explicit-interface Organic, regardless of mesh, bed,
 /// slicer flavour and whether optional offline observations exist. A failed parse is dealt
 /// with by the normal `Unsupported` fallback; a broken archive/mesh is still an error.
-fn auto_hybrid(job: &Job) -> bool {
+fn auto_probes(job: &Job) -> bool {
     job.args.support_source == SupportSource::Auto
         && job
             .model_settings()
-            .is_ok_and(|s| s.enable_support && s.is_tree_hybrid())
+            .is_ok_and(|s| s.enable_support && (s.is_tree_hybrid()
+                // Explicit interface slots used to trigger the native slicer fallback.
+                // Keep measurements as the default even when offline prediction is possible.
+                || (s.support_style == "tree_organic" && s.support_interface_filament != 0)))
 }
 
 pub(super) fn starts_with_probes(job: &Job) -> bool {
-    job.args.support_source == SupportSource::Probe || auto_hybrid(job)
+    job.args.support_source == SupportSource::Probe || auto_probes(job)
 }
 
 /// The same dispatch for a fixed turn and for the baseline of orientation search.
@@ -113,7 +116,13 @@ pub(super) fn plate_from_probes(
         let (print, check) = class_print(job, probe, &probe.cache_key)?;
         summaries.push(ClassSummary {
             rotation_deg: probe.rotation_deg,
-            model: saved.then(|| super::measured::METHOD.to_owned()),
+            model: saved.then(|| {
+                if job.model_settings().is_ok_and(|s| s.support_style == "tree_organic") {
+                    "tree_organic_measured".to_owned()
+                } else {
+                    super::measured::METHOD.to_owned()
+                }
+            }),
             measured_with: probe.producer.clone(),
             runs: probe.runs,
             saturated: probe.saturated,

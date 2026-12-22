@@ -181,3 +181,54 @@ fn refuse_malformed_incomplete_or_wrong_build_observations_and_unrelated_exports
     args.export_probes = Some(args.source_3mf.clone());
     assert!(check_export(&Job::open(args).unwrap()).is_err());
 }
+
+#[test]
+fn organic_measurements_are_angle_specific_and_reachable_by_auto_search() {
+    let temp = tempfile::tempdir().unwrap();
+    let mut args = shelf_args(temp.path());
+    edit_project_settings_in_3mf(&args.source_3mf, |v| {
+        v["support_style"] = serde_json::json!("tree_organic");
+        Ok(())
+    })
+    .unwrap();
+    args.support_source = SupportSource::Offline;
+    let original = Job::open(args.clone()).unwrap();
+    let portable = temp.path().join("organic.3mf");
+    let mut obs = observations();
+    for p in &mut obs {
+        p.rotation_deg += 30.;
+    }
+    export(&original, &portable, &obs).unwrap();
+    args.source_3mf = portable;
+    let job = Job::open(args).unwrap();
+    assert_eq!(saved_turn(&job), Some(30.));
+    assert!(plate(&job, &[0., 180.]).unwrap().is_none());
+    let saved = plate(&job, &[30., 210.]).unwrap().unwrap();
+    assert!(
+        saved
+            .summaries
+            .iter()
+            .all(|s| s.model.as_deref() == Some("tree_organic_measured"))
+    );
+}
+
+#[test]
+fn native_auto_preserves_slicer_priority_for_organic_interface_material() {
+    let temp = tempfile::tempdir().unwrap();
+    let mut args = shelf_args(temp.path());
+    edit_project_settings_in_3mf(&args.source_3mf, |v| {
+        v["support_style"] = serde_json::json!("tree_organic");
+        v["support_interface_filament"] = serde_json::json!("1");
+        Ok(())
+    })
+    .unwrap();
+    for (source, expected) in [
+        (SupportSource::Auto, true),
+        (SupportSource::Offline, false),
+        (SupportSource::Model, false),
+    ] {
+        args.support_source = source;
+        let job = Job::open(args.clone()).unwrap();
+        assert_eq!(crate::pack::model::starts_with_probes(&job), expected);
+    }
+}
