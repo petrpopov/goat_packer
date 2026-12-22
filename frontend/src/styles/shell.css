@@ -149,15 +149,3 @@
 @media (max-width: 359px) {
   .topbar .brand svg { display: none; }
 }
-
-.free-label {
-  display: inline-block;
-  padding: 2px 6px;
-  border: 1px solid currentColor;
-  border-radius: 5px;
-  font: 600 11px/1.2 'IBM Plex Sans', sans-serif;
-  letter-spacing: .03em;
-}
-@media (max-width: 500px) {
-  .free-label { display: none; }
-}

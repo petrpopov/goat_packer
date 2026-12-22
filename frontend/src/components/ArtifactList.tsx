@@ -12,7 +12,7 @@ export default function ArtifactList({ artifacts: all }: { artifacts: JobArtifac
 
   return (
     <div className="artifact-list">
-      <p className="section-caption">{tr('Артефакты')}</p>
+      <p className="section-caption">{tr('Файлы для скачивания')}</p>
       {artifacts.map((artifact) => (
         <div className="artifact-row" key={artifact.name}>
           <span className="artifact-name mono">{artifact.name}</span>

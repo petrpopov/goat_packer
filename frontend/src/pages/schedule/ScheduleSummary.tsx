@@ -17,7 +17,7 @@ export default function ScheduleSummary({ schedule }: { schedule: ScheduleInfo }
 
       <p className="section-caption">{tr('Работы')}</p>
       <div className="table-wrap">
-        <table className="table table-compact">
+        <table className="table table-compact schedule-table">
           <thead>
             <tr>
               <th className="num">#</th>

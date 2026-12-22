@@ -17,6 +17,9 @@ import { randomId } from '../utils/randomId';
 import { LocalProgress } from './localProgress';
 import { type LocalJobRecord, loadLocalJob, loadPackerCache, saveLocalJob, savePackerCache } from './localStore';
 import { LOCAL_PATHS, localPackArgs } from './packArgs';
+import { stlTemplate } from './stlTemplate';
+import { isStlName } from '../utils/printers';
+import { runSchedule, scheduleInfo, schedulePaths } from './schedule';
 import { runPacker } from './packer';
 import { WasiAborted } from './wasi/runWasi';
 
@@ -88,14 +91,30 @@ export function packInfo(
   const supportModel = Array.isArray(report.probes)
     ? report.probes.find((probe) => typeof probe?.model === 'string')?.model
     : null;
-  const timing = report.time as { source: 'model'; window_hours: number; margin_pct: number; real_change_s: number | null; samples: { count: number }[]; chosen_count: number; corrected_s: number } | null;
+  const timing = report.time as {
+    source: 'model';
+    window_hours: number;
+    margin_pct: number;
+    real_change_s: number | null;
+    samples: { count: number }[];
+    chosen_count: number;
+    corrected_s: number;
+  } | null;
   return {
     objectCount: report.object_count,
     profileId,
     clearanceMm,
-    time: timing ? { source: timing.source, windowHours: timing.window_hours, marginPct: timing.margin_pct,
-      realChangeSeconds: timing.real_change_s, chosenCount: timing.chosen_count, correctedSeconds: timing.corrected_s,
-      fullCount: timing.samples.reduce((n, sample) => Math.max(n, sample.count), timing.chosen_count) } : null,
+    time: timing
+      ? {
+          source: timing.source,
+          windowHours: timing.window_hours,
+          marginPct: timing.margin_pct,
+          realChangeSeconds: timing.real_change_s,
+          chosenCount: timing.chosen_count,
+          correctedSeconds: timing.corrected_s,
+          fullCount: timing.samples.reduce((n, sample) => Math.max(n, sample.count), timing.chosen_count),
+        }
+      : null,
     supportsDetected: typeof report.supports_detected === 'boolean' ? report.supports_detected : null,
     ...(typeof report.support_source === 'string' ? { supportSource: report.support_source } : {}),
     ...(supportModel ? { supportModel } : {}),
@@ -145,10 +164,31 @@ export function localParamsView(form: FormData): PackParamsView {
   };
 }
 
-export function startLocalPack(request: LocalPackRequest): string {
+type LocalScheduleRequest = Omit<LocalPackRequest, 'params'> & { params: null };
+type Request = LocalPackRequest | LocalScheduleRequest;
+
+export async function scheduleSource(form: FormData, profile: PrinterProfile): Promise<File> {
+  const id = form.get('packJobId');
+  if (typeof id === 'string' && isLocalJobId(id)) {
+    const record = live.get(id)?.record ?? (await loadLocalJob(id));
+    const plate = record?.outputs[OUTPUT_NAMES.plate];
+    if (record?.status === 'SUCCEEDED' && record.profile?.id === profile.id && plate)
+      return new File([plate], record.originalName.replace(/\.(3mf|stl)$/i, '') + '-packed.3mf', { type: MIME_3MF });
+  } else if (id === null && form.get('file') instanceof File) return form.get('file') as File;
+  throw new Error(tr('Готовый стол не найден. Выберите файл 3MF.'));
+}
+
+export function startLocalPack(request: LocalPackRequest) {
+  return startJob(request);
+}
+export function startLocalSchedule(request: LocalScheduleRequest) {
+  return startJob(request);
+}
+function startJob(request: Request): string {
   const jobId = LOCAL_JOB_PREFIX + randomId();
   const record: LocalJobRecord = {
     jobId,
+    kind: request.params === null ? 'schedule' : 'pack',
     originalName: request.file.name,
     createdAt: new Date().toISOString(),
     finishedAt: null,
@@ -169,7 +209,7 @@ export function startLocalPack(request: LocalPackRequest): string {
   return jobId;
 }
 
-async function runJob(job: LiveJob, request: LocalPackRequest) {
+async function runJob(job: LiveJob, request: Request) {
   const { record, progress, log } = job;
   const lines = lineSplitter((line) => {
     log.push(line);
@@ -177,32 +217,60 @@ async function runJob(job: LiveJob, request: LocalPackRequest) {
   });
   try {
     await saveLocalJob(record);
-    const cache = await loadPackerCache(LOCAL_PATHS.cacheDir);
-    const result = await runPacker({
-      args: localPackArgs(request.form),
-      files: {
-        ...cache,
-        [LOCAL_PATHS.input]: new Uint8Array(await request.file.arrayBuffer()),
-        [LOCAL_PATHS.profile]: request.packerProfile,
-      },
-      dirs: [LOCAL_PATHS.workDir, LOCAL_PATHS.cacheDir],
-      collect: ['/job/', `${LOCAL_PATHS.cacheDir}/`],
-      onOutput: (_fd, text) => lines.push(text),
+    const stl = request.params !== null && isStlName(request.file.name);
+    const files: Record<string, Uint8Array> = {
+      [stl ? LOCAL_PATHS.stl : LOCAL_PATHS.input]: new Uint8Array(await request.file.arrayBuffer()),
+      [LOCAL_PATHS.profile]: request.packerProfile,
+    };
+    if (stl)
+      files[LOCAL_PATHS.template] = stlTemplate(
+        request.profile,
+        JSON.parse(new TextDecoder().decode(request.packerProfile))
+      );
+    const callbacks = {
+      onOutput: (_fd: 1 | 2, text: string) => lines.push(text),
       signal: job.abort.signal,
-    });
-    lines.flush();
-    const report = result.files[LOCAL_PATHS.report];
-    const pack = result.code === 0 ? packInfo(report, request.profile.id, request.params.clearance) : null;
-    record.status = pack ? 'SUCCEEDED' : 'FAILED';
-    record.error = pack ? null : (result.traps[0] ?? failureReason(log));
-    record.seconds = result.seconds;
-    record.pack = pack;
-    // Файлы ядра — копии в обычных ArrayBuffer (slice), не представления общей памяти.
-    const plate = result.files[LOCAL_PATHS.output] as Uint8Array<ArrayBuffer> | undefined;
-    if (plate) record.outputs[OUTPUT_NAMES.plate] = new Blob([plate], { type: MIME_3MF });
-    if (report)
-      record.outputs[OUTPUT_NAMES.report] = new Blob([report as Uint8Array<ArrayBuffer>], { type: 'application/json' });
-    await savePackerCache(LOCAL_PATHS.cacheDir, result.files, new Set(Object.keys(cache)));
+    };
+    if (request.params === null) {
+      const result = await runSchedule(request.form, { files, ...callbacks });
+      lines.flush();
+      if (result.code !== 0) throw new Error(failureReason(log));
+      const output = (path: string) => {
+        const bytes = result.files[path];
+        if (!bytes?.length) throw new Error(tr('Не удалось создать файлы расписания'));
+        return bytes as Uint8Array<ArrayBuffer>;
+      };
+      record.schedule = scheduleInfo(output(schedulePaths.report));
+      record.outputs['plates.3mf'] = new Blob([output(schedulePaths.plates)], { type: MIME_3MF });
+      record.outputs['schedule.csv'] = new Blob([output(schedulePaths.csv)], { type: 'text/csv' });
+      record.outputs['report.json'] = new Blob([output(schedulePaths.report)], { type: 'application/json' });
+      record.seconds = result.seconds;
+      record.status = 'SUCCEEDED';
+    } else {
+      const cache = await loadPackerCache(LOCAL_PATHS.cacheDir);
+      const result = await runPacker({
+        args: localPackArgs(request.form, stl),
+        files: { ...cache, ...files },
+        dirs: [LOCAL_PATHS.workDir, LOCAL_PATHS.cacheDir],
+        collect: [LOCAL_PATHS.output, LOCAL_PATHS.report, `${LOCAL_PATHS.cacheDir}/`],
+        ...callbacks,
+      });
+      lines.flush();
+      const report = result.files[LOCAL_PATHS.report];
+      const pack = result.code === 0 ? packInfo(report, request.profile.id, request.params.clearance) : null;
+      record.status = pack ? 'SUCCEEDED' : 'FAILED';
+      record.error = pack ? null : (result.traps[0] ?? failureReason(log));
+      record.seconds = result.seconds;
+      record.pack = pack;
+      // Файлы ядра — копии в обычных ArrayBuffer (slice), не представления общей памяти.
+      const plate = result.files[LOCAL_PATHS.output] as Uint8Array<ArrayBuffer> | undefined;
+      if (plate) record.outputs[OUTPUT_NAMES.plate] = new Blob([plate], { type: MIME_3MF });
+      if (report)
+        record.outputs[OUTPUT_NAMES.report] = new Blob([report as Uint8Array<ArrayBuffer>], {
+          type: 'application/json',
+        });
+      await savePackerCache(LOCAL_PATHS.cacheDir, result.files, new Set(Object.keys(cache)));
+    }
   } catch (error) {
     lines.flush();
     record.status = error instanceof WasiAborted ? 'CANCELLED' : 'FAILED';
@@ -213,14 +281,20 @@ async function runJob(job: LiveJob, request: LocalPackRequest) {
   record.layout = progress.layout;
   record.stage = progress.jobStage();
   record.outputs[OUTPUT_NAMES.log] = new Blob([log.join('\n')], { type: 'text/plain' });
-  await saveLocalJob(record);
-  live.delete(record.jobId);
+  try {
+    await saveLocalJob(record);
+    live.delete(record.jobId);
+  } catch {
+    // Keep the result available for downloading in this tab when IndexedDB is full.
+    log.push('Could not persist job');
+  }
 }
 
 export function cancelLocalJob(jobId: string): boolean {
   const job = live.get(jobId);
-  job?.abort.abort();
-  return job !== undefined;
+  if (!job || job.record.status !== 'RUNNING') return false;
+  job.abort.abort();
+  return true;
 }
 
 function artifacts(record: LocalJobRecord): JobArtifact[] {
@@ -236,7 +310,7 @@ function statusOf(record: LocalJobRecord, job: LiveJob | undefined): JobStatusRe
   const running = record.status === 'RUNNING';
   return {
     jobId: record.jobId,
-    kind: 'pack',
+    kind: record.kind ?? 'pack',
     canManage: true,
     originalName: record.originalName,
     status: record.status,
@@ -250,7 +324,7 @@ function statusOf(record: LocalJobRecord, job: LiveJob | undefined): JobStatusRe
     pack: record.pack,
     profile: record.profile,
     params: record.params,
-    schedule: null,
+    schedule: record.schedule ?? null,
     stage: running ? (job?.progress.jobStage() ?? null) : record.stage,
     layout: running ? (job?.progress.layout ?? null) : record.layout,
   };
@@ -272,7 +346,7 @@ export async function localJobStatus(jobId: string): Promise<JobStatusResponse |
 /** Файл локальной задачи по ссылке `local:<jobId>/<name>`. */
 export async function localDownload(url: string): Promise<{ blob: Blob; name: string } | null> {
   const [jobId, name] = url.slice(LOCAL_URL_PREFIX.length).split('/');
-  const blob = (await loadLocalJob(jobId))?.outputs[name];
+  const blob = (live.get(jobId)?.record ?? (await loadLocalJob(jobId)))?.outputs[name];
   return blob ? { blob, name } : null;
 }
 

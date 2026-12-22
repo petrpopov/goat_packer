@@ -9,12 +9,43 @@ mod wasm_alloc;
 static ALLOCATOR: wasm_alloc::Cached = wasm_alloc::Cached::new();
 
 use goat_jobs::pack;
+// Free runs with an isolated, in-memory WASI filesystem. Convert STL before parsing
+// the normal pack command; a 3MF provided by the user never goes through this path.
+#[cfg(target_family = "wasm")]
+fn prepare_stl() -> goat_jobs::AppResult<()> {
+    use goat_packer::{colored_packer::load_printer_profile, support_model::flavour::Flavour};
+    use std::path::Path;
+    let profile = load_printer_profile(Path::new("/job/profile.json"))?;
+    goat_jobs::source::from_template(
+        Path::new("/job/template.3mf"),
+        &std::fs::read("/job/input.stl")?,
+        Path::new("model.stl"),
+        Path::new("/job/input.3mf"),
+        profile.edge_margin_mm,
+        profile.gui_flavour.as_ref().and_then(|f| Flavour::from_name(&f.to_string())),
+        None,
+    )
+}
+
 fn main() {
     if std::env::args().nth(1).as_deref() == Some("--benchmark") {
         println!("{}", pack::benchmark::run());
         return;
     }
-    if let Err(error) = pack::args::parse_args_from(std::env::args().skip(1)).and_then(pack::run) {
+    let args = std::env::args().skip(1);
+    #[cfg(target_family = "wasm")]
+    let args = {
+        let mut args = args.peekable();
+        if args.peek().map(String::as_str) == Some("--web-stl") {
+            args.next();
+            if let Err(error) = prepare_stl() {
+                eprintln!("error: {error}");
+                std::process::exit(1);
+            }
+        }
+        args
+    };
+    if let Err(error) = pack::args::parse_args_from(args).and_then(pack::run) {
         eprintln!("error: {error}");
         std::process::exit(1);
     }

@@ -22,6 +22,7 @@ const BANDS: Record<string, StageBand> = {
   orientation: { start: 15, end: 19, defaultSeconds: 30 },
   modelling: { start: 1, end: 15, defaultSeconds: 30 },
   packing: { start: 15, end: 24, defaultSeconds: 60 },
+  scheduling: { start: 72, end: 99, defaultSeconds: 2 },
   estimating: { start: 24, end: 30, defaultSeconds: 2 },
   assembling: { start: 30, end: 33, defaultSeconds: 10 },
   writing: { start: 95, end: 99, defaultSeconds: 10 },
@@ -188,6 +189,8 @@ export class LocalProgress {
         return tr('Модель поддержек{0}', sub);
       case 'packing':
         return tr('Раскладка объектов{0}', sub);
+      case 'scheduling':
+        return tr('Расписание и файлы');
       case 'estimating':
         return tr('Оценка времени печати{0}', sub);
       case 'assembling':

@@ -1,3 +1,4 @@
+import { stlSettings } from './src/compute/stlTemplate';
 // A flat, original goat charm. No customer files, slicer credentials or machine G-code.
 import { Shape, Path, ExtrudeGeometry } from 'three';
 import { unzipSync, zipSync, strToU8, strFromU8 } from 'fflate';
@@ -75,26 +76,7 @@ change('3D/3dmodel.model', (s) =>
     .replace('BambuStudio-02.00.00.00', 'Snapmaker_Orca-2.4.0')
 );
 change('Metadata/model_settings.config', (s) => s.replaceAll(/Fixture [12]/g, 'Goat Tag').replace('3.70000005', '1.5'));
-files['Metadata/project_settings.config'] = strToU8(
-  JSON.stringify({
-    printer_model: 'Snapmaker U1',
-    printable_area: ['0.5x1', '270.5x1', '270.5x271', '0.5x271'],
-    bed_exclude_area: [],
-    enable_support: '0',
-    enable_prime_tower: '0',
-    filament_colour: ['#FF9240'],
-    filament_type: ['PLA'],
-    nozzle_diameter: ['0.4'],
-    layer_height: '0.2',
-    initial_layer_print_height: '0.2',
-    line_width: '0.42',
-    initial_layer_line_width: '0.5',
-    sparse_infill_density: '15%',
-    filament_density: ['1.24'],
-    brim_type: 'no_brim',
-    skirt_loops: '0',
-    wipe_tower_x: ['235'],
-    wipe_tower_y: ['150'],
-  })
-);
+const catalog = JSON.parse(readFileSync('public/free/catalog.json', 'utf8'));
+const u1 = catalog.profiles.find((p) => p.id === 'snapmaker_u1');
+files['Metadata/project_settings.config'] = strToU8(JSON.stringify(stlSettings(u1, catalog.packer.snapmaker_u1)));
 writeFileSync('public/free/goat-tag.3mf', zipSync(files, { mtime: new Date(2026, 0, 1) }));

@@ -28,6 +28,7 @@ interface PrinterPickerProps {
    * столом (он сверяет printer_model проекта с printer_name профиля), каталог ему не подходит.
    */
   customOnly?: boolean;
+  allowCustom?: boolean;
 }
 
 /**
@@ -45,6 +46,7 @@ export default function PrinterPicker({
   id,
   placeholder = tr('Выберите принтер'),
   customOnly = false,
+  allowCustom = true,
 }: PrinterPickerProps) {
   const autoId = useId();
   const inputId = id ?? `${autoId}-input`;
@@ -64,7 +66,7 @@ export default function PrinterPicker({
     [customOnly, profiles, query]
   );
   // Плоский порядок опций для стрелок: заголовки производителей в него не входят.
-  const values = useMemo(() => [...groups.flatMap((g) => g.items.map((p) => p.id)), CUSTOM_PRINTER], [groups]);
+  const values = useMemo(() => [...groups.flatMap((g) => g.items.map((p) => p.id)), ...(allowCustom ? [CUSTOM_PRINTER] : [])], [groups,allowCustom]);
   const indexOf = useMemo(() => new Map(values.map((v, i) => [v, i])), [values]);
 
   const selectedLabel = value === CUSTOM_PRINTER ? tr(CUSTOM_LABEL) : (profiles.find((p) => p.id === value)?.name ?? '');
@@ -213,7 +215,7 @@ export default function PrinterPicker({
         // Список рендерится только открытым: ссылка на несуществующий id — ошибка ARIA.
         aria-controls={open ? listId : undefined}
         aria-autocomplete="list"
-        aria-activedescendant={open && active >= 0 ? optionId(active) : undefined}
+        aria-activedescendant={open && active >= 0 && active < values.length ? optionId(active) : undefined}
         autoComplete="off"
         spellCheck={false}
         disabled={disabled}
@@ -274,8 +276,8 @@ export default function PrinterPicker({
               {tr('Ничего не найдено')}
             </div>
           ) : null}
-          {customOnly ? null : <div role="presentation" className="printer-list-sep" />}
-          {option(CUSTOM_PRINTER, tr(CUSTOM_LABEL))}
+          {allowCustom && !customOnly && <div role="presentation" className="printer-list-sep" />}
+          {allowCustom && option(CUSTOM_PRINTER, tr(CUSTOM_LABEL))}
         </div>
       ) : null}
     </div>

@@ -85,7 +85,7 @@ export default function PackPage() {
   }, [values.windowOn, setCalibOpen]);
 
   const slicerChoices = profile ? slicerOptions(profile) : [];
-  const stlSlicer = !viewing && selection.stl && profile ? effectiveSlicer(slicerChoices, values.slicer) : null;
+  const stlSlicer = !standalone && !viewing && selection.stl && profile ? effectiveSlicer(slicerChoices, values.slicer) : null;
   const slicerField = viewing
     ? values.slicer
       ? { options: slicerChoices, value: values.slicer }
@@ -102,7 +102,9 @@ export default function PackPage() {
         seconds: params.changeSeconds == null ? '' : String(params.changeSeconds),
       }
     : draftAms;
-  const parts = packRequestParts(values, {
+  const plainStl = standalone && selection.stl;
+  const requestedValues = plainStl ? { ...values, towerWidth:'',supportOverlap:'',precision:'precise' as const } : values;
+  const parts = packRequestParts(requestedValues, {
     nozzleCleanAvailable: profile === null || profile.supportsNozzleClean,
     ams,
   });
@@ -155,7 +157,7 @@ export default function PackPage() {
       selection.custom && selection.customBed
         ? ({ kind: 'custom', bed: selection.customBed } as const)
         : ({ kind: 'profile', profileId: selection.profileId } as const);
-    startMutation.mutate(packFormData(file, values, target, parts, stlSlicer));
+    startMutation.mutate(packFormData(file, requestedValues, target, parts, stlSlicer));
   };
 
   /** Новый файл — новая упаковка: открытая задача к нему не относится (идущая продолжает работать). */
@@ -200,7 +202,7 @@ export default function PackPage() {
   return (
     <div className={`work${calibOpen ? ' with-side' : ''}`}>
       <PackForm
-        values={values}
+        values={requestedValues}
         slicer={slicerField}
         update={update}
         shownFile={shownFile}
@@ -267,8 +269,8 @@ export default function PackPage() {
         {isLocalJobId(jobId) && job ? (
           <div className="local-note" role="note">
             {isActiveStatus(job.status)
-              ? tr('Считается на этом компьютере: файл не отправлялся на сервер. Вкладку не закрывайте до конца расчёта.')
-              : tr('Посчитано на этом компьютере: файл и результат не отправлялись на сервер. Результат хранится в этом браузере (Мои задачи → На этом компьютере), ссылкой им не поделиться.')}
+              ? tr('Расчёт идёт на вашем устройстве. Не закрывайте вкладку до завершения.')
+              : tr('Результат сохранён в этом браузере в разделе «Мои задачи».')}
           </div>
         ) : null}
         <PackScene

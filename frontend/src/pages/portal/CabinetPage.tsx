@@ -1,4 +1,3 @@
-import { standalone } from '@/api/http';
 import { tr } from '@/i18n';
 import { useQuery } from '@tanstack/react-query';
 import { listJobs } from '@/api/server';
@@ -48,18 +47,13 @@ function RecentJobs() {
 export default function CabinetPage({ user }: { user?: Session }) {
   return (
     <div className="cabinet">
-      <p className="folio">
-        <i />
-        {standalone ? 'Goat Packer Free' : user ? tr('Аккаунт') : tr('Локальная версия')}
-        {user && <span className="mono">/ {user.login}</span>}
-      </p>
       <h1>{tr('Рабочая область')}</h1>
       <div className="cabinet-tools">
         {tools.map((t) => (
           <PortalLink className="cabinet-tool" href={`/${t.id}`} key={t.id}>
             <ToolFigure kind={t.id} />
             <div>
-              <h2>{t.title}{standalone && t.id === 'schedule' && ' · Server'}</h2>
+              <h2>{t.title}</h2>
               <p>{t.id === 'pack' ? tr('Из одной модели в готовый стол') : tr('Из готового стола в план на сутки')}</p>
             </div>
             <Icon name="arrow-right" size={20} />

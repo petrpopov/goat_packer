@@ -4,7 +4,7 @@ import { tr } from '@/i18n';
  * пакера (`--cache-dir`: модели поддержек, огибающие, раскладки) между задачами. На сервер
  * отсюда ничего не уходит.
  */
-import type { JobStage, PackJobInfo, PackLayout, PackParamsView, PrinterProfile } from '../api/types';
+import type { JobStage, PackJobInfo, PackLayout, PackParamsView, PrinterProfile, ScheduleInfo } from '../api/types';
 
 // Общая база прежних версий остаётся на диске. У её записей нет владельца:
 // приписать их первому вошедшему на общем компьютере нельзя.
@@ -30,6 +30,9 @@ const CACHE_LIMIT_BYTES = 100 * 1024 ** 2;
 export type LocalJobStatus = 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'CANCELLED';
 
 export interface LocalJobRecord {
+  /** Old records predate browser scheduling and are always pack jobs. */
+  kind?: 'pack' | 'schedule';
+  schedule?: ScheduleInfo | null;
   jobId: string;
   originalName: string;
   createdAt: string;

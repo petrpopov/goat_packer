@@ -1,3 +1,4 @@
+import { standalone } from '@/api/http';
 import SubmissionNotice from '@/components/SubmissionNotice';
 import { useJobSubmission } from '@/hooks/useJobSubmission';
 import { tr } from '@/i18n';
@@ -40,7 +41,12 @@ export default function SchedulePage() {
   const [clocks, setClocks] = useState(DEFAULT_CLOCKS);
   const [turnaroundMin, setTurnaroundMin] = useState(DEFAULT_MINUTES);
   const [prepMin, setPrepMin] = useState(DEFAULT_MINUTES);
-  const [jobId, setJobId] = useState<string | null>(null);
+  const [nativeId, setNativeId] = useState<string | null>(null);
+  const route = useUiStore((s) => s.route);
+  const navigate = useUiStore((s) => s.navigate);
+  const jobId = standalone ? (route.name === 'schedule' ? (route.jobId ?? null) : null) : nativeId;
+  const setJobId = (id: string | null) =>
+    standalone ? navigate(id ? '/schedule/' + id : '/schedule') : setNativeId(id);
 
   const selectedProfile = profiles.find((p) => p.id === profileId) ?? null;
   const ams = useAmsCorrection(selectedProfile);
@@ -59,13 +65,10 @@ export default function SchedulePage() {
   const { query: jobQuery, job, active: jobActive } = useJobView(jobId);
   const timesValid = validTimeWindow(clocks.dayStart, clocks.nightStart, clocks.horizonEnd);
 
-  const startMutation = useJobSubmission(
-    startScheduleJob,
-    (response) => {
-      setJobId(response.jobId);
-      pushToast(tr('Задача расписания запущена'), 'success');
-    },
-  );
+  const startMutation = useJobSubmission(startScheduleJob, (response) => {
+    setJobId(response.jobId);
+    pushToast(tr('Задача расписания запущена'), 'success');
+  });
   const busy = jobActive || startMutation.isPending;
 
   const sourceReady = source === 'pack' ? packHandoff !== null : file !== null;
@@ -143,7 +146,7 @@ export default function SchedulePage() {
 
           {source === 'pack' && packHandoff ? (
             <p className="source-note">
-              {tr('Результат упаковки: job')} <span className="mono">{packHandoff.packJobId}</span>
+              {tr('Из упаковки')}: <span>{packHandoff.originalName ?? 'packed.3mf'}</span>
               <button type="button" className="btn-ghost" disabled={busy} onClick={() => setSource('file')}>
                 {tr('Заменить файлом')}
               </button>
@@ -157,7 +160,9 @@ export default function SchedulePage() {
             <div className="error-block">{tr('Не найден профиль принтера в файле')}</div>
           )}
           {!timesValid && (
-            <div className="error-block">{tr('Часы 0–47; начало дня должно быть раньше ночи, а ночь — раньше горизонта.')}</div>
+            <div className="error-block">
+              {tr('Часы 0–47; начало дня должно быть раньше ночи, а ночь — раньше горизонта.')}
+            </div>
           )}
           {/* Колонка формы узкая: поля идут одной колонкой. */}
           <div className="stack">
@@ -176,7 +181,9 @@ export default function SchedulePage() {
             {clockField('horizonEnd', tr('Горизонт'), tr('часы могут быть >24 — это следующий день'))}
             {minutesField(tr('Смена партий, мин'), turnaroundMin, setTurnaroundMin)}
             {minutesField(tr('Подготовка, мин'), prepMin, setPrepMin)}
-            <p className="field-hint">{tr('Время и расход для всех размеров партии рассчитываются по модели, без нарезки.')}</p>
+            <p className="field-hint">
+              {tr('Время и расход для всех размеров партии рассчитываются по модели, без нарезки.')}
+            </p>
             <AmsCorrectionFields
               available={ams.available}
               on={ams.on}
@@ -200,7 +207,33 @@ export default function SchedulePage() {
             {tr('Построить')}
           </button>
         </div>
+        {standalone && !jobId && !sourceReady && (
+          <div className="card schedule-help">
+            <h2>{tr('Начните с готового стола')}</h2>
+            <p>
+              {tr(
+                'Выберите 3MF с одной заполненной пластиной или нажмите «В расписание» после упаковки. Укажите, когда вы можете менять партии. Планировщик подберёт размеры партий и время запуска, включая ночную печать.'
+              )}
+            </p>
+            <button type="button" className="btn" onClick={() => navigate('/pack')}>
+              {tr('Открыть упаковщик')}
+            </button>
+          </div>
+        )}
         <SubmissionNotice pending={startMutation.pending} />
+        {standalone && !jobId && sourceReady && selectedProfile && (
+          <div className="card schedule-help">
+            <h2>{tr('Стол готов к планированию')}</h2>
+            <p>
+              {tr(
+                'Укажите, когда сможете сменить партию и к какому часу закончить печать. Нажмите «Построить», чтобы получить расписание и 3MF.'
+              )}
+            </p>
+          </div>
+        )}
+        {standalone && jobActive && (
+          <p className="field-hint">{tr('Расчёт идёт на вашем устройстве. Не закрывайте вкладку до завершения.')}</p>
+        )}
         <JobCard
           jobId={jobId}
           onDismiss={() => setJobId(null)}

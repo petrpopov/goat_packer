@@ -62,7 +62,7 @@ export default function Shell({ user, children }: { user?: Session; children: Re
         aria-current={active ? 'page' : undefined}
       >
         <Icon name={item.icon} />
-        <span className="nav-label">{item.label}{standalone && item.path === '/schedule' && ' · Server'}</span>
+        <span className="nav-label">{item.label}</span>
       </a>
     );
   };
@@ -82,7 +82,7 @@ export default function Shell({ user, children }: { user?: Session; children: Re
         </button>
         <a className="brand" href="/" onClick={onLink}>
           <BrandMark />
-          Goat Packer{standalone && <small className="free-label">Free</small>}
+          Goat Packer
         </a>
         <div className="topbar-spacer" />
         <LanguageSwitch />

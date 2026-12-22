@@ -2,6 +2,7 @@ import { cancelServerJob, enqueueJob, uploadFile, type Submission } from './subm
 import { tr } from '@/i18n';
 import {
   cancelLocalJob,
+  startLocalSchedule, scheduleSource,
   isLocalDownload,
   isLocalJobId,
   localDownload,
@@ -72,6 +73,14 @@ export async function startPackJob(form: FormData, flow?: Submission): Promise<S
 }
 
 export async function startScheduleJob(form: FormData, flow?: Submission): Promise<StartJobResponse> {
+  if (standalone) {
+    const profile=(await fetchProfiles()).find(p=>p.id===form.get('profileId'));
+    if(!profile) throw new Error(tr('Не найден профиль принтера в файле'));
+    const file=await scheduleSource(form,profile);
+    const packerProfile=await fetchPackerProfile(profile.id,null,flow?.signal);
+    flow?.signal.throwIfAborted();
+    return {jobId:startLocalSchedule({form,file,profile,packerProfile,params:null})};
+  }
   return serverMode ? submitServer('SCHEDULE', form, flow) : api.postForm<StartJobResponse>('/schedule/jobs', form);
 }
 

@@ -1,3 +1,4 @@
+import { standalone } from '@/api/http';
 import { tr } from '@/i18n';
 import { useEffect, useMemo } from 'react';
 import type { PrinterProfile } from '@/api/types';
@@ -101,7 +102,7 @@ export function usePrinterSelection({ file, picked, profiles, bed, setBed }: Sel
         ? tr('Принтер не в каталоге — размеры взяты из проекта')
         : tr('Принтер{0} не в каталоге — укажите размеры стола', detected?.printerModel ? ` «${detected.printerModel}»` : '')
       : stl
-        ? tr('STL: выберите принтер — проект соберём на сервере')
+        ? standalone ? tr('Выберите принтер для раскладки STL') : tr('STL: выберите принтер — проект соберём на сервере')
         : file === null
           ? tr('можно выбрать заранее — стол появится справа')
           : undefined;

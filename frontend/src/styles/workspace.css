@@ -265,3 +265,9 @@ fieldset.form-lock { display: grid; gap: var(--space-lg); min-width: 0; margin: 
   .status-strip .strip-actions { grid-column: 1/-1; justify-content: flex-end; flex-wrap: wrap; }
   .status-strip .btn-main { min-width: 0; }
 }
+
+/* The daily plan should fit the normal desktop work column. Keep horizontal scroll on narrow screens. */
+.schedule-table.table { width:100%; min-width: 580px; }
+.schedule-table.table th { white-space: normal; }
+.schedule-table.table :is(th,td) { padding-inline: 5px; }
+.job-card-title { overflow-wrap:anywhere; }

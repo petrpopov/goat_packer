@@ -7,6 +7,8 @@
 /** Пути в файловой системе ядра (имена — как у задачи на сервере, JobArtifacts.kt). */
 export const LOCAL_PATHS = {
   input: '/job/input.3mf',
+  stl: '/job/input.stl',
+  template: '/job/template.3mf',
   profile: '/job/profile.json',
   output: '/job/packed.3mf',
   report: '/job/packed.verification.json',
@@ -25,9 +27,10 @@ function field(form: FormData, name: string): string | null {
   return typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
 }
 
-export function localPackArgs(form: FormData): string[] {
+export function localPackArgs(form: FormData, stl = false): string[] {
   const args = [
     'colored_3mf_packer',
+    ...(stl ? ['--web-stl'] : []),
     '--source',
     LOCAL_PATHS.input,
     '--profile',
@@ -46,6 +49,9 @@ export function localPackArgs(form: FormData): string[] {
   const option = (flag: string, value: string | null) => {
     if (value !== null) args.push(flag, value);
   };
+  // A raw STL has no support ensemble. A single 0.5 mm search grid avoids
+  // expensive fine passes on flat meshes; the requested clearance still applies.
+  if (stl) args.push('--resolution', '0.5');
   option('--edge-margin', field(form, 'edgeMargin'));
   option('--tower-width', field(form, 'towerWidth'));
   option('--layout', field(form, 'layout'));

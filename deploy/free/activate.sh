@@ -18,6 +18,7 @@ check() {
   curl -fsS --retry 5 --retry-connrefused --retry-delay 1 "$url/health" | grep -qx goat-free &&
   curl -fsS "$url/pack" | grep -q '<div id="root"' &&
   curl -fsSI "$url/wasm/packer.wasm" | grep -qi 'content-type: application/wasm' &&
+  curl -fsSI "$url/free/schedule.wasm" | grep -qi 'content-type: application/wasm' &&
   curl -fsSI "$url/free/single.wasm" | grep -qi 'content-type: application/wasm' &&
   curl -fsS "$url/free/catalog.json" -o /dev/null &&
   curl -fsS "$url/free/goat-tag.3mf" -o /dev/null

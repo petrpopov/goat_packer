@@ -43,7 +43,7 @@ export default function PortalFrame({ member, children }: { member: boolean; chi
         <div className="portal-wrap masthead">
           <PortalLink href="/" className="brand">
             <BrandMark size={30} />
-            Goat Packer{standalone && <small className="free-label">Free</small>}
+            Goat Packer
           </PortalLink>
           <nav aria-label={tr('На главной')}>
             <PortalLink href="/#tools">{tr('Инструменты')}</PortalLink>
@@ -67,7 +67,7 @@ export default function PortalFrame({ member, children }: { member: boolean; chi
           <div>
             <PortalLink href="/" className="brand">
               <BrandMark />
-              Goat Packer{standalone && <small className="free-label">Free</small>}
+              Goat Packer
             </PortalLink>
             <p>{tr('Инструменты для серийной FDM-печати')}</p>
             <ProjectLinks notices />
@@ -75,7 +75,7 @@ export default function PortalFrame({ member, children }: { member: boolean; chi
           <nav aria-label={tr('Инструменты')}>
             <b>{tr('Инструменты')}</b>
             <PortalLink href="/pack">{tr('Упаковка стола')}</PortalLink>
-            <PortalLink href="/schedule">{tr('Расписание печати')}{standalone && ' · Server'}</PortalLink>
+            <PortalLink href="/schedule">{tr('Расписание печати')}</PortalLink>
           </nav>
           <nav aria-label={tr('О портале')}>
             <b>{tr('Портал')}</b>

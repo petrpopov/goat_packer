@@ -30,7 +30,7 @@ test('same data renders in both languages and filenames are never translated', (
   );
   setLanguage('en');
   const html = view();
-  expect(html).toContain('One model.');
+  expect(html).toContain('Fill the plate');
   expect(html).toContain('Completed');
   expect(html).toContain('Коза.3mf');
   expect(html.replaceAll('Коза.3mf', '').replaceAll('Переключить на русский', '')).not.toMatch(/[а-яё]/i);
@@ -43,7 +43,7 @@ test('same data renders in both languages and filenames are never translated', (
   expect(tr('Файл больше {0} МБ', 200)).toBe('The file exceeds 200 MB');
   setLanguage('ru');
   expect(objectsText(21)).toBe('21 объект');
-  expect(view()).toContain('Одна модель.');
+  expect(view()).toContain('Заполните стол');
   expect(view()).toContain('Готово');
 });
 

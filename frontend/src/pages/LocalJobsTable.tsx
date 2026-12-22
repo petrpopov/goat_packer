@@ -41,7 +41,7 @@ export default function LocalJobsTable() {
         </thead>
         <tbody>
           {items.map((job) => {
-            const href = `/pack/${job.jobId}`;
+            const href = (job.kind === 'schedule' ? '/schedule/' : '/pack/') + job.jobId;
             return (
               <tr
                 key={job.jobId}
@@ -54,6 +54,7 @@ export default function LocalJobsTable() {
                   <a className="link" href={href} onClick={onLink}>
                     {job.originalName}
                   </a>
+                  {job.kind==='schedule' && <div className="row-sub">{tr('Расписание печати')}</div>}
                   {job.pack ? <div className="row-sub">{objectsText(job.pack.objectCount)} {tr('на столе')}</div> : null}
                 </td>
                 <td>

@@ -217,7 +217,11 @@ pub fn parse_args_from(mut args: impl Iterator<Item = String>) -> AppResult<Args
         if !printer.source.exists() {
             return Err(format!("source does not exist: {}", printer.source.display()).into());
         }
-        if !Path::new(&printer.profile.slicer_path).exists() {
+        // Model forecasts (including the browser) never invoke a slicer.
+        if bench_mode != BenchMode::Model
+            && !reuse_benchmarks
+            && !Path::new(&printer.profile.slicer_path).exists()
+        {
             return Err(format!("slicer does not exist: {}", printer.profile.slicer_path).into());
         }
     }
@@ -239,6 +243,29 @@ pub fn parse_args_from(mut args: impl Iterator<Item = String>) -> AppResult<Args
 mod tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn model_does_not_need_an_installed_slicer_but_full_benchmark_does() {
+        let dir = tempfile::tempdir().unwrap();
+        let profile = write_profile(dir.path(), "corner_bed.json");
+        let source = dir.path().join("input.3mf");
+        fs::write(&source, []).unwrap();
+        let parse = |mode: &str| {
+            parse_args_from(
+                [
+                    "--printer".into(),
+                    format!("profile={},source={}", profile.display(), source.display()),
+                    "--output-schedule".into(),
+                    "schedule.csv".into(),
+                    "--bench-mode".into(),
+                    mode.into(),
+                ]
+                .into_iter(),
+            )
+        };
+        assert!(parse("model").is_ok());
+        assert!(parse("full").unwrap_err().to_string().contains("slicer does not exist"));
+    }
 
     #[test]
     fn parse_hhmm_accepts_next_day_hours() {

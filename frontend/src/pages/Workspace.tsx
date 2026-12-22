@@ -28,7 +28,7 @@ export default function Workspace({ user }: { user?: Session }) {
     setCalibOpen = useUiStore((s) => s.setCalibOpen);
   useEffect(() => {
     if (standalone && (route.name === 'calibration' || route.name === 'job')) {
-      navigate(route.name === 'job' ? '/jobs' : '/schedule', { replace: true });
+      navigate(route.name === 'job' ? '/jobs' : '/pack', { replace: true });
       return;
     }
     if (route.name === 'calibration') {
@@ -55,15 +55,7 @@ export default function Workspace({ user }: { user?: Session }) {
           <PackPage />
         </ToolSlot>
         <ToolSlot active={route.name === 'schedule'}>
-          {standalone ? (
-            <section className="cabinet">
-              <p className="folio">Goat Packer · Server</p>
-              <h1>{tr('Расписание печати')}</h1>
-              <p>{tr('В Free упаковка работает в браузере. Для планирования партий, автоматической калибровки и пробной нарезки нужен сервер.')}</p>
-              <p>{tr('Сервер уже можно развернуть самостоятельно. Платное облако пока не запущено.')}</p>
-              <a className="link" href="https://github.com/petrpopov/goat_packer/tree/master/deploy">{tr('Как развернуть сервер')}</a>
-            </section>
-          ) : <SchedulePage />}
+          <SchedulePage />
         </ToolSlot>
         {standalone && route.name === 'jobs' && (
           <section className="page">

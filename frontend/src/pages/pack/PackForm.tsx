@@ -57,13 +57,23 @@ interface PackFormProps {
 /** Левая колонка упаковки: файл, принтер, раскладка, чистка, окно печати, дополнительное. */
 export default function PackForm(props: PackFormProps) {
   const { values, update, busy, viewing, selection, profile, custom, parts } = props;
+  const plainStl = standalone && Boolean(props.shownFile?.name.toLowerCase().endsWith('.stl'));
   const nozzleCleanAvailable = profile === null || profile.supportsNozzleClean;
   return (
     <form id={PACK_FORM_ID} className="form-col" onSubmit={props.onSubmit}>
-      <FileDrop file={props.shownFile} onFileChange={props.onFileChange} disabled={busy} allowStl={!standalone} />
+      <FileDrop file={props.shownFile} onFileChange={props.onFileChange} disabled={busy} allowStl />
+      {standalone && selection.stl && !viewing && (
+        <p className="field-hint">
+          {tr(
+            'В STL только геометрия. Для раскладки используем базовые параметры без поддержек. Перед печатью проверьте профиль и настройки в слайсере.'
+          )}
+        </p>
+      )}
       {standalone && !props.shownFile && <SampleProject onSelect={props.onFileChange} />}
       {standalone && !viewing && props.computePlace.blocker && (
-        <div className="error-block" role="status">{props.computePlace.blocker}</div>
+        <div className="error-block" role="status">
+          {props.computePlace.blocker}
+        </div>
       )}
       {viewing ? null : (
         <FileProgress selection={selection} parsing={props.parsing} hasFile={props.shownFile !== null} />
@@ -129,33 +139,35 @@ export default function PackForm(props: PackFormProps) {
             </small>
           </span>
         </label>
-        <Field
-          label={tr('Расчёт поддержек')}
-          hint={
-            values.precision === 'fast'
-              ? tr('на треть быстрее; на столе иногда на одну модель меньше')
-              : tr('откалиброванный расчёт — максимум моделей на столе')
-          }
-        >
-          <div className="seg" role="group" aria-label={tr('Расчёт поддержек')}>
-            <button
-              type="button"
-              aria-pressed={values.precision === 'precise'}
-              onClick={() => update('precision', 'precise')}
-              disabled={busy}
-            >
-              {tr('Точно')}
-            </button>
-            <button
-              type="button"
-              aria-pressed={values.precision === 'fast'}
-              onClick={() => update('precision', 'fast')}
-              disabled={busy}
-            >
-              {tr('Быстро')}
-            </button>
-          </div>
-        </Field>
+        {!plainStl && (
+          <Field
+            label={tr('Расчёт поддержек')}
+            hint={
+              values.precision === 'fast'
+                ? tr('на треть быстрее; на столе иногда на одну модель меньше')
+                : tr('откалиброванный расчёт — максимум моделей на столе')
+            }
+          >
+            <div className="seg" role="group" aria-label={tr('Расчёт поддержек')}>
+              <button
+                type="button"
+                aria-pressed={values.precision === 'precise'}
+                onClick={() => update('precision', 'precise')}
+                disabled={busy}
+              >
+                {tr('Точно')}
+              </button>
+              <button
+                type="button"
+                aria-pressed={values.precision === 'fast'}
+                onClick={() => update('precision', 'fast')}
+                disabled={busy}
+              >
+                {tr('Быстро')}
+              </button>
+            </div>
+          </Field>
+        )}
         <NozzleCleanFields
           values={values}
           update={update}
@@ -192,16 +204,21 @@ export default function PackForm(props: PackFormProps) {
                 disabled={busy}
                 onCalibrate={standalone ? undefined : props.onCalibrate}
               />
-              {standalone && props.ams.on && <span className="field-hint">{tr('Введите время вручную. Автоматическая калибровка доступна на своём сервере.')}</span>}
+              {standalone && props.ams.on && (
+                <span className="field-hint">{tr('Введите фактическое время одной смены филамента.')}</span>
+              )}
             </div>
           )}
         </div>
-        {props.computePlace.shown && !props.viewing && <ComputePlaceField state={props.computePlace} disabled={busy} />}
+        {!standalone && props.computePlace.shown && !props.viewing && (
+          <ComputePlaceField state={props.computePlace} disabled={busy} />
+        )}
         <details className="params form-group">
           <summary className="params-summary">{tr('Дополнительно')}</summary>
           <AdvancedFields
             values={values}
             update={update}
+            plainStl={plainStl}
             supportInvalid={parts.supportInvalid}
             custom={custom}
             profile={profile}
@@ -271,12 +288,15 @@ function PrinterField({ selection, profiles, profilesLoading, onPick, busy, view
           value={choice?.kind === 'custom' ? CUSTOM_PRINTER : (choice?.id ?? null)}
           onChange={onPick}
           locked={choice?.kind === 'detected'}
+          allowCustom={!standalone}
           customOnly={selection.unknown3mf}
-          disabled={busy || selection.detecting3mf}
+          disabled={busy || selection.detecting3mf || (standalone && selection.unknown3mf)}
           placeholder={profilesLoading ? tr('Загрузка…') : tr('Выберите принтер')}
         />
       )}
-      {selection.pickerHint && !viewing && !(standalone && selection.custom) ? <span className="field-hint">{selection.pickerHint}</span> : null}
+      {selection.pickerHint && !viewing && !(standalone && selection.custom) ? (
+        <span className="field-hint">{selection.pickerHint}</span>
+      ) : null}
     </div>
   );
 }
@@ -349,7 +369,10 @@ function NozzleCleanFields({
   );
   return (
     <>
-      <Field label={tr('Чистка сопла')} hint={available ? undefined : tr('Принтер без кода очистки — чистка недоступна')}>
+      <Field
+        label={tr('Чистка сопла')}
+        hint={available ? undefined : tr('Принтер без кода очистки — чистка недоступна')}
+      >
         <select
           className="input"
           value={values.cleanMode}
@@ -384,7 +407,11 @@ function PrintWindowFields({ values, update, disabled }: SectionProps) {
   const marginValid = inRange(values.marginPct, LIMITS.marginPct);
   return (
     <div className="row2">
-      <Field label={tr('Окно, ч')} error={!hoursValid} hint={hoursValid ? undefined : rangeHint(LIMITS.windowHours, tr('ч'))}>
+      <Field
+        label={tr('Окно, ч')}
+        error={!hoursValid}
+        hint={hoursValid ? undefined : rangeHint(LIMITS.windowHours, tr('ч'))}
+      >
         <NumberInput
           min={LIMITS.windowHours.min}
           max={LIMITS.windowHours.max}
@@ -414,34 +441,41 @@ function AdvancedFields({
   values,
   update,
   supportInvalid,
+  plainStl,
   custom,
   profile,
   disabled,
-}: SectionProps & { supportInvalid: boolean; custom: boolean; profile: PrinterProfile | null }) {
+}: SectionProps & { plainStl: boolean; supportInvalid: boolean; custom: boolean; profile: PrinterProfile | null }) {
   const towerWidthInvalid = !towerWidthValid(values.towerWidth);
   return (
     <>
-      <Field
-        label={tr('Перекрытие поддержек, мм')}
-        error={supportInvalid}
-        hint={
-          supportInvalid
-            ? tr('{0} или пусто', rangeHint(LIMITS.supportOverlapMm, tr('мм')))
-            : tr('пусто — без ограничений, 0 — поддержки соседей не пересекаются; тело модели никогда не перекрывается')
-        }
-      >
-        <NumberInput
-          min={LIMITS.supportOverlapMm.min}
-          max={LIMITS.supportOverlapMm.max}
-          placeholder={tr('без ограничений')}
-          value={values.supportOverlap}
-          onChange={(value) => update('supportOverlap', value)}
-          disabled={disabled}
-        />
-      </Field>
+      {!plainStl && (
+        <Field
+          label={tr('Перекрытие поддержек, мм')}
+          error={supportInvalid}
+          hint={
+            supportInvalid
+              ? tr('{0} или пусто', rangeHint(LIMITS.supportOverlapMm, tr('мм')))
+              : tr(
+                  'пусто — без ограничений, 0 — поддержки соседей не пересекаются; тело модели никогда не перекрывается'
+                )
+          }
+        >
+          <NumberInput
+            min={LIMITS.supportOverlapMm.min}
+            max={LIMITS.supportOverlapMm.max}
+            placeholder={tr('без ограничений')}
+            value={values.supportOverlap}
+            onChange={(value) => update('supportOverlap', value)}
+            disabled={disabled}
+          />
+        </Field>
+      )}
       <Field
         label={tr('Зазор, мм')}
-        hint={tr('наименьшее расстояние между соседями вместе с их поддержками и каймой; меньше — плотнее, но поддержки могут слипнуться')}
+        hint={tr(
+          'наименьшее расстояние между соседями вместе с их поддержками и каймой; меньше — плотнее, но поддержки могут слипнуться'
+        )}
       >
         <NumberInput
           min={LIMITS.clearanceMm.min}
@@ -465,24 +499,26 @@ function AdvancedFields({
           />
         </Field>
       )}
-      <Field
-        label={tr('Ширина башни, мм')}
-        error={towerWidthInvalid}
-        hint={
-          towerWidthInvalid
-            ? tr('{0} или пусто', rangeHint(LIMITS.towerWidthMm, tr('мм')))
-            : tr('Узкая башня экономит место; глубину задаёт слайсер')
-        }
-      >
-        <NumberInput
-          min={LIMITS.towerWidthMm.min}
-          max={LIMITS.towerWidthMm.max}
-          placeholder={String(DEFAULT_TOWER_WIDTH_MM)}
-          value={values.towerWidth}
-          onChange={(value) => update('towerWidth', value)}
-          disabled={disabled}
-        />
-      </Field>
+      {!plainStl && (
+        <Field
+          label={tr('Ширина башни, мм')}
+          error={towerWidthInvalid}
+          hint={
+            towerWidthInvalid
+              ? tr('{0} или пусто', rangeHint(LIMITS.towerWidthMm, tr('мм')))
+              : tr('Узкая башня экономит место; глубину задаёт слайсер')
+          }
+        >
+          <NumberInput
+            min={LIMITS.towerWidthMm.min}
+            max={LIMITS.towerWidthMm.max}
+            placeholder={String(DEFAULT_TOWER_WIDTH_MM)}
+            value={values.towerWidth}
+            onChange={(value) => update('towerWidth', value)}
+            disabled={disabled}
+          />
+        </Field>
+      )}
     </>
   );
 }

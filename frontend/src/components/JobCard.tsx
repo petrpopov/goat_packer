@@ -2,7 +2,7 @@ import { calibrationGuide } from '@/i18n/calibration';
 import { serverText, tr } from '@/i18n';
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { ApiError, serverMode } from '@/api/http';
+import { ApiError, serverMode, standalone } from '@/api/http';
 import { cancelJob } from '@/api/services';
 import type { CalibrationInfo, JobStatusResponse, PackJobInfo } from '@/api/types';
 import { pushToast } from '@/store/useToastStore';
@@ -54,7 +54,7 @@ export default function JobCard({ jobId, job, pollError, successContent, onDismi
     return (
       <section className="card">
         <div className="error-block">
-          {tr('Задача больше недоступна: сервер перезапущен, задача удалена или истёк срок хранения.')}
+          {standalone ? tr('Задачи нет в этом браузере') : tr('Задача больше недоступна: сервер перезапущен, задача удалена или истёк срок хранения.')}
         </div>
         <button type="button" className="btn" onClick={onDismiss}>
           {tr('Закрыть')}
@@ -81,7 +81,7 @@ export default function JobCard({ jobId, job, pollError, successContent, onDismi
     <section className="card job-card">
       <header className="job-card-header">
         <h2 className="job-card-title">
-          {tr('Задача ·')} <span className="mono">{job.jobId}</span>
+          {standalone ? job.originalName : <>{tr('Задача ·')} <span className="mono">{job.jobId}</span></>}
         </h2>
         <StatusPill status={job.status} />
       </header>

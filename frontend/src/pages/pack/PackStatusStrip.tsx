@@ -96,7 +96,7 @@ export function DraftStatusStrip({ file, selection, parsing, canSubmit, submitti
   const { upload, detection, selectedProfile, detectionError } = selection;
   let detail: ReactNode;
   if (pending) detail = <span role="status">{pending.text}</span>;
-  else if (!file) detail = standalone ? tr('Начните с примера для Snapmaker U1 или выберите свой 3MF.') : tr('Загрузите слева проект .3mf или модель .stl');
+  else if (!file) detail = standalone ? tr('Выберите STL, 3MF или пример для Snapmaker U1.') : tr('Загрузите слева проект .3mf или модель .stl');
   else if (upload)
     detail = (
       <>
@@ -177,7 +177,7 @@ export function JobStatusStrip(props: JobStatusProps) {
   const { jobId, pack, fallbackName, infoOpen, onToggleInfo } = props;
   const send = useUiStore((s) => s.sendToSchedule);
   const scheduleProfile =
-    pack.job?.status === 'SUCCEEDED' && pack.job.canManage !== false && !pack.job.params?.customBed && !isLocalJobId(jobId)
+    pack.job?.status === 'SUCCEEDED' && pack.job.canManage !== false && !pack.job.params?.customBed && (standalone || !isLocalJobId(jobId))
       ? pack.job.profile?.id
       : null;
   const name = pack.job?.originalName ?? fallbackName;
@@ -220,7 +220,7 @@ export function JobStatusStrip(props: JobStatusProps) {
           {/* Задача, посчитанная в браузере, есть только здесь: ссылки на неё нет. */}
           {pack.gone || isLocalJobId(jobId) ? null : <CopyLinkButton jobId={jobId} />}
           {scheduleProfile && (
-            <button type="button" className="btn" onClick={() => send({ packJobId: jobId, profileId: scheduleProfile })}>
+            <button type="button" className="btn" onClick={() => send({ packJobId: jobId, profileId: scheduleProfile, originalName: pack.job?.originalName })}>
               <Icon name="calendar" />{tr('В расписание')}
             </button>
           )}

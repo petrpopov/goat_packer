@@ -36,9 +36,11 @@ function storedPlace(): ComputePlace | null {
 
 /** Почему этот запуск нельзя посчитать в браузере; null — можно. */
 function localBlocker(input: PlaceInput, capabilityReason: string | null): string | null {
+  if (standalone && input.needsSupportProbes) return tr('Для Tree Hybrid нужна пробная нарезка. Выберите другой тип поддержек в слайсере и сохраните проект.');
+  if (standalone && input.custom) return tr('Для расчёта в браузере выберите принтер из каталога.');
   if (input.needsSupportProbes) return tr('для измерения поддержек Tree Hybrid нужна пробная нарезка на сервере');
   if (capabilityReason) return capabilityReason;
-  if (input.stl) return tr('STL пока превращается в проект только на сервере');
+  if (input.stl && !standalone) return tr('STL пока превращается в проект только на сервере');
   if (input.custom) return tr('свой стол пока считается только на сервере');
   return null;
 }

@@ -1,7 +1,8 @@
 /** URL кабинета сохраняют старые ссылки на задачи, в том числе с ключом в #access. */
 export type LoginStep = 'signin' | 'register' | 'code';
 export type Route =
-  | { name: 'home' | 'privacy' | 'analytics-consent' | 'notfound' | 'cabinet' | 'schedule' | 'calibration' | 'jobs' | 'admin' }
+  | { name: 'home' | 'privacy' | 'analytics-consent' | 'notfound' | 'cabinet' | 'calibration' | 'jobs' | 'admin' }
+  | { name: 'schedule'; jobId?: string }
   | { name: 'pack'; jobId?: string }
   | { name: 'job'; id: string }
   | { name: 'login'; step: LoginStep };
@@ -19,6 +20,7 @@ export function parseRoute(pathname: string): Route {
       step: tail === 'register' ? 'register' : ['code', 'forgot', 'sent'].includes(tail) ? 'code' : 'signin',
     };
   }
+  if (head === 'schedule' && tail?.startsWith('local-') && JOB_ID.test(tail)) return { name:'schedule',jobId:tail };
   if (head === 'pack') return tail && JOB_ID.test(tail) ? { name: 'pack', jobId: tail } : { name: 'pack' };
   if (head === 'jobs') return tail && JOB_ID.test(tail) ? { name: 'job', id: tail } : { name: 'jobs' };
   if (!tail && (head === 'cabinet' || head === 'schedule' || head === 'calibration' || head === 'admin'))
@@ -32,6 +34,8 @@ export function routePath(route: Route): string {
       return '/';
     case 'job':
       return `/jobs/${route.id}`;
+    case 'schedule':
+      return route.jobId ? '/schedule/' + route.jobId : '/schedule';
     case 'pack':
       return route.jobId ? `/pack/${route.jobId}` : '/pack';
     case 'login':

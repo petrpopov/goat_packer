@@ -4,6 +4,7 @@ import { parseRoute, type Route } from '@/utils/routes';
 export type Theme = 'dark' | 'light';
 
 export interface PackHandoff {
+  originalName?: string;
   packJobId: string;
   profileId: string;
 }

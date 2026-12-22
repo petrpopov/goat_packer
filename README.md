@@ -48,7 +48,9 @@ I printed more than 10,000 goat keychains and ornaments for the 2027 holiday sea
 
 **Browser · no installation.** Open [Goat Packer Free](https://goatpacker.top/pack), choose **Try a sample · Snapmaker U1** and click **Pack on this device**. Keep the tab open, then download the 3MF. The sample is a separate flat goat tag, not the production figurine in the video.
 
-Free runs locally, using multithreaded WebAssembly where available and a single worker otherwise. No account or model upload. Jobs are stored in this browser; clearing site data removes them. Use a single-object 3MF from a supported slicer with the printer selected.
+Free runs locally, using multithreaded WebAssembly for packing where available. No account or model upload. Open a single-object 3MF with a supported printer, or select a printer for an STL. An STL contains geometry only, so the app starts from basic single-color settings without supports. Check machine, material and slicing settings before printing.
+
+**[Print scheduling](https://goatpacker.top/schedule)** also runs in your browser. Select **Schedule print** after packing, or open a single filled 3MF plate. Set the working hours and setup time to get a CSV, JSON report and one multi-plate 3MF with the required batch sizes. Jobs stay in this browser until deleted or site data is cleared.
 
 **CLI · Rust toolchain.** Replace `input.3mf` and the [printer profile](profiles/) with your own:
 
