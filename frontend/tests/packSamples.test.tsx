@@ -2,7 +2,7 @@ import { afterEach, expect, test } from 'bun:test';
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { setLanguage } from '../src/i18n';
-import SampleProject, { GoatPreview } from '../src/pages/pack/SampleProject';
+import GoatPreview from '../src/pages/pack/GoatPreview';
 import { packDraftSource, tagSampleOptions } from '../src/pages/pack/packSamples';
 import { parseRoute } from '../src/utils/routes';
 
@@ -30,11 +30,18 @@ test('only Free pack drafts recognize the goat and the legacy supports link', ()
   }
 });
 
-test('Free choices and preview keep the real tag accessible without offering goat export', () => {
+test('ordinary drafts never select a sample, even with a printer preset', () => {
+  for (const path of ['/pack', '/ru/pack']) {
+    for (const query of ['', '?printer=u1', '?sample=', '?sample=unknown']) {
+      expect(packDraftSource(parseRoute(path), query, true).sample).toBeNull();
+    }
+  }
+});
+
+test('the dedicated goat preview links to the tag without offering goat export', () => {
   setLanguage('ru');
-  const choices = renderToStaticMarkup(<SampleProject printer="u1" />);
-  expect(choices.match(/sample=goat&amp;printer=u1/g)).toHaveLength(1);
-  expect(choices.match(/sample=tag&amp;printer=u1/g)).toHaveLength(1);
+  const preset = renderToStaticMarkup(<GoatPreview printer="u1" onFileChange={() => {}} />);
+  expect(preset.match(/sample=tag&amp;printer=u1/g)).toHaveLength(1);
   const preview = renderToStaticMarkup(<GoatPreview onFileChange={() => {}} />);
   expect(preview).toContain('href="/pack?sample=tag"');
   expect(preview).toContain('accept=".3mf,.stl"');

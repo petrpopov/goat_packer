@@ -22,7 +22,7 @@ import { rememberJobInput } from './jobWorkspace';
 import PackForm from './PackForm';
 import PackInfoPanel from './PackInfoPanel';
 import PackScene from './PackScene';
-import SampleProject, { GoatPreview } from './SampleProject';
+import GoatPreview from './GoatPreview';
 import { packDraftSource, tagSampleOptions } from './packSamples';
 import { DraftStatusStrip, JobStatusStrip } from './PackStatusStrip';
 import { useModelPreview } from './useModelPreview';
@@ -285,7 +285,7 @@ export default function PackPage() {
             repackDisabled={repackDisabled}
           />
         ) : sample === 'tag' && !file ? (
-          <div className="sample-projects" role="status">
+          <div className="sample-status" role="status">
             {tag.isError ? (
               <>
                 <h1>{tr('Не удалось открыть пример')}</h1>
@@ -297,8 +297,6 @@ export default function PackPage() {
               <h1>{tr('Загрузка…')}</h1>
             )}
           </div>
-        ) : standalone && !file ? (
-          <SampleProject printer={printer} />
         ) : (
           <DraftStatusStrip
             file={file}

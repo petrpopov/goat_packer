@@ -129,7 +129,7 @@ function renderToolContent(tool: 'pack' | 'schedule', lang: Locale) {
           <h2>Как упаковать стол за 3 шага</h2>
           <ol>
             <li>
-              <strong>Откройте файл или пример.</strong> Перетащите STL с одной деталью или 3MF с одним объектом. Для
+              <strong>Откройте файл.</strong> Перетащите STL с одной деталью или 3MF с одним объектом. Для
               3MF принтер, покраска, филаменты и модификаторы определятся автоматически; для STL выберите профиль из
               197 принтеров.
             </li>
@@ -154,15 +154,13 @@ function renderToolContent(tool: 'pack' | 'schedule', lang: Locale) {
             Браузерная версия Goat Packer работает полностью на вашем компьютере без регистрации, очередей и передачи
             файлов в облако. Это подходит как для хобби-печати, так и для коммерческих мини-ферм и продавцов на
             маркетплейсах. Модели, геометрия, настройки профиля и готовые раскладки остаются только на вашем устройстве,
-            а при желании вы можете выбрать количество потоков или упаковать встроенный пример с брелоком. Пример с козой показывает готовую раскладку
-            и древовидные поддержки без скачивания модели.
+            а число потоков для расчёта можно настроить вручную.
           </p>
           <h2>Частые вопросы по упаковке</h2>
           <dl>
             <dt>Какой прирост даёт автоматический подбор углов?</dt>
             <dd>
-              Например, по сравнению с Auto Arrange в OrcaSlicer на первый стол поместилось
-              на 55% больше брелоков и на 174% больше фигурок с поддержками. Результат зависит от модели и настроек печати.
+              Чем сложнее контур детали, тем больше возможностей заполнить промежутки между копиями. Результат зависит от формы детали и зазора.
             </dd>
             <dt>Учитываются ли древовидные поддержки и башня очистки?</dt>
             <dd>
@@ -262,7 +260,7 @@ function renderToolContent(tool: 'pack' | 'schedule', lang: Locale) {
         <h2>3-Step Plate Packing Workflow</h2>
         <ol>
           <li>
-            <strong>Open an STL, 3MF, or built-in sample.</strong> Drop a single-part STL or a single-object 3MF file.
+            <strong>Open an STL or 3MF file.</strong> Drop a single-part STL or a single-object 3MF file.
             For 3MF projects, the printer profile, color painting, filaments, and modifiers are detected automatically; for
             STL files, pick from 197 printer profiles.
           </li>
@@ -286,15 +284,13 @@ function renderToolContent(tool: 'pack' | 'schedule', lang: Locale) {
         <p>
           All geometry processing and nesting search runs directly on your machine in WebAssembly. Your proprietary
           models and production 3MF files never leave your device, making it safe for print farms, Etsy sellers, and
-          hardware teams. There is no account required, no upload queue, and you can adjust CPU thread count or test
-          with the keychain before loading your own parts. The goat is a view-only example with tree supports.
+          hardware teams. There is no account required, no upload queue, and you can adjust the CPU thread count.
         </p>
         <h2>Frequently Asked Questions</h2>
         <dl>
           <dt>How much more fits compared to slicer auto-arrange?</dt>
           <dd>
-            For example, the first plate held 55% more keychains and 174% more supported figurines
-            than with OrcaSlicer Auto Arrange. Results vary by model and print settings.
+            Irregular shapes often leave gaps that other copies can fill. The gain depends on the part outline and the clearance you choose.
           </dd>
           <dt>Does it handle tree supports and prime towers?</dt>
           <dd>

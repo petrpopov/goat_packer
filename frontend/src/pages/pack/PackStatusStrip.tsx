@@ -97,7 +97,7 @@ export function DraftStatusStrip({ file, selection, parsing, canSubmit, submitti
   const { upload, detection, selectedProfile, detectionError } = selection;
   let detail: ReactNode;
   if (pending) detail = <span role="status">{pending.text}</span>;
-  else if (!file) detail = standalone ? tr('Откройте STL, 3MF или пример для Snapmaker U1.') : tr('Загрузите слева проект .3mf или модель .stl');
+  else if (!file) detail = standalone ? tr('Откройте STL или 3MF') : tr('Загрузите слева проект .3mf или модель .stl');
   else if (upload)
     detail = (
       <>
