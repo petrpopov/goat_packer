@@ -49,7 +49,7 @@ export default function AmsCalculator({ profileId, profileName, initial }: AmsCa
   const applyPasted = () => {
     const parsed = parseCalibrationJson(pasted);
     if (!parsed) {
-      pushToast(tr('Это не calibration.json: нужны estimate_a_s, estimate_b_s, changes_sliced, slicer_change_s'), 'error');
+      pushToast(tr('Не подходит формат calibration.json. Загрузите или вставьте файл, созданный при калибровке.'), 'error');
       return;
     }
     setEstimateA(String(parsed.estimateASeconds));
@@ -63,7 +63,7 @@ export default function AmsCalculator({ profileId, profileName, initial }: AmsCa
     if (!profileId || !outcome.ok) return;
     saveChangeSeconds(profileId, outcome.realSeconds);
     storeCalibration(profileId, values);
-    pushToast(tr('Смена прутка {0} с сохранена для «{1}»', outcome.realSeconds, profileName ?? profileId), 'success');
+    pushToast(tr('Смена филамента {0} с сохранена для «{1}»', outcome.realSeconds, profileName ?? profileId), 'success');
   };
 
   const clockField = (key: keyof typeof clocks, label: string) => (

@@ -36,3 +36,18 @@ export function sceneLayout(layout: PackLayout | null | undefined, legacyAngle =
     bed: layout.bed.length === 4 ? { x0: bx0, y0: by0, x1: bx1, y1: by1 } : null,
   };
 }
+
+/** Мировая позиция и поворот подложки с учётом смещения центра её текстуры в координатах детали. */
+export function footprintPlacement(
+  center: readonly [number, number],
+  placement: Placement
+): { x: number; y: number; angleRad: number } {
+  const angleRad = (placement.angleDeg * Math.PI) / 180;
+  const c = Math.cos(angleRad);
+  const s = Math.sin(angleRad);
+  return {
+    x: placement.x + c * center[0] - s * center[1],
+    y: placement.y + s * center[0] + c * center[1],
+    angleRad,
+  };
+}

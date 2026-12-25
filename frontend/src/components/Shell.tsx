@@ -38,11 +38,7 @@ export default function Shell({ user, children }: { user?: Session; children: Re
   const onLink = useLinkHandler();
 
   const navLink = (item: NavItem) => {
-    const openJob = route.name === 'pack' && Boolean(route.jobId);
-    const active =
-      item.path === '/pack'
-        ? route.name === 'pack' && !openJob
-        : item.match.includes(route.name) || (item.path === '/jobs' && openJob);
+    const active = item.match.includes(route.name);
     return (
       <a
         key={item.path}
@@ -72,7 +68,7 @@ export default function Shell({ user, children }: { user?: Session; children: Re
       <header className="topbar">
         <button
           type="button"
-          className="icon-btn"
+          className="icon-btn sidebar-toggle"
           onClick={toggleRail}
           aria-pressed={rail}
           aria-label={rail ? tr('Развернуть меню') : tr('Свернуть меню')}
@@ -110,7 +106,7 @@ export default function Shell({ user, children }: { user?: Session; children: Re
           )}
           <div className="nav-utilities">
             {configured && <button type="button" className="nav-item" onClick={openConsent} data-tip={tr('Cookies и аналитика')} data-tip-pos="right">
-              <Icon name="privacy" /><span className="nav-label">{tr('Cookies и аналитика')}</span>
+              <Icon name="privacy" /><span className="nav-label">{tr('Cookies')}</span>
             </button>}
             <a className="nav-item" href={source} target="_blank" rel="noopener noreferrer" data-tip="GitHub" data-tip-pos="right">
               <Icon name="github" /><span className="nav-label">GitHub</span>

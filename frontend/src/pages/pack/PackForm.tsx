@@ -83,171 +83,174 @@ export default function PackForm(props: PackFormProps) {
       {!viewing && selection.detectionError ? <div className="error-block">{selection.detectionError}</div> : null}
       <fieldset className="form-lock" disabled={props.locked}>
         <PrinterField {...props} />
-        {!viewing && (standalone || (props.computePlace.shown && props.computePlace.place === 'local')) &&
-          <ThreadControls state={props.computePlace} disabled={busy}/>}
-        {props.slicer ? (
-          <SlicerField
-            options={props.slicer.options}
-            value={props.slicer.value}
-            onChange={(kind) => update('slicer', kind)}
-            disabled={busy}
-          />
-        ) : null}
-        {custom && !standalone ? (
-          <CustomBedFields
-            bed={values.bed}
-            onChange={(bed) => update('bed', bed)}
-            parsed={parseCustomBed(values.bed)}
-            projectBed={viewing ? null : selection.projectBed}
-            disabled={busy}
-          />
-        ) : null}
-        <Field
-          label={tr('Раскладка')}
-          hint={
-            values.layout === 'grid'
-              ? tr('Ровные ряды. Расчёт быстрее, но копий может поместиться меньше.')
-              : tr('Больше копий, но не всегда ровными рядами.')
-          }
-        >
-          <div className="seg" role="group" aria-label={tr('Раскладка')}>
-            <button
-              type="button"
-              aria-pressed={values.layout === 'dense'}
-              onClick={() => update('layout', 'dense')}
+        <details className="params form-group" open={Boolean(props.shownFile || viewing)}>
+          <summary className="params-summary">{tr('Настройки')}</summary>
+          {!viewing && (standalone || (props.computePlace.shown && props.computePlace.place === 'local')) &&
+            <ThreadControls state={props.computePlace} disabled={busy}/>}
+          {props.slicer ? (
+            <SlicerField
+              options={props.slicer.options}
+              value={props.slicer.value}
+              onChange={(kind) => update('slicer', kind)}
               disabled={busy}
-            >
-              {tr('Плотная')}
-            </button>
-            <button
-              type="button"
-              aria-pressed={values.layout === 'grid'}
-              onClick={() => update('layout', 'grid')}
+            />
+          ) : null}
+          {custom && !standalone ? (
+            <CustomBedFields
+              bed={values.bed}
+              onChange={(bed) => update('bed', bed)}
+              parsed={parseCustomBed(values.bed)}
+              projectBed={viewing ? null : selection.projectBed}
               disabled={busy}
-            >
-              {tr('Сетка')}
-            </button>
-          </div>
-        </Field>
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={values.autoOrient}
-            onChange={(event) => update('autoOrient', event.target.checked)}
-            disabled={busy}
-          />
-          <span className="check-text">
-            {tr('Подбирать угол раскладки')}
-            <small className="field-hint">
-              {tr('Пакер проверит и другие углы. Это дольше, но копий может поместиться больше.')}
-            </small>
-          </span>
-        </label>
-        {!values.autoOrient && (
-          <Field label={tr('Угол раскладки, °')} hint={tr('Поворот относительно исходной модели. Например, 30° даёт пару 30° и 210°.')}>
-            <NumberInput value={values.orientationDeg} min={-360} max={360} placeholder="0"
-              disabled={busy} onChange={(v) => update('orientationDeg', v)} />
-          </Field>
-        )}
-        {native && (
-          <Field label={tr('Источник поддержек')} hint={
-            values.supportMethod === 'probe' ? tr('Слайсер нарежет одну деталь для каждого угла и проверит готовый стол. Это дольше.')
-              : values.supportMethod === 'model' ? tr('Пакер оценит форму поддержек без пробной нарезки.')
-              : tr('Для Tree Hybrid и Organic с отдельным филаментом контактного слоя пакер запустит слайсер.')
-          }>
-            <select className="input" disabled={busy} value={values.supportMethod}
-              onChange={(e) => update('supportMethod', e.target.value as PackFormValues['supportMethod'])}>
-              <option value="auto">{tr('Автоматически')}</option>
-              <option value="probe">{tr('Пробная нарезка и проверка')}</option>
-              <option value="model">{tr('Прогноз без нарезки')}</option>
-            </select>
-          </Field>
-        )}
-        {!plainStl && !(native && values.supportMethod === 'probe') && (
+            />
+          ) : null}
           <Field
-            label={tr('Расчёт поддержек')}
+            label={tr('Раскладка')}
             hint={
-              values.precision === 'fast'
-                ? tr('Быстрее примерно на треть. Иногда на стол помещается на одну копию меньше.')
-                : tr('Точная оценка формы поддержек.')
+              values.layout === 'grid'
+                ? tr('Ровные ряды. Расчёт быстрее, но копий может поместиться меньше.')
+                : tr('Больше копий, но не всегда ровными рядами.')
             }
           >
-            <div className="seg" role="group" aria-label={tr('Расчёт поддержек')}>
+            <div className="seg" role="group" aria-label={tr('Раскладка')}>
               <button
                 type="button"
-                aria-pressed={values.precision === 'precise'}
-                onClick={() => update('precision', 'precise')}
+                aria-pressed={values.layout === 'dense'}
+                onClick={() => update('layout', 'dense')}
                 disabled={busy}
               >
-                {tr('Точно')}
+                {tr('Плотная')}
               </button>
               <button
                 type="button"
-                aria-pressed={values.precision === 'fast'}
-                onClick={() => update('precision', 'fast')}
+                aria-pressed={values.layout === 'grid'}
+                onClick={() => update('layout', 'grid')}
                 disabled={busy}
               >
-                {tr('Быстро')}
+                {tr('Сетка')}
               </button>
             </div>
           </Field>
-        )}
-        <NozzleCleanFields
-          values={values}
-          update={update}
-          available={nozzleCleanAvailable}
-          invalid={parts.nozzleCleanInvalid}
-          disabled={busy}
-        />
-        <div className="form-group">
           <label className="check">
             <input
               type="checkbox"
-              checked={values.windowOn}
-              onChange={(event) => update('windowOn', event.target.checked)}
+              checked={values.autoOrient}
+              onChange={(event) => update('autoOrient', event.target.checked)}
               disabled={busy}
             />
             <span className="check-text">
-              {tr('Ограничить время печати')}
+              {tr('Подбирать угол раскладки')}
               <small className="field-hint">
-                {values.windowOn
-                  ? tr('Пакер оценит время без нарезки и подберёт число копий с учётом запаса.')
-                  : tr('Без лимита времени — максимум копий.')}
+                {tr('Пакер проверит и другие углы. Это дольше, но копий может поместиться больше.')}
               </small>
             </span>
           </label>
-          {values.windowOn && (
-            <div className="nested">
-              <PrintWindowFields values={values} update={update} disabled={busy} />
-              <AmsCorrectionFields
-                available={props.ams.available}
-                on={props.ams.on}
-                onToggle={props.ams.setOn}
-                seconds={props.ams.seconds}
-                onSecondsChange={props.ams.setSeconds}
-                disabled={busy}
-                onCalibrate={standalone ? undefined : props.onCalibrate}
-              />
-              {standalone && props.ams.on && (
-                <span className="field-hint">{tr('Укажите, сколько секунд занимает одна смена филамента.')}</span>
-              )}
-            </div>
+          {!values.autoOrient && (
+            <Field label={tr('Угол раскладки, °')} hint={tr('Поворот относительно исходной модели. Например, 30° даёт пару 30° и 210°.')}>
+              <NumberInput value={values.orientationDeg} min={-360} max={360} placeholder="0"
+                disabled={busy} onChange={(v) => update('orientationDeg', v)} />
+            </Field>
           )}
-        </div>
-        {!standalone && props.computePlace.shown && !props.viewing && (
-          <ComputePlaceField state={props.computePlace} disabled={busy} />
-        )}
-        <details className="params form-group">
-          <summary className="params-summary">{tr('Дополнительно')}</summary>
-          <AdvancedFields
+          {native && (
+            <Field label={tr('Источник поддержек')} hint={
+              values.supportMethod === 'probe' ? tr('Слайсер нарежет одну деталь для каждого угла и проверит готовый стол. Это дольше.')
+                : values.supportMethod === 'model' ? tr('Пакер оценит форму поддержек без пробной нарезки.')
+                : tr('Для Tree Hybrid и Organic с отдельным филаментом контактного слоя пакер запустит слайсер.')
+            }>
+              <select className="input" disabled={busy} value={values.supportMethod}
+                onChange={(e) => update('supportMethod', e.target.value as PackFormValues['supportMethod'])}>
+                <option value="auto">{tr('Автоматически')}</option>
+                <option value="probe">{tr('Пробная нарезка и проверка')}</option>
+                <option value="model">{tr('Прогноз без нарезки')}</option>
+              </select>
+            </Field>
+          )}
+          {!plainStl && !(native && values.supportMethod === 'probe') && (
+            <Field
+              label={tr('Расчёт поддержек')}
+              hint={
+                values.precision === 'fast'
+                  ? tr('Быстрее примерно на треть. Иногда на стол помещается на одну копию меньше.')
+                  : tr('Точная оценка формы поддержек.')
+              }
+            >
+              <div className="seg" role="group" aria-label={tr('Расчёт поддержек')}>
+                <button
+                  type="button"
+                  aria-pressed={values.precision === 'precise'}
+                  onClick={() => update('precision', 'precise')}
+                  disabled={busy}
+                >
+                  {tr('Точно')}
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={values.precision === 'fast'}
+                  onClick={() => update('precision', 'fast')}
+                  disabled={busy}
+                >
+                  {tr('Быстро')}
+                </button>
+              </div>
+            </Field>
+          )}
+          <NozzleCleanFields
             values={values}
             update={update}
-            plainStl={plainStl}
-            supportInvalid={parts.supportInvalid}
-            custom={custom}
-            profile={profile}
+            available={nozzleCleanAvailable}
+            invalid={parts.nozzleCleanInvalid}
             disabled={busy}
           />
+          <div className="form-group">
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={values.windowOn}
+                onChange={(event) => update('windowOn', event.target.checked)}
+                disabled={busy}
+              />
+              <span className="check-text">
+                {tr('Ограничить время печати')}
+                <small className="field-hint">
+                  {values.windowOn
+                    ? tr('Пакер оценит время без нарезки и подберёт число копий с учётом запаса.')
+                    : tr('Без лимита времени — максимум копий.')}
+                </small>
+              </span>
+            </label>
+            {values.windowOn && (
+              <div className="nested">
+                <PrintWindowFields values={values} update={update} disabled={busy} />
+                <AmsCorrectionFields
+                  available={props.ams.available}
+                  on={props.ams.on}
+                  onToggle={props.ams.setOn}
+                  seconds={props.ams.seconds}
+                  onSecondsChange={props.ams.setSeconds}
+                  disabled={busy}
+                  onCalibrate={standalone ? undefined : props.onCalibrate}
+                />
+                {standalone && props.ams.on && (
+                  <span className="field-hint">{tr('Укажите, сколько секунд занимает одна смена филамента.')}</span>
+                )}
+              </div>
+            )}
+          </div>
+          {!standalone && props.computePlace.shown && !props.viewing && (
+            <ComputePlaceField state={props.computePlace} disabled={busy} />
+          )}
+          <details className="params form-group">
+            <summary className="params-summary">{tr('Дополнительно')}</summary>
+            <AdvancedFields
+              values={values}
+              update={update}
+              plainStl={plainStl}
+              supportInvalid={parts.supportInvalid}
+              custom={custom}
+              profile={profile}
+              disabled={busy}
+            />
+          </details>
         </details>
       </fieldset>
       {props.repack}
@@ -390,7 +393,7 @@ function NozzleCleanFields({
   disabled,
 }: SectionProps & { available: boolean; invalid: boolean }) {
   const everyField = (key: 'globalEvery' | 'fromZEvery') => (
-    <Field label={tr('Каждый N слой')}>
+    <Field label={tr('Каждые N слоёв')}>
       <NumberInput min={1} step={1} value={values[key]} onChange={(value) => update(key, value)} disabled={disabled} />
     </Field>
   );
@@ -398,7 +401,7 @@ function NozzleCleanFields({
     <>
       <Field
         label={tr('Чистка сопла')}
-        hint={available ? undefined : tr('Принтер без кода очистки — чистка недоступна')}
+        hint={available ? undefined : tr('Для этого принтера чистка сопла не поддерживается')}
       >
         <select
           className="input"
@@ -450,7 +453,7 @@ function PrintWindowFields({ values, update, disabled }: SectionProps) {
       <Field
         label={tr('Запас, %')}
         error={!marginValid}
-        hint={marginValid ? tr('добавляется к прогнозу времени') : rangeHint(LIMITS.marginPct, '%')}
+        hint={marginValid ? tr('Добавляется к расчётному времени.') : rangeHint(LIMITS.marginPct, '%')}
       >
         <NumberInput
           min={LIMITS.marginPct.min}
@@ -515,7 +518,7 @@ function AdvancedFields({
       {custom ? null : (
         <Field
           label={tr('Отступ от края, мм')}
-          hint={profile ? tr('пусто — дефолт профиля ({0} мм)', profile.edgeMarginMm) : tr('пусто — дефолт профиля')}
+          hint={profile ? tr('пусто — значение профиля ({0} мм)', profile.edgeMarginMm) : tr('пусто — значение профиля')}
         >
           <NumberInput
             min={LIMITS.edgeMarginMm.min}

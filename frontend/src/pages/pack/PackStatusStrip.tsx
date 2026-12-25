@@ -7,6 +7,7 @@ import { jobLink } from '@/api/services';
 import type { JobStage, JobStatusResponse, PackJobInfo } from '@/api/types';
 import Icon from '@/components/Icon';
 import StatusStrip, { type StripLine } from '@/components/StatusStrip';
+import { trackEvent } from '@/privacy/Analytics';
 import { pushToast } from '@/store/useToastStore';
 import { useUiStore } from '@/store/useUiStore';
 import { startDownload } from '@/utils/artifacts';
@@ -220,7 +221,14 @@ export function JobStatusStrip(props: JobStatusProps) {
           {/* Задача, посчитанная в браузере, есть только здесь: ссылки на неё нет. */}
           {pack.gone || isLocalJobId(jobId) ? null : <CopyLinkButton jobId={jobId} />}
           {scheduleProfile && (
-            <button type="button" className="btn" onClick={() => send({ packJobId: jobId, profileId: scheduleProfile, originalName: pack.job?.originalName })}>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                trackEvent('send_to_schedule');
+                send({ packJobId: jobId, profileId: scheduleProfile, originalName: pack.job?.originalName });
+              }}
+            >
               <Icon name="calendar" />{tr('В расписание')}
             </button>
           )}
@@ -313,7 +321,7 @@ function useJobStripContent({ jobId, pack, now, infoOpen, onOpenInfo, onRepack, 
   }
 
   if (status === 'SUCCEEDED' && pack.result) {
-    return succeededContent(pack, pack.result);
+    return succeededContent(pack, pack.result, onRepack, repackDisabled);
   }
 
   // FAILED / CANCELLED / EXPIRED
@@ -352,18 +360,18 @@ function useJobStripContent({ jobId, pack, now, infoOpen, onOpenInfo, onRepack, 
 }
 
 /** «Готово: N на столе», на что рассчитан стол и, если стол резался под окно печати, время печати. */
-function succeededContent(pack: PackJob, result: PackJobInfo): StripContent {
+function succeededContent(pack: PackJob, result: PackJobInfo, onRepack: () => void, repackDisabled: boolean): StripContent {
   const { plateFile } = pack;
   const parts: ReactNode[] = [<>{tr('Готово:')} {objectsText(result.objectCount)} {tr('на столе')}</>];
   if (result.targetSlicer) parts.push(<>{tr('рассчитано на')} {result.targetSlicer}</>);
   if (result.supportSource === 'probe') {
-    parts.push(<>{tr('Поддержки измерены пробной нарезкой одной детали. Готовую пластину проверьте в слайсере.')}</>);
+    parts.push(<>{tr('Поддержки измерены пробной нарезкой одной детали. Готовый стол проверьте в слайсере.')}</>);
   }
   if (result.supportModel === 'tree_organic_measured') {
     parts.push(<>{tr('Использованы замеры Organic из 3MF. Проверьте итоговую нарезку.')}</>);
   }
   if (result.supportModel === 'tree_hybrid_measured') {
-    parts.push(<>{tr('Tree Hybrid: использованы сохранённые измерения поддержек. Пластина не проверена нарезкой.')}</>);
+    parts.push(<>{tr('Tree Hybrid: использованы сохранённые измерения поддержек. Стол не проверен нарезкой.')}</>);
   }
   if (result.supportModel === 'tree_hybrid_envelope') {
     parts.push(<>{tr('Tree Hybrid: поддержки рассчитаны по модели. Проверьте нарезку в Bambu Studio перед печатью.')}</>);
@@ -388,9 +396,24 @@ function succeededContent(pack: PackJob, result: PackJobInfo): StripContent {
       <>
         <button
           type="button"
+          className="btn"
+          onClick={onRepack}
+          disabled={repackDisabled}
+          data-tip={tr('Те же файл и параметры — можно поправить перед запуском')}
+        >
+          <Icon name="refresh" />
+          {tr('Упаковать заново')}
+        </button>
+        <button
+          type="button"
           className="btn btn-primary btn-lg btn-main"
           disabled={!plateFile}
-          onClick={() => plateFile && startDownload(plateFile)}
+          onClick={() => {
+            if (plateFile) {
+              trackEvent('download_3mf');
+              startDownload(plateFile);
+            }
+          }}
           data-tip={plateFile ? `${plateFile.name} · ${formatBytes(plateFile.sizeBytes)}` : undefined}
           data-tip-align="end"
         >

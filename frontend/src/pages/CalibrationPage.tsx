@@ -20,7 +20,7 @@ type Variant = 'normal' | 'perfectionist';
 
 const VARIANTS: { value: Variant; label: string }[] = [
   { value: 'normal', get label() { return tr('Обычный — 10 смен, ≈±12 с'); } },
-  { value: 'perfectionist', get label() { return tr('Перфекционист — 30 смен, ≈±4 с'); } },
+  { value: 'perfectionist', get label() { return tr('Точный — 30 смен, ≈±4 с'); } },
 ];
 
 /**

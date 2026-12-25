@@ -37,6 +37,12 @@ output.input { display: flex; align-items: center; color: var(--muted); }
 .scene { position: relative; aspect-ratio: 16 / 9.4; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--scene-bg); }
 /* Заглушка вместо сцены (нет WebGL / не загрузился чанк): тот же блок, текст по центру. */
 .scene-fallback { display: grid; place-items: center; padding: var(--space-2xl); color: var(--muted); font-size: 15px; text-align: center; }
+.scene-empty { display: grid; place-items: center; padding: var(--space-2xl); text-align: center; color: var(--muted); transition: border-color var(--dur) var(--ease-out), background-color var(--dur) var(--ease-out); }
+.scene-empty.is-drag { border-color: var(--accent); background: var(--accent-soft); }
+.scene-empty-inner { display: grid; gap: var(--space-md); justify-items: center; max-width: 42ch; }
+.scene-empty-inner p { margin: 0; font-size: 15px; line-height: 1.5; }
+.scene-empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-sm); }
+.scene-empty-actions .btn-block { width: auto; }
 .scene canvas { display: block; width: 100% !important; height: 100% !important; }
 .scene-labels { position: absolute; inset: 0; pointer-events: none; }
 .scene-dim { position: absolute; transform: translate(-50%, -50%); padding: 1px var(--space-2xs); border-radius: var(--radius-sm); background: var(--scene-bg); color: var(--muted); font: 500 11.5px var(--font-mono); white-space: nowrap; }
@@ -84,8 +90,8 @@ output.input { display: flex; align-items: center; color: var(--muted); }
 }
 @media (max-width: 760px) {
   .work, .work.with-side { grid-template-columns: minmax(0, 1fr); }
-  .form-col { border-right: 0; border-bottom: 1px solid var(--border); }
-  .main-col { padding: var(--space-lg); }
+  .main-col { order: -1; padding: var(--space-lg); border-bottom: 1px solid var(--border); }
+  .form-col { border-right: 0; border-bottom: 0; }
   .btn-main { min-width: 0; }
 }
 /* Свой стол: три размера в строку (узкая колонка формы — по 90 px на поле). */
@@ -93,10 +99,10 @@ output.input { display: flex; align-items: center; color: var(--muted); }
 
 /* Строка статуса над сценой: одна, фиксированной высоты, тексты в одну строку с многоточием —
    сцена всегда начинается на одной высоте (раньше карточка задачи сдвигала её до 460 px). */
-.status-strip { position: relative; display: flex; align-items: center; gap: var(--space-md); height: 60px; padding-bottom: var(--space-2xs); }
+.status-strip { position: relative; display: flex; align-items: center; gap: var(--space-md); min-height: 60px; padding-bottom: var(--space-2xs); }
 .status-strip .lines { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .status-strip .l1 { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.status-strip .l2 { margin: 0; font-size: 15px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.status-strip .l2 { margin: 0; font-size: 15px; color: var(--dim); white-space: normal; line-height: 1.3; }
 .status-strip .num { font-family: var(--font-mono); font-size: 14px; }
 .status-strip .err { color: var(--crit); }
 .status-strip .ok { color: var(--ok); }
@@ -255,7 +261,7 @@ fieldset.form-lock { display: grid; gap: var(--space-lg); min-width: 0; margin: 
 .link-btn { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; text-decoration: underline; cursor: pointer; }
 .link-btn:disabled { color: var(--dim); cursor: default; }
 /* Задача, посчитанная в браузере: где лежат её файл и результат. */
-.local-note { margin-top: var(--space-md); padding: var(--space-sm) var(--space-md); border-radius: var(--radius); background: var(--accent-soft); color: var(--accent); font-size: 15px; }
+.local-note { margin-top: var(--space-md); padding: var(--space-sm) var(--space-md); border-radius: var(--radius); background: var(--panel-2); color: var(--muted); border: 1px solid var(--border); font-size: 14px; }
 
 /* Действия готового стола не должны вытолкнуть название файла и кнопку скачивания
    за край при узкой рабочей области (в том числе рядом с открытой колонкой формы). */

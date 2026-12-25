@@ -1,5 +1,6 @@
 import { useId, useRef, useState } from 'react';
 import { tr } from '@/i18n';
+import { pluralRu } from '@/utils/format';
 import Icon from '@/components/Icon';
 import { plates, type PlateExample } from './plates';
 
@@ -157,12 +158,14 @@ export default function PlateDemo() {
     else if (mode === 'single') setAngle(25);
     setMode(next);
   };
+  const count = example.copies.length;
+  const copiesLabel = `${count} ${pluralRu(count, [tr('копия'), tr('копии'), tr('копий')])}`;
   const label =
     mode === 'packed'
-      ? tr('Раскладка на {0}: {1} шт. Поворот стрелками влево и вправо.', example.name, example.copies.length)
+      ? tr('Раскладка на {0}: {1} шт. Поворот стрелками влево и вправо.', example.name, count)
       : mode === 'empty'
         ? tr('Стол без моделей: {0}. Поворот стрелками влево и вправо.', example.name)
-        : tr('Одна козочка крупным планом. Поворот стрелками влево и вправо.');
+        : tr('Одна деталь крупным планом. Поворот стрелками влево и вправо.');
   return (
     <figure className="plate-demo">
       <figcaption className="demo-head">
@@ -185,6 +188,11 @@ export default function PlateDemo() {
           ))}
         </div>
       </figcaption>
+      {example.id === 'snapmaker_u1' && mode === 'packed' && (
+        <div className="demo-compare" aria-live="polite">
+          <span>{tr('Вручную: 44 → Goat Packer: 52 (+18%)*')}</span>
+        </div>
+      )}
       <svg
         className="showcase"
         viewBox="0 0 414 288"
@@ -228,13 +236,27 @@ export default function PlateDemo() {
             {tr('1 деталь')}
           </button>
           <button type="button" aria-pressed={mode === 'packed'} onClick={() => select('packed')}>
-            {tr('{0} копии', example.copies.length)}
+            {copiesLabel}
           </button>
         </div>
         <button type="button" className="demo-turn" onClick={() => step(30)} aria-label={tr('Повернуть стол')}>
           <Icon name="refresh" />
           <span>{tr('Повернуть')}</span>
         </button>
+      </div>
+      <div className="demo-legend">
+        <span>
+          <i className="demo-swatch demo-swatch-tower" />
+          {tr('башня очистки')}
+        </span>
+        <span>
+          <i className="demo-swatch demo-swatch-purge" />
+          {tr('линия прочистки')}
+        </span>
+        <span>
+          <i className="demo-swatch demo-swatch-keepout" />
+          {tr('зона исключения')}
+        </span>
       </div>
     </figure>
   );

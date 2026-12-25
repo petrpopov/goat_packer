@@ -1,12 +1,14 @@
 import { locale, tr } from '@/i18n';
-import { lazy, Suspense, useMemo } from 'react';
-import type { ReactNode } from 'react';
+import { lazy, Suspense, useMemo, useRef, useState } from 'react';
+import type { DragEvent, ReactNode } from 'react';
 import type { PrinterProfile } from '@/api/types';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import Icon from '@/components/Icon';
 import { sceneLayout } from '@/scene/layout';
 import type { ModelMesh } from '@/scene/model3d';
+import { pushToast } from '@/store/useToastStore';
 import { sceneClip } from '@/utils/progress';
+import SampleProject from './SampleProject';
 import type { PackJob } from './usePackJob';
 
 // three.js тяжёлый: сцена грузится отдельным чанком, только когда известен профиль.
@@ -28,6 +30,8 @@ interface PackSceneProps {
   failedText: string | null;
   /** Панель поверх сцены («Инфо»). */
   overlay?: ReactNode;
+  /** Выбор файла перетаскиванием или кликом по пустой сцене. */
+  onFileChange?: (file: File | null) => void;
 }
 
 /** Стол принтера с моделью и раскладкой задачи, подписи и оверлеи поверх него. */
@@ -39,7 +43,30 @@ export default function PackScene({
   busyText,
   failedText,
   overlay,
+  onFileChange,
 }: PackSceneProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [dragOver, setDragOver] = useState(false);
+
+  const acceptDrop = (candidate: File | undefined) => {
+    if (!candidate || !onFileChange) return;
+    const lower = candidate.name.toLowerCase();
+    if (!lower.endsWith('.3mf') && !lower.endsWith('.stl')) {
+      pushToast(tr('Выберите .3mf или .stl'), 'error');
+      return;
+    }
+    if (candidate.size === 0) {
+      pushToast(tr('Файл пуст'), 'error');
+      return;
+    }
+    onFileChange(candidate);
+  };
+
+  const handleDrop = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    setDragOver(false);
+    acceptDrop(event.dataTransfer.files?.[0]);
+  };
   const { job, running } = pack;
   // Ссылка на layout стабильна между опросами (structural sharing react-query) — сцена не перестраивается зря.
   const jobLayout = job?.layout;
@@ -88,7 +115,40 @@ export default function PackScene({
           </Suspense>
         </ErrorBoundary>
       ) : (
-        <div className="scene scene-empty">{busyText ? null : tr('Здесь появится стол выбранного принтера и модель')}</div>
+        <div
+          className={`scene scene-empty${dragOver ? ' is-drag' : ''}`}
+          onDragOver={(e) => {
+            if (!onFileChange) return;
+            e.preventDefault();
+            setDragOver(true);
+          }}
+          onDragLeave={() => setDragOver(false)}
+          onDrop={handleDrop}
+        >
+          {busyText ? null : (
+            <div className="scene-empty-inner">
+              <p>{tr('Перетащите STL или 3MF сюда, выберите принтер и нажмите «Упаковать».')}</p>
+              {onFileChange && (
+                <div className="scene-empty-actions">
+                  <button type="button" className="btn btn-primary" onClick={() => inputRef.current?.click()}>
+                    {tr('Выбрать файл')}
+                  </button>
+                  <SampleProject onSelect={onFileChange} />
+                  <input
+                    ref={inputRef}
+                    type="file"
+                    accept=".3mf,.stl"
+                    className="file-drop-input"
+                    onChange={(e) => {
+                      acceptDrop(e.target.files?.[0]);
+                      e.target.value = '';
+                    }}
+                  />
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       )}
       {busyText || failedText ? (
         <div className="scene-busy" aria-live="polite">

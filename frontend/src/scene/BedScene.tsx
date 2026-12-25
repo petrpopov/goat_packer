@@ -9,7 +9,7 @@ import { useUiStore } from '@/store/useUiStore';
 import { bedSpec, type BedSpec, type Rect } from './bed';
 import { bedGroup as buildBedGroup, towerMesh as buildTowerMesh } from './bedMeshes';
 import { footprintTexture, type FootprintSource } from './footprintTexture';
-import type { Placement } from './layout';
+import { footprintPlacement, type Placement } from './layout';
 import type { ModelMesh } from './model3d';
 import { projectTriangles } from './projection';
 import { cssColor, degToRad, disposeTree, HIDDEN_Z, paintTokens, placementMatrix } from './three';
@@ -265,12 +265,8 @@ export default function BedScene(props: BedSceneProps) {
       const m = new THREE.Matrix4();
       spots.forEach((p, i) => {
         // Контур — сразу на месте: копии падают на свои подложки.
-        const angle = degToRad(p.angleDeg);
-        const offset = new THREE.Vector3(fp.center[0], fp.center[1], 0).applyAxisAngle(
-          new THREE.Vector3(0, 0, 1),
-          angle
-        );
-        placementMatrix(m, p.x + offset.x, p.y + offset.y, FOOTPRINT_Z, angle);
+        const fpPos = footprintPlacement(fp.center, p);
+        placementMatrix(m, fpPos.x, fpPos.y, FOOTPRINT_Z, fpPos.angleRad);
         footprints!.setMatrixAt(i, m);
       });
       placeCopies(drop ? 0 : 1);
@@ -383,16 +379,19 @@ export default function BedScene(props: BedSceneProps) {
       if (labelsRef.current && bed) {
         const w = host.clientWidth,
           h = host.clientHeight;
+        const hideMargin = Boolean(p.placements?.length);
         labelsRef.current.replaceChildren(
-          ...bed.labels.map((l) => {
-            v.set(l.x, l.y, 0).project(camera);
-            const el = document.createElement('span');
-            el.className = 'scene-dim';
-            el.style.left = `${((v.x + 1) / 2) * w}px`;
-            el.style.top = `${((1 - v.y) / 2) * h}px`;
-            el.textContent = l.text;
-            return el;
-          })
+          ...bed.labels
+            .filter((l) => !hideMargin || l.kind !== 'margin')
+            .map((l) => {
+              v.set(l.x, l.y, 0).project(camera);
+              const el = document.createElement('span');
+              el.className = 'scene-dim';
+              el.style.left = `${((v.x + 1) / 2) * w}px`;
+              el.style.top = `${((1 - v.y) / 2) * h}px`;
+              el.textContent = l.text;
+              return el;
+            })
         );
       }
       if (dropping) invalidate();

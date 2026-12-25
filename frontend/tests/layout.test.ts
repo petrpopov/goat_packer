@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { PackLayout } from '../src/api/types';
-import { sceneLayout } from '../src/scene/layout';
+import { footprintPlacement, sceneLayout } from '../src/scene/layout';
 
 const layout: PackLayout = {
   source: 'repack', objects: 2, bed: [0, 0, 256, 256], keepouts: [[0, 0, 22, 32]], tower: [214, 214, 246, 246],
@@ -38,4 +38,20 @@ test('a saved class contour is unturned once, independently of copy order; new c
   expect(legacy.placements.map(p => p.angleDeg)).toEqual([215, 35]);
   const current: PackLayout = { ...layout, placements, footprint_frame: 'object' };
   expect(sceneLayout(current, 35).footprintLoops).toEqual(layout.footprint);
+});
+
+test('footprintPlacement rotates center offset around Z and preserves Y-up orientation', () => {
+  const p0 = footprintPlacement([4, -2], { x: 100, y: 50, angleDeg: 0 });
+  expect(p0.x).toBeCloseTo(104);
+  expect(p0.y).toBeCloseTo(48);
+  expect(p0.angleRad).toBeCloseTo(0);
+
+  const p90 = footprintPlacement([4, -2], { x: 100, y: 50, angleDeg: 90 });
+  expect(p90.x).toBeCloseTo(102);
+  expect(p90.y).toBeCloseTo(54);
+  expect(p90.angleRad).toBeCloseTo(Math.PI / 2);
+
+  const p180 = footprintPlacement([4, -2], { x: 100, y: 50, angleDeg: 180 });
+  expect(p180.x).toBeCloseTo(96);
+  expect(p180.y).toBeCloseTo(52);
 });

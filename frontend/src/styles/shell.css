@@ -113,6 +113,7 @@
   .app:not(.rail) .nav-item::after { display: block; }
 }
 @media (max-width: 760px) {
+  .sidebar-toggle { display: none; }
   .app-body, .app.rail .app-body { grid-template-columns: minmax(0, 1fr); }
   .sidebar { position: static; height: auto; flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--border); }
   .nav-label, .app.rail .nav-label { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
