@@ -2,12 +2,14 @@
 .work { display: grid; grid-template-columns: 320px minmax(0, 1fr); min-height: calc(100dvh - var(--topbar-h)); }
 .work.with-side { grid-template-columns: 320px minmax(0, 1fr) 340px; }
 .form-col { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: var(--space-lg); align-content: start; padding: var(--space-xl) var(--space-xl) 28px; border-right: 1px solid var(--border); }
+.form-col .btn { white-space: normal; text-align: center; height: auto; min-height: 36px; padding-block: 6px; max-width: 100%; overflow-wrap: anywhere; }
+.form-col .field-hint { overflow-wrap: anywhere; }
 .form-group { display: grid; gap: var(--space-md); padding-top: 14px; border-top: 1px solid var(--border); }
 .row2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-sm); }
 .check-text { display: grid; gap: 2px; }
 /* Профиль только для чтения (определяется по файлу): <output> внутри label поля — подпись связана
    с ним без id; в облике поля, текст по центру высоты. */
-output.input { display: flex; align-items: center; color: var(--muted); }
+output.input { display: flex; align-items: center; color: var(--muted); height: auto; min-height: 36px; padding-block: 6px; white-space: normal; line-height: 1.35; }
 .nested { display: grid; gap: var(--space-md); margin: 2px 0 0 var(--space-2xl); }
 .main-col { display: grid; gap: var(--space-lg); align-content: start; min-width: 0; padding: var(--space-xl) var(--space-2xl) 28px; }
 .side-col { display: grid; gap: var(--space-lg); align-content: start; padding: var(--space-xl); border-left: 1px solid var(--border); }

@@ -13,10 +13,10 @@ function profileIdFromPath(path: string): string {
   return path.replace(/^.*\//, '').replace(/\.json$/, '');
 }
 
-function Printer({ item }: { item: PrinterDirectoryEntry }) {
+function Printer({ item, defaultOpen = false }: { item: PrinterDirectoryEntry; defaultOpen?: boolean }) {
   const profileId = profileIdFromPath(item.path);
   return (
-    <details className="printer-row">
+    <details className="printer-row" open={defaultOpen}>
       <summary>
         <span>
           {item.name}
@@ -76,12 +76,25 @@ function Printer({ item }: { item: PrinterDirectoryEntry }) {
   );
 }
 
-export default function PrintersPage({ initialBrandSlug }: { initialBrandSlug?: string } = {}) {
+export default function PrintersPage({
+  initialBrandSlug,
+  modelId,
+}: { initialBrandSlug?: string; modelId?: string } = {}) {
+  const activeModelId =
+    modelId ??
+    (typeof location !== 'undefined' && location.pathname.startsWith('/printers/model/')
+      ? decodeURIComponent(location.pathname.slice('/printers/model/'.length).replace(/\/+$/, ''))
+      : '');
+  const matchedModel = activeModelId
+    ? (__PRINTER_ROWS__.find((p) => profileIdFromPath(p.path) === activeModelId) ?? null)
+    : null;
   const [query, setQuery] = useState('');
   const [brand, setBrand] = useState(() => {
     const slugFromPath =
       initialBrandSlug ??
-      (typeof location !== 'undefined' && location.pathname.startsWith('/printers/')
+      (typeof location !== 'undefined' &&
+      location.pathname.startsWith('/printers/') &&
+      !location.pathname.startsWith('/printers/model/')
         ? location.pathname.slice('/printers/'.length).replace(/\/+$/, '')
         : '');
     if (slugFromPath) {
@@ -96,9 +109,11 @@ export default function PrintersPage({ initialBrandSlug }: { initialBrandSlug?: 
     history.replaceState(history.state, '', next ? '/printers/' + brandSlug(next) : '/printers');
   };
   const keywords = query.toLowerCase().split(/\s+/).map(normalize).filter(Boolean);
-  const items = __PRINTER_ROWS__.filter(
-    (p) => (!brand || p.vendor === brand) && keywords.every((word) => normalize(p.vendor + ' ' + p.name).includes(word))
-  );
+  const items = matchedModel
+    ? [matchedModel]
+    : __PRINTER_ROWS__.filter(
+        (p) => (!brand || p.vendor === brand) && keywords.every((word) => normalize(p.vendor + ' ' + p.name).includes(word))
+      );
   return (
     <section className="directory">
       <PortalLink className="quiet-link" href="/#printers">
@@ -144,7 +159,11 @@ export default function PrintersPage({ initialBrandSlug }: { initialBrandSlug?: 
       </div>
       <div className="directory-count">
         <span role="status">{tr('Профили: {0} из {1}', items.length, __PRINTER_ROWS__.length)}</span>
-        {(brand || query) && (
+        {matchedModel ? (
+          <PortalLink className="link" href="/printers">
+            {tr('Все профили')}
+          </PortalLink>
+        ) : (brand || query) && (
           <button
             className="link"
             onClick={() => {
@@ -168,7 +187,7 @@ export default function PrintersPage({ initialBrandSlug }: { initialBrandSlug?: 
           <h2>{vendor}</h2>
           <div>
             {items.map((item) => (
-              <Printer item={item} key={item.path} />
+              <Printer item={item} key={item.path} defaultOpen={Boolean(matchedModel)} />
             ))}
           </div>
         </section>
