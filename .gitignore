@@ -30,7 +30,7 @@ frontend/*.log
 
 .ci-goat-server
 
-/Screenshot*.png
+Screenshot*.png
 /Snapmaker-Innovation-Fund/
 
 /frontend/public/free/

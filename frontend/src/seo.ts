@@ -8,7 +8,7 @@ export const publicPages = {
     ],
     ru: [
       'Goat Packer — упаковка стола и расписание печати',
-      'Заполните стол копиями одной модели и составьте расписание печати. Откройте STL или 3MF прямо в браузере.',
+      'Заполните стол копиями одной модели и составьте расписание печати. Откройте STL или 3MF прямо в браузере — без регистрации и отправки моделей на сервер.',
     ],
   },
   '/printers': {
@@ -44,7 +44,15 @@ export const publicPages = {
 } as const;
 
 export function pageMeta(path: string, language: Locale) {
-  return Object.hasOwn(publicPages, path) ? publicPages[path as keyof typeof publicPages][language] : null;
+  const basePath =
+    path === '/ru' || path === '/ru/'
+      ? '/'
+      : path.startsWith('/ru/')
+        ? path.slice(3)
+        : path.startsWith('/printers/')
+          ? '/printers'
+          : path;
+  return Object.hasOwn(publicPages, basePath) ? publicPages[basePath as keyof typeof publicPages][language] : null;
 }
 
 export function updateHead(path: string, language: Locale) {
@@ -66,9 +74,16 @@ export function updateHead(path: string, language: Locale) {
     title: document.title,
     description: meta?.[1] ?? '',
     locale: language === 'ru' ? 'ru_RU' : 'en_US',
+    'locale:alternate': language === 'ru' ? 'en_US' : 'ru_RU',
     url: meta ? location.origin + path : '',
   })) {
     document.querySelector('meta[property="og:' + key + '"]')?.setAttribute('content', value);
   }
-  if (path !== '/') document.querySelector('#product-schema')?.remove();
+  for (const [key, value] of Object.entries({
+    title: document.title,
+    description: meta?.[1] ?? '',
+  })) {
+    document.querySelector('meta[name="twitter:' + key + '"]')?.setAttribute('content', value);
+  }
+  if (path !== '/' && path !== '/ru' && path !== '/ru/') document.querySelector('#product-schema')?.remove();
 }

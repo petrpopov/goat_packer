@@ -40,9 +40,20 @@ cp "${CARGO_TARGET_DIR:-target}/wasm32-wasip1/release/colored_3mf_packer.wasm" f
 mkdir -p "$ctx/site/wasm" "$ctx/site/free"
 cp deploy/free/{Dockerfile,nginx.conf,traffic.conf} "$ctx/"
 cp docs/images/goat-packer.png "$ctx/site/goat-packer.png"
-cp -R frontend/dist/{assets,showcase,index.html,pack.html,schedule.html,printers.html,private.html,robots.txt,sitemap.xml,favicon.svg,icons.svg,LICENSE.txt,THIRD-PARTY.txt} "$ctx/site/"
+cp -R frontend/dist/{assets,showcase,ru,printers,index.html,pack.html,schedule.html,printers.html,private.html,404.html,robots.txt,sitemap.xml,favicon.svg,icons.svg,LICENSE.txt,THIRD-PARTY.txt} "$ctx/site/"
+for asset in og-image.png apple-touch-icon.png favicon-192.png; do
+  if [[ -f "frontend/dist/$asset" ]]; then
+    cp "frontend/dist/$asset" "$ctx/site/$asset"
+  fi
+done
 cp frontend/dist/free/{catalog.json,goat-tag.3mf,single.wasm,schedule.wasm} "$ctx/site/free/"
+for sample in goat-demo-supports.3mf schedule-sample.3mf; do
+  if [[ -f "frontend/dist/free/$sample" ]]; then
+    cp "frontend/dist/free/$sample" "$ctx/site/free/$sample"
+  fi
+done
 cp frontend/dist/wasm/packer.wasm "$ctx/site/wasm/"
+find "$ctx/site" -type f \( -name '*.wasm' -o -name 'catalog.json' -o -name '*.js' -o -name '*.css' -o -name '*.svg' \) -exec gzip -9 -k {} +
 chmod -R a+rX "$ctx/site"
 docker build --platform linux/amd64 --label "org.opencontainers.image.revision=$rev" -t "$image" "$ctx"
 if [[ ${BUILD_ONLY:-0} == 1 ]]; then echo "$image"; exit 0; fi

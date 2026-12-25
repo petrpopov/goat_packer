@@ -1,7 +1,7 @@
 import { updateHead } from './seo';
 import Analytics, { configured } from '@/privacy/Analytics';
 import { useStore } from 'zustand';
-import { language, tr } from '@/i18n';
+import { language, setLanguage, tr } from '@/i18n';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { serverApi, serverMode } from '@/api/http';
 import ToastHost from '@/components/ToastHost';
@@ -123,6 +123,11 @@ export default function App() {
   // Re-render the active workspace without remounting forms or interrupting local jobs.
   const current = useStore(language);
   const route = useUiStore((s) => s.route);
+  useEffect(() => {
+    if (location.pathname === '/ru' || location.pathname.startsWith('/ru/')) {
+      setLanguage('ru');
+    }
+  }, [route]);
   useEffect(() => {
     updateHead(location.pathname, current);
   }, [current, route]);

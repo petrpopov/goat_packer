@@ -1,17 +1,36 @@
 /** URL кабинета сохраняют старые ссылки на задачи, в том числе с ключом в #access. */
 export type LoginStep = 'signin' | 'register' | 'code';
 export type Route =
-  | { name: 'home' | 'printers' | 'privacy' | 'analytics-consent' | 'notfound' | 'cabinet' | 'calibration' | 'jobs' | 'admin' }
+  | { name: 'home' | 'privacy' | 'analytics-consent' | 'notfound' | 'cabinet' | 'calibration' | 'jobs' | 'admin' }
+  | { name: 'printers'; brand?: string; modelId?: string }
   | { name: 'schedule'; jobId?: string }
   | { name: 'pack'; jobId?: string }
   | { name: 'job'; id: string }
   | { name: 'login'; step: LoginStep };
 
 const JOB_ID = /^[a-z0-9-]+$/;
+const SLUG = /^[a-z0-9_-]+$/;
 export function parseRoute(pathname: string): Route {
-  const [head, tail, extra] = pathname.split('/').filter(Boolean);
+  const normalized =
+    pathname === '/ru' || pathname === '/ru/'
+      ? '/'
+      : /^\/ru\/(pack|schedule|printers)(\/|$)/.test(pathname)
+        ? pathname.slice(3)
+        : pathname;
+  const segments = normalized.split('/').filter(Boolean);
+  const [head, tail, extra] = segments;
+  if (head === 'printers') {
+    if (!tail) return { name: 'printers' };
+    if (tail === 'model' && extra && SLUG.test(extra) && segments.length === 3) {
+      return { name: 'printers', modelId: extra };
+    }
+    if (!extra && JOB_ID.test(tail) && tail !== 'model') {
+      return { name: 'printers', brand: tail };
+    }
+    return { name: 'notfound' };
+  }
   if (extra) return { name: 'notfound' };
-  if (!tail && (head === 'printers' || head === 'privacy' || head === 'analytics-consent')) return { name: head };
+  if (!tail && (head === 'privacy' || head === 'analytics-consent')) return { name: head };
   if (!head) return { name: 'home' };
   if (head === 'login') {
     // Старые адреса восстановления ведут к действующему способу — коду администратора.
@@ -38,6 +57,8 @@ export function routePath(route: Route): string {
       return route.jobId ? '/schedule/' + route.jobId : '/schedule';
     case 'pack':
       return route.jobId ? `/pack/${route.jobId}` : '/pack';
+    case 'printers':
+      return route.modelId ? `/printers/model/${route.modelId}` : route.brand ? `/printers/${route.brand}` : '/printers';
     case 'login':
       return route.step === 'signin' ? '/login' : `/login/${route.step}`;
     default:
