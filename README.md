@@ -9,17 +9,25 @@ Contour-aware 2D nesting for batch FDM printing. One part in, an editable 3MF pl
 
 <p>English · <a href="README.ru.md">Русский</a></p>
 
-<p><a href="https://goatpacker.top/pack"><strong>Try it free</strong></a> &nbsp; · &nbsp; <a href="https://youtu.be/j8WiTKbJ338"><strong>64-second demo</strong></a> &nbsp; · &nbsp; <a href="https://goatpacker.top/printers"><strong>Printer directory</strong></a></p>
+<p><a href="https://goatpacker.top/pack"><strong>Try it free</strong></a> &nbsp; · &nbsp; <a href="https://youtu.be/j8WiTKbJ338"><strong>Watch demo</strong></a> &nbsp; · &nbsp; <a href="https://goatpacker.top/printers"><strong>Printer directory</strong></a></p>
 
 </div>
 
 **Auto Arrange** is the automatic placement tool built into 3D printing slicers. It often leaves gaps between irregular parts. Goat Packer rotates copies to fit a protrusion on one part into a recess on another.
 
-I built it to print batches of keychains and Christmas ornaments. On my Snapmaker U1, I could fit **44 goats** by hand. Goat Packer fit **52** on the same plate.
+I built it to print batches of keychains and Christmas ornaments. On my Snapmaker U1, manual placement fit **44 goats**; Goat Packer fit **52** on the same plate (**+18%**).
+
+*Measured on real test models (e.g., 44 → 52, +18% on Snapmaker U1); actual gain depends on part shape, supports, and clearances and is not guaranteed for every model.*
 
 - Checks contours at different heights, supports, clearances and the prime tower.
 - Preserves colors, modifiers and filament assignments in the 3MF project.
 - Estimates print time and material use. Plans daytime and overnight batches.
+
+## Visual proof
+
+| Angle-aware nesting | Packed plate (44 → 52, +18%) | Real printed part |
+| --- | --- | --- |
+| ![Contour-aware angle nesting diagram](docs/images/angles-diagram.png) | ![Goat Packer 44 to 52 plate comparison](docs/images/goat-packer.png) | ![Finished PETG printed goat](docs/images/printed-plate.jpg) |
 
 ## What’s included
 
