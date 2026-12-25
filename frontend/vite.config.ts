@@ -53,8 +53,8 @@ export default defineConfig(({ mode }) => {
     },
     preview: { headers: isolationHeaders },
     server: {
-      // Only the three public catalog entries needed by the landing scene, not the entire repo.
-      fs: { allow: ['.', '../profiles/snapmaker_u1.json', '../profiles/p1s.json', '../profiles/bambu_a2l.json'] },
+      // The comparison scene needs only the public U1 profile outside of frontend/.
+      fs: { allow: ['.', '../profiles/snapmaker_u1.json'] },
       headers: isolationHeaders,
       port: 3007,
       proxy: {

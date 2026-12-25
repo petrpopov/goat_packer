@@ -1,78 +1,49 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { useStore } from 'zustand';
-import { language } from '@/i18n';
-import { pushToast } from '@/store/useToastStore';
+import FileDrop from '@/components/FileDrop';
+import { tr } from '@/i18n';
+import PlateDemo from '../portal/PlateDemo';
+import { PortalLink } from '../portal/PortalFrame';
+import { sampleHref } from './packSamples';
 
-export type SampleKey = 'tag' | 'supports';
-
-const SAMPLES: Record<SampleKey, { file: string; path: string }> = {
-  tag: { file: 'goat-tag.3mf', path: '/free/goat-tag.3mf' },
-  supports: { file: 'goat-demo-supports.3mf', path: '/free/goat-demo-supports.3mf' },
-};
-
-function parseSampleKey(raw: string | null | undefined): SampleKey | null {
-  return raw === 'tag' || raw === 'supports' ? raw : null;
+interface SampleProps {
+  printer?: string | null;
 }
 
-/** Public samples, never the owner's production 3MF. */
-export default function SampleProject({
-  onSelect,
-  sample,
-}: {
-  onSelect: (file: File) => void;
-  sample?: SampleKey;
-}) {
-  const loc = useStore(language);
-  const [loading, setLoading] = useState<SampleKey | null>(null);
-  const autoLoaded = useRef(false);
-
-  const load = useCallback(
-    async (key: SampleKey) => {
-      const target = SAMPLES[key];
-      setLoading(key);
-      try {
-        const response = await fetch(target.path);
-        if (!response.ok) throw new Error();
-        onSelect(new File([await response.blob()], target.file, { type: 'model/3mf' }));
-      } catch {
-        pushToast(loc === 'en' ? 'Failed to open sample' : 'Не удалось открыть пример', 'error');
-      } finally {
-        setLoading(null);
-      }
-    },
-    [loc, onSelect]
-  );
-
-  useEffect(() => {
-    if (autoLoaded.current) return;
-    const fromQuery =
-      typeof window !== 'undefined'
-        ? parseSampleKey(new URLSearchParams(window.location.search).get('sample'))
-        : null;
-    const initial = parseSampleKey(sample) ?? fromQuery;
-    if (!initial) return;
-    autoLoaded.current = true;
-    void load(initial);
-  }, [load, sample]);
-
-  const busy = loading !== null;
+export function TagSampleLink({ printer }: SampleProps) {
   return (
-    <div className="sample-projects" style={{ display: 'grid', gap: '8px' }}>
-      <button className="btn btn-block" type="button" onClick={() => void load('tag')} disabled={busy}>
-        {loc === 'en'
-          ? 'Open sample · Flat charm (fast ~4s test)'
-          : 'Открыть пример · Плоский брелок (быстрый тест ~4 с)'}
-      </button>
-      <button className="btn btn-block" type="button" onClick={() => void load('supports')} disabled={busy}>
-        {loc === 'en'
-          ? 'Open sample · 3D figurine with tree supports'
-          : 'Открыть пример · 3D-фигурка с древовидными поддержками'}
-      </button>
-      <p className="field-hint">
-        {loc === 'en'
-          ? 'The 3D sample is a simplified unpainted low-poly demo mesh for Snapmaker U1.'
-          : '3D-пример — упрощённая неокрашенная low-poly демо-модель для Snapmaker U1.'}
-      </p>
+    <PortalLink className="btn sample-action" href={sampleHref('tag', printer)}>
+      {tr('Плоский брелок')}
+      <span>{tr('Упаковать и скачать 3MF')}</span>
+    </PortalLink>
+  );
+}
+
+export default function SampleProject({ printer }: SampleProps) {
+  return (
+    <div className="sample-projects">
+      <h1>{tr('Примеры')}</h1>
+      <PortalLink className="btn sample-action" href={sampleHref('goat', printer)}>
+        {tr('Коза с поддержками')}
+        <span>{tr('Сравнить раскладки')}</span>
+      </PortalLink>
+      <TagSampleLink printer={printer} />
+    </div>
+  );
+}
+
+export function GoatPreview({ printer, onFileChange }: SampleProps & { onFileChange: (file: File) => void }) {
+  return (
+    <div className="work">
+      <aside className="form-col">
+        <FileDrop file={null} onFileChange={(file) => file && onFileChange(file)} allowStl />
+        <TagSampleLink printer={printer} />
+      </aside>
+      <section className="main-col">
+        <header className="sample-heading">
+          <h1>{tr('Коза с поддержками')}</h1>
+          <p>{tr('Готовая раскладка для просмотра. Для экспорта 3MF выберите брелок или свой файл.')}</p>
+        </header>
+        <PlateDemo workspace />
+      </section>
     </div>
   );
 }

@@ -97,10 +97,8 @@
 
 /* Версия и коммит сборки внизу меню: справка для отчёта об ошибке, не навигация. */
 .nav-utilities { margin-top: auto; display: grid; gap: 2px; }
+.topbar .nav-utilities, .nav-compact { display: none; }
 .nav-utilities button { border: 0; background: transparent; padding: 0 var(--space-md); cursor: pointer; font: inherit; font-weight: 500; }
-@media (max-width: 760px) {
-  .nav-utilities { display: flex; margin: 0; }
-}
 .build-tag { padding: 8px var(--space-sm) 2px; font: 11px var(--font-mono); color: var(--dim); white-space: nowrap; }
 .app.rail .build-tag { display: none; }
 
@@ -115,9 +113,18 @@
 @media (max-width: 760px) {
   .sidebar-toggle { display: none; }
   .app-body, .app.rail .app-body { grid-template-columns: minmax(0, 1fr); }
-  .sidebar { position: static; height: auto; flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--border); }
+  .sidebar { position: static; height: auto; flex-direction: row; flex-wrap: wrap; padding: 4px; border-right: 0; border-bottom: 1px solid var(--border); }
+  .sidebar .nav-utilities { display: none; }
+  .topbar .nav-utilities { display: flex; margin: 0; }
+  .topbar .nav-utilities .nav-label { display: none; }
+  .topbar .nav-utilities .nav-item { width: 32px; height: 32px; padding: 0; }
   .nav-label, .app.rail .nav-label { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
-  .nav-item, .app.rail .nav-item { padding: 0 var(--space-md); }
+  .sidebar .nav-item, .app.rail .sidebar .nav-item {
+    flex: 1 0 auto; padding: 0 3px; flex-direction: column; height: 48px; gap: 3px;
+    font-size: 13px; line-height: 1.2;
+  }
+  .sidebar .nav-item:has(.nav-compact) .nav-label { display: none; }
+  .nav-compact { display: block; }
   .nav-item::after, .app:not(.rail) .nav-item::after { display: none; }
   .nav-sep { display: none; }
 }

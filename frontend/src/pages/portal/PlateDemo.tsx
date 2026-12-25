@@ -6,11 +6,30 @@ import { plates, type PlateExample } from './plates';
 const elevation = (33 * Math.PI) / 180;
 const tilt = Math.sin(elevation);
 const height = Math.cos(elevation);
-const face = (angle: number) => '/showcase/' + (((Math.round(angle / 10) % 36) + 36) % 36) + '.webp';
+const initialAngle = 25;
+const [packed, auto] = plates;
+const face = (angle: number, supports: boolean) => {
+  const view = ((Math.round(angle / 10) % 36) + 36) % 36;
+  return `/showcase/${supports ? 'supports/' : ''}${view}.webp`;
+};
+
+// Both sets are centered on the same point. The extra 2 mm on each side fit the support brim.
+function Goat({ angle, supports, id, y = 0 }: { angle: number; supports: boolean; id?: string; y?: number }) {
+  const size = supports ? 64 : 60;
+  return <image id={id} href={face(angle, supports)} x={-size / 2} y={y - size / 2} width={size} height={size} />;
+}
 
 // All dimensions remain in printer coordinates until the last transform. In particular,
 // the printable rectangle is not the perimeter of the removable sheet.
-export function Plate({ angle, example }: { angle: number; example: PlateExample }) {
+export function Plate({
+  angle,
+  example,
+  supports = false,
+}: {
+  angle: number;
+  example: PlateExample;
+  supports?: boolean;
+}) {
   const id = useId();
   const url = (suffix: string) => 'url(#' + id + suffix + ')';
   const { bed, cx, cy, scale, copies, tower, purge, rotations } = example;
@@ -61,7 +80,7 @@ export function Plate({ angle, example }: { angle: number; example: PlateExample
           <use href={'#' + id + 'sheet'} />
         </clipPath>
         {rotations.map((a) => (
-          <image key={a} id={id + a} href={face(angle + a)} x="-30" y={-30 - 22 * height} width="60" height="60" />
+          <Goat key={a} id={id + a} angle={angle + a} y={-22 * height} supports={supports} />
         ))}
       </defs>
       <g transform="translate(0 13)" filter={url('blur')} opacity=".34">
@@ -116,78 +135,126 @@ export function Plate({ angle, example }: { angle: number; example: PlateExample
   );
 }
 
-export default function PlateDemo() {
-  const [index, setIndex] = useState(0);
-  const example = plates[index];
-  const [angle, setAngle] = useState(25);
+export default function PlateDemo({ workspace = false }: { workspace?: boolean }) {
+  const [example, setExample] = useState(packed);
+  const [angle, setAngle] = useState(initialAngle);
+  const [supports, setSupports] = useState(workspace);
+  const [closeUp, setCloseUp] = useState(false);
+  const scene = useRef<SVGSVGElement>(null);
   const drag = useRef<{ x: number; angle: number } | null>(null);
-  const warmed = useRef(false);
+  const warmed = useRef(new Set<boolean>());
   const warm = () => {
-    if (warmed.current) return;
-    warmed.current = true;
+    if (warmed.current.has(supports)) return;
+    warmed.current.add(supports);
     for (let i = 0; i < 36; i++) {
       const img = new Image();
       img.fetchPriority = 'low';
-      img.src = face(i * 10);
+      img.src = face(i * 10, supports);
     }
   };
-  const step = (amount: number) => {
-    warm();
-    setAngle((a) => a + amount);
-  };
-  const label = tr('Раскладка на {0}: {1} шт. Поворот стрелками влево и вправо.', example.name, example.copies.length);
+  const label = closeUp
+    ? tr('Одна фигурка. Поворот стрелками влево и вправо.')
+    : tr('Раскладка на {0}: {1} шт. Поворот стрелками влево и вправо.', example.name, example.copies.length);
   return (
-    <figure className="plate-demo">
+    <figure className={workspace ? 'plate-demo demo-workspace' : 'plate-demo'}>
       <figcaption className="demo-head">
-        <div className="demo-printers" role="group" aria-label={tr('Принтер')}>
-          {plates.map(({ id, name, bed }, i) => (
+        <div className="demo-layouts" role="group" aria-label={tr('Сравнить раскладки')}>
+          {[auto, packed].map((layout) => (
             <button
               type="button"
-              aria-pressed={index === i}
-              key={id}
-              onClick={() => setIndex(i)}
+              key={layout.id}
+              aria-pressed={example === layout}
+              onClick={() => {
+                setExample(layout);
+                setCloseUp(false);
+              }}
             >
-              {name}
-              <small>
-                {bed.area.x1 - bed.area.x0} × {bed.area.y1 - bed.area.y0} {tr('мм')}
-              </small>
+              <strong>{layout.copies.length}</strong>
+              <span>
+                {layout === auto ? 'OrcaSlicer' : 'Goat Packer'}
+                <small>
+                  {layout === auto ? 'Auto Arrange' : tr('На {0} больше', packed.copies.length - auto.copies.length)}
+                </small>
+              </span>
             </button>
           ))}
         </div>
       </figcaption>
-      <svg
-        className="showcase"
-        viewBox="0 0 414 288"
-        role="img"
-        tabIndex={0}
-        aria-label={label}
-        onKeyDown={(e) => {
-          if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      {workspace && (
+        <div className="demo-controls">
+          <label className="check">
+            <input type="checkbox" checked={supports} onChange={(e) => setSupports(e.target.checked)} />
+            {tr('Показывать поддержки')}
+          </label>
+          <button type="button" className="btn" onClick={() => setCloseUp(!closeUp)}>
+            <Icon name={closeUp ? 'plate' : 'cube'} />
+            {closeUp ? tr('Весь стол') : tr('Одна фигурка')}
+          </button>
+        </div>
+      )}
+      <div className="demo-scene">
+        <svg
+          ref={scene}
+          className="showcase"
+          viewBox="0 0 414 288"
+          role="img"
+          tabIndex={0}
+          aria-label={label}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+              e.preventDefault();
+              warm();
+              setAngle((a) => a + (e.key === 'ArrowLeft' ? -10 : 10));
+            } else if (e.key === 'Home') {
+              e.preventDefault();
+              setAngle(initialAngle);
+            }
+          }}
+          onPointerDown={(e) => {
+            if (e.button !== 0 || !e.isPrimary) return;
             e.preventDefault();
-            step(e.key === 'ArrowLeft' ? -10 : 10);
-          }
-        }}
-        onPointerDown={(e) => {
-          if (e.button !== 0 || !e.isPrimary) return;
-          warm();
-          drag.current = { x: e.clientX, angle };
-          e.currentTarget.setPointerCapture(e.pointerId);
-        }}
-        onPointerMove={(e) => {
-          if (drag.current && e.isPrimary) setAngle(drag.current.angle + (e.clientX - drag.current.x) * 0.5);
-        }}
-        onLostPointerCapture={() => {
-          drag.current = null;
-        }}
-      >
-        <Plate key={example.id} angle={angle} example={example} />
-      </svg>
-      <div className="demo-foot">
-        <button type="button" className="demo-turn" onClick={() => step(30)} aria-label={tr('Повернуть стол')}>
-          <Icon name="refresh" />
-          <span>{tr('Повернуть')}</span>
-        </button>
+            warm();
+            drag.current = { x: e.clientX, angle };
+            e.currentTarget.setPointerCapture(e.pointerId);
+          }}
+          onPointerMove={(e) => {
+            if (drag.current && e.isPrimary) setAngle(drag.current.angle + (e.clientX - drag.current.x) * 0.5);
+          }}
+          onLostPointerCapture={() => {
+            drag.current = null;
+          }}
+        >
+          {closeUp ? (
+            <g className="demo-close">
+              <g transform="translate(207 144) scale(4.5)">
+                <Goat angle={angle} supports={supports} />
+              </g>
+            </g>
+          ) : (
+            <Plate key={example.id} angle={angle} example={example} supports={supports} />
+          )}
+        </svg>
+        {(angle - initialAngle) % 360 !== 0 && (
+          <button
+            type="button"
+            className="icon-btn bordered scene-reset"
+            aria-label={tr('Сбросить вид')}
+            data-tip={tr('Сбросить вид')}
+            data-tip-pos="right"
+            onClick={(e) => {
+              setAngle(initialAngle);
+              if (e.detail === 0) scene.current?.focus();
+            }}
+          >
+            <Icon name="focus" />
+          </button>
+        )}
       </div>
+      <div className="demo-foot">
+        <strong>{example.name}</strong>
+        <span>{tr('Перетащите, чтобы повернуть')}</span>
+      </div>
+      {workspace && supports && <p className="demo-note">{tr('Поддержки показаны на примере одной фигурки.')}</p>}
     </figure>
   );
 }

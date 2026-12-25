@@ -17,7 +17,7 @@ interface FileDropProps {
   allowStl?: boolean;
 }
 
-function validateFile(file: File, allowStl: boolean): string | null {
+export function validateFile(file: File, allowStl: boolean): string | null {
   const name = file.name.toLowerCase();
   if (!name.endsWith('.3mf') && !(allowStl && name.endsWith('.stl')))
     return allowStl ? tr('Выберите .3mf или .stl') : tr('Поддерживаются только файлы .3mf');

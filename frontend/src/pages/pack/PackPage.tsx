@@ -3,7 +3,7 @@ import { useJobSubmission } from '@/hooks/useJobSubmission';
 import { tr } from '@/i18n';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { fetchPackerProfile, startPackJob } from '@/api/services';
 import type { PrinterProfile } from '@/api/types';
 import { isLocalJobId, localParamsView, startLocalPack } from '@/compute/localJobs';
@@ -13,7 +13,6 @@ import { useNow } from '@/hooks/useNow';
 import { useProfiles } from '@/hooks/useProfiles';
 import CalibrationPage from '@/pages/CalibrationPage';
 import { trackEvent } from '@/privacy/Analytics';
-import { pushToast } from '@/store/useToastStore';
 import { useUiStore } from '@/store/useUiStore';
 import { isActiveStatus } from '@/utils/jobs';
 import { effectiveSlicer, slicerOptions, type CustomBedInput } from '@/utils/printers';
@@ -23,6 +22,8 @@ import { rememberJobInput } from './jobWorkspace';
 import PackForm from './PackForm';
 import PackInfoPanel from './PackInfoPanel';
 import PackScene from './PackScene';
+import SampleProject, { GoatPreview } from './SampleProject';
+import { packDraftSource, tagSampleOptions } from './packSamples';
 import { DraftStatusStrip, JobStatusStrip } from './PackStatusStrip';
 import { useModelPreview } from './useModelPreview';
 import { ThreadStatus } from './ThreadControls';
@@ -43,7 +44,11 @@ export default function PackPage() {
   const setCalibOpen = useUiStore((state) => state.setCalibOpen);
   const draftNonce = useUiStore((state) => state.draftNonce);
 
-  const [file, setFile] = useState<File | null>(null);
+  const route = useUiStore((state) => state.route);
+  const { printer, sample } = packDraftSource(route, typeof location === 'undefined' ? '' : location.search, standalone);
+  const tag = useQuery(tagSampleOptions(sample));
+  const [draftFile, setFile] = useState<File | null>(null);
+  const file = sample === 'tag' ? (tag.data ?? null) : sample === 'goat' ? null : draftFile;
   const [draftValues, setDraftValues] = useState<PackFormValues>(DEFAULT_PACK_FORM);
   const update = useCallback(
     <K extends keyof PackFormValues>(key: K, value: PackFormValues[K]) =>
@@ -52,35 +57,20 @@ export default function PackPage() {
   );
   const setBed = useCallback((bed: CustomBedInput) => update('bed', bed), [update]);
   /** Выбор в PrinterPicker (id или CUSTOM_PRINTER); переживает смену файла, определение по 3MF его перекрывает. */
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState(printer);
   /** Панель «Инфо» поверх сцены: этапы задачи и проверки, ошибка, файлы. */
   const [infoOpen, setInfoOpen] = useState(false);
 
-  // Поддержка ?printer=<id> и ?sample=tag|supports при переходе с главной или из каталога принтеров.
-  const queryApplied = useRef(false);
   useEffect(() => {
-    if (queryApplied.current || jobId !== null || typeof location === 'undefined') return;
-    queryApplied.current = true;
-    const params = new URLSearchParams(location.search);
-    const printer = params.get('printer');
     if (printer) setPicked(printer);
-    const sample = params.get('sample');
-    if (sample === 'tag' || sample === 'supports') {
-      const filename = sample === 'supports' ? 'goat-supports.3mf' : 'goat-tag.3mf';
-      void (async () => {
-        try {
-          let res = await fetch('/free/' + filename);
-          if (!res.ok && sample === 'supports') res = await fetch('/free/goat-tag.3mf');
-          if (!res.ok) throw new Error();
-          const blob = await res.blob();
-          setFile(new File([blob], filename, { type: 'model/3mf' }));
-          trackEvent('open_sample');
-        } catch {
-          pushToast(tr('Не удалось открыть пример'), 'error');
-        }
-      })();
-    }
-  }, [jobId]);
+  }, [printer]);
+
+  const openedSample = sample === 'tag' && !tag.isSuccess ? null : sample;
+  const trackedSample = useRef<string | null>(null);
+  useEffect(() => {
+    if (openedSample && trackedSample.current !== openedSample) trackEvent('open_sample');
+    trackedSample.current = openedSample;
+  }, [openedSample]);
 
   // «Упаковка» в меню и «Новая упаковка» — чистый черновик: файл и стол прошлой упаковки не переносятся.
   useEffect(() => {
@@ -201,6 +191,7 @@ export default function PackPage() {
       trackEvent(next.name.toLowerCase().endsWith('.stl') ? 'open_stl' : 'open_3mf');
     }
     if (viewing) navigate('/pack');
+    else if (sample) navigate('/pack', { replace: true });
   };
   /** Только «Упаковать заново» переносит вход и параметры открытой задачи в черновик. */
   const repack = () => {
@@ -240,6 +231,8 @@ export default function PackPage() {
           : !viewing && file && selection.detection === 'detecting' && !profile
             ? tr('Определяю принтер…')
             : null;
+
+  if (sample === 'goat') return <GoatPreview printer={printer} onFileChange={handleFileChange} />;
 
   return (
     <div className={`work${calibOpen ? ' with-side' : ''}`}>
@@ -291,6 +284,21 @@ export default function PackPage() {
             onRepack={repack}
             repackDisabled={repackDisabled}
           />
+        ) : sample === 'tag' && !file ? (
+          <div className="sample-projects" role="status">
+            {tag.isError ? (
+              <>
+                <h1>{tr('Не удалось открыть пример')}</h1>
+                <button type="button" className="btn" onClick={() => void tag.refetch()}>
+                  {tr('Повторить')}
+                </button>
+              </>
+            ) : (
+              <h1>{tr('Загрузка…')}</h1>
+            )}
+          </div>
+        ) : standalone && !file ? (
+          <SampleProject printer={printer} />
         ) : (
           <DraftStatusStrip
             file={file}
@@ -323,6 +331,7 @@ export default function PackPage() {
           pack={pack}
           busyText={sceneBusy}
           failedText={sceneFailed}
+          showTagSample={!standalone && !sample && !file}
           onFileChange={viewing || busy ? undefined : handleFileChange}
           overlay={
             infoOpen && jobId !== null && job ? (

@@ -33,56 +33,53 @@ export default function LandingPage({ member }: { member: boolean }) {
           </h1>
           <p className="hero-intro">
             {tr(
-              'Упаковка по реальному контуру для серийной 3D-печати. Поворачивает копии, чтобы выступ входил в выемку. Из 3MF сохраняет покраску, модификаторы и настройки.'
+              'Goat Packer поворачивает копии с учётом их формы, чтобы на столе 3D-принтера поместилось больше деталей.'
             )}
           </p>
           <div className="hero-links">
             <EntryLink member={member} />
-            <PortalLink href="/pack?sample=tag" className="btn">
-              {tr('Открыть пример')}
+            <PortalLink href={standalone ? '/pack?sample=goat' : '/pack?sample=tag'} className="btn">
+              {standalone ? tr('Открыть пример') : tr('Пример с брелоком')}
             </PortalLink>
-            <a
-              href="https://youtu.be/j8WiTKbJ338"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="quiet-link"
-              onClick={() => trackEvent('click_demo_video')}
-            >
-              <Icon name="play" size={20} />
-              {tr('Демо · 1:04')}
-            </a>
           </div>
+          <a
+            href="https://youtu.be/j8WiTKbJ338"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="quiet-link"
+            onClick={() => trackEvent('click_demo_video')}
+          >
+            <Icon name="play" size={20} />
+            {tr('Видео (1:04)')}
+          </a>
         </div>
         <PlateDemo />
       </section>
 
       <section id="impact" className="portal-section impact-section">
         <div className="section-heading">
-          <h2>{tr('На сколько больше помещается на стол')}</h2>
+          <h2>{tr('Тираж из 52 фигурок на Snapmaker U1')}</h2>
         </div>
         <div className="impact-grid">
           <article className="impact-card">
-            <div className="impact-metric mono">+30–75%</div>
-            <h3>{tr('к Auto Arrange в слайсере')}</h3>
-            <p>
-              {tr(
-                'Встроенный Auto Arrange в OrcaSlicer, Bambu Studio и PrusaSlicer оставляет пустоты вокруг фигурных деталей. Goat Packer укладывает копии по реальному 2D-контуру с учётом поддержек.'
-              )}
-            </p>
+            <div className="impact-metric mono">+33</div>
+            <h3>{tr('По сравнению с OrcaSlicer')}</h3>
+            <p>{tr('Auto Arrange разместил на первом столе 19 фигурок, Goat Packer поместил все 52.')}</p>
           </article>
           <article className="impact-card">
-            <div className="impact-metric mono">+10–20%</div>
-            <h3>{tr('к ручной расстановке')}</h3>
-            <p>
-              {tr(
-                'Автоматически перебирает углы поворота и чередует ориентации без 15–30 минут ручной подгонки при каждой смене модели, зазора или принтера.'
-              )}
-            </p>
+            <div className="impact-metric mono">+8</div>
+            <h3>{tr('По сравнению с ручной раскладкой')}</h3>
+            <p>{tr('Вручную автор Goat Packer разместил на том же столе 44 фигурки из 52.')}</p>
+          </article>
+          <article className="impact-card">
+            <div className="impact-metric mono">3 → 1</div>
+            <h3>{tr('Запуски печати')}</h3>
+            <p>{tr('Вместо трёх партий (19 + 19 + 14) весь тираж можно напечатать за один запуск.')}</p>
           </article>
         </div>
         <p className="impact-disclaimer">
           {tr(
-            'Замерено на ряде реальных фигурных моделей (брелоки, фигурки, детали с поддержками); итоговый прирост зависит от формы детали, поддержек и зазоров и не гарантирован для каждой модели.'
+            'В OrcaSlicer использовали стандартные настройки Auto Arrange с поворотом. Зазоры не выравнивали. Результат зависит от формы модели, поддержек и зазоров.'
           )}
         </p>
       </section>
@@ -97,12 +94,12 @@ export default function LandingPage({ member }: { member: boolean }) {
           <article>
             <span className="step-num mono">01</span>
             <h3>{tr('Откройте STL или 3MF')}</h3>
-            <p>{tr('Загрузите свою модель или запустите встроенный пример для Snapmaker U1 прямо в браузере.')}</p>
+            <p>{tr('Goat Packer сохраняет покраску, модификаторы и настройки печати из загруженного 3MF.')}</p>
           </article>
           <article>
             <span className="step-num mono">02</span>
-            <h3>{tr('Задайте зазор и подбор угла')}</h3>
-            <p>{tr('Для 3MF принтер определится сам; покраска, филаменты и модификаторы сохранятся.')}</p>
+            <h3>{tr('Задайте зазор между копиями')}</h3>
+            <p>{tr('Проверьте принтер и запустите упаковку. Goat Packer подберёт углы поворота деталей.')}</p>
           </article>
           <article>
             <span className="step-num mono">03</span>

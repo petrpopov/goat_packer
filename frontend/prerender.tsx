@@ -122,8 +122,8 @@ function renderToolContent(tool: 'pack' | 'schedule', lang: Locale) {
         <section className="portal-section">
           <h1>Упаковка стола 3D-принтера из STL или 3MF</h1>
           <p>
-            Goat Packer автоматически размещает максимальное число копий одной модели на столе 3D-принтера с учётом
-            реального 2D-контура детали, поворота по углам, зазоров, запретных зон и линии прочистки. Все вычисления
+            Goat Packer автоматически ищет плотную раскладку копий одной модели на столе 3D-принтера с учётом
+            формы детали, её ориентации, зазоров, запретных зон и линии прочистки. Все вычисления
             выполняются локально в браузере через WebAssembly: ваши модели и проекты не загружаются на сервер.
           </p>
           <h2>Как упаковать стол за 3 шага</h2>
@@ -135,7 +135,7 @@ function renderToolContent(tool: 'pack' | 'schedule', lang: Locale) {
             </li>
             <li>
               <strong>Настройте зазор и углы поворота.</strong> Укажите минимальное расстояние между деталями, отступ от
-              края стола, учёт поддержек и шаг поворота (например, каждые 5° или 15°) для плотного nesting-размещения.
+              края стола, учёт поддержек и шаг поворота (например, каждые 5° или 15°) для более плотной раскладки.
             </li>
             <li>
               <strong>Скачайте готовый 3MF.</strong> Проверьте итоговую раскладку на 3D-сцене и скачайте редактируемый
@@ -154,17 +154,16 @@ function renderToolContent(tool: 'pack' | 'schedule', lang: Locale) {
             Браузерная версия Goat Packer работает полностью на вашем компьютере без регистрации, очередей и передачи
             файлов в облако. Это подходит как для хобби-печати, так и для коммерческих мини-ферм и продавцов на
             маркетплейсах. Модели, геометрия, настройки профиля и готовые раскладки остаются только на вашем устройстве,
-            а при желании вы можете выбрать количество потоков или запустить встроенный пример без загрузки своих
-            файлов.
+            а при желании вы можете выбрать количество потоков или упаковать встроенный пример с брелоком. Пример с козой показывает готовую раскладку
+            и древовидные поддержки без скачивания модели.
           </p>
           <h2>Частые вопросы по упаковке</h2>
           <dl>
             <dt>Какой прирост даёт автоматический подбор углов?</dt>
             <dd>
-              На тестовых фигурных деталях (например, на Snapmaker U1) плотный поворот по контуру позволяет разместить
-              Поворот по реальному 2D-контуру с учётом поддержек в среднем даёт на 30–75% больше деталей по сравнению с
-              встроенным Auto Arrange и на 10–20% больше, чем при ручной раскладке. Итоговый результат зависит от
-              геометрии детали, поддержек и зазоров.
+              На Snapmaker U1 Goat Packer разместил 52 фигурки на одном столе. В том же проекте Auto Arrange в
+              OrcaSlicer 2.5.1 с разрешённым поворотом и стандартными отступами слайсера распределил их по трём
+              столам: 19, 19 и 14. Результат зависит от формы модели, поддержек и зазора.
             </dd>
             <dt>Учитываются ли древовидные поддержки и башня очистки?</dt>
             <dd>
@@ -257,7 +256,7 @@ function renderToolContent(tool: 'pack' | 'schedule', lang: Locale) {
       <section className="portal-section">
         <h1>STL and 3MF Build Plate Packer</h1>
         <p>
-          Goat Packer arranges the maximum number of copies of a single 3D model on your printer build plate using real
+          Goat Packer looks for a dense arrangement of copies of one 3D model on your printer build plate using real
           2D contour nesting, rotation search, clearances, bed exclusion zones, and purge line keepouts. Everything runs
           locally in your browser via WebAssembly—no sign-up and no model uploads.
         </p>
@@ -289,15 +288,15 @@ function renderToolContent(tool: 'pack' | 'schedule', lang: Locale) {
           All geometry processing and nesting search runs directly on your machine in WebAssembly. Your proprietary
           models and production 3MF files never leave your device, making it safe for print farms, Etsy sellers, and
           hardware teams. There is no account required, no upload queue, and you can adjust CPU thread count or test
-          with built-in sample models before loading your own parts.
+          with the keychain before loading your own parts. The goat is a view-only example with tree supports.
         </p>
         <h2>Frequently Asked Questions</h2>
         <dl>
           <dt>How much more fits compared to slicer auto-arrange?</dt>
           <dd>
-            On real irregular models, contour-aware angle nesting typically fits 30–75% more parts than built-in
-            slicer Auto Arrange and 10–20% more than manual placement. Actual gain depends on part shape, supports, and
-            clearances.
+            Goat Packer fit 52 figurines on a Snapmaker U1 plate. Running OrcaSlicer 2.5.1 Auto Arrange on that
+            project with rotations enabled and default spacing split them across three plates: 19, 19 and 14.
+            Results depend on part shape, supports and clearance.
           </dd>
           <dt>Does it handle tree supports and prime towers?</dt>
           <dd>

@@ -15,18 +15,19 @@ import type { Route } from '@/utils/routes';
 interface NavItem {
   path: string;
   label: string;
+  compact?: string;
   icon: IconName;
   match: Route['name'][];
 }
 
 const WORK_ITEMS: NavItem[] = [
-  { path: '/cabinet', get label() { return tr('Рабочая область'); }, icon: 'workspace', match: ['cabinet'] },
+  { path: '/cabinet', get label() { return tr('Рабочая область'); }, get compact() { return tr('Обзор'); }, icon: 'workspace', match: ['cabinet'] },
   // Открытая задача (/pack/<id>) — пункт «Мои задачи»: «Упаковка» всегда начинает новую.
-  { path: '/pack', get label() { return tr('Упаковка'); }, icon: 'plate', match: ['pack'] },
+  { path: '/pack', get label() { return tr('Упаковка'); }, get compact() { return tr('Раскладка'); }, icon: 'plate', match: ['pack'] },
   { path: '/schedule', get label() { return tr('Расписание'); }, icon: 'timeline', match: ['schedule'] },
 ];
-const JOBS_ITEM: NavItem = { path: '/jobs', get label() { return tr('Мои задачи'); }, icon: 'list', match: ['jobs', 'job'] };
-const ADMIN_ITEM: NavItem = { path: '/admin', get label() { return tr('Администрирование'); }, icon: 'shield', match: ['admin'] };
+const JOBS_ITEM: NavItem = { path: '/jobs', get label() { return tr('Мои задачи'); }, get compact() { return tr('Задачи'); }, icon: 'list', match: ['jobs', 'job'] };
+const ADMIN_ITEM: NavItem = { path: '/admin', get label() { return tr('Администрирование'); }, get compact() { return tr('Админ'); }, icon: 'shield', match: ['admin'] };
 
 export default function Shell({ user, children }: { user?: Session; children: ReactNode }) {
   const route = useUiStore((s) => s.route);
@@ -59,9 +60,26 @@ export default function Shell({ user, children }: { user?: Session; children: Re
       >
         <Icon name={item.icon} />
         <span className="nav-label">{item.label}</span>
+        {item.compact && <span className="nav-compact">{item.compact}</span>}
       </a>
     );
   };
+
+  // Keep the four primary destinations visible on a phone, without horizontal scrolling.
+  const utilities = (
+    <div className="nav-utilities">
+      {configured && (
+        <button type="button" className="nav-item" onClick={openConsent}
+          aria-label={tr('Cookies и аналитика')} data-tip={tr('Cookies и аналитика')} data-tip-pos="right">
+          <Icon name="privacy" /><span className="nav-label">{tr('Cookies')}</span>
+        </button>
+      )}
+      <a className="nav-item" href={source} target="_blank" rel="noopener noreferrer"
+        aria-label="GitHub" data-tip="GitHub" data-tip-pos="right">
+        <Icon name="github" /><span className="nav-label">GitHub</span>
+      </a>
+    </div>
+  );
 
   return (
     <div className={`app${rail ? ' rail' : ''}`}>
@@ -81,6 +99,7 @@ export default function Shell({ user, children }: { user?: Session; children: Re
           Goat Packer
         </a>
         <div className="topbar-spacer" />
+        {utilities}
         <LanguageSwitch />
         <button
           type="button"
@@ -104,14 +123,7 @@ export default function Shell({ user, children }: { user?: Session; children: Re
               {navLink(ADMIN_ITEM)}
             </>
           )}
-          <div className="nav-utilities">
-            {configured && <button type="button" className="nav-item" onClick={openConsent} data-tip={tr('Cookies и аналитика')} data-tip-pos="right">
-              <Icon name="privacy" /><span className="nav-label">{tr('Cookies')}</span>
-            </button>}
-            <a className="nav-item" href={source} target="_blank" rel="noopener noreferrer" data-tip="GitHub" data-tip-pos="right">
-              <Icon name="github" /><span className="nav-label">GitHub</span>
-            </a>
-          </div>
+          {utilities}
           <div
             className="build-tag"
             data-tip-pos="right"

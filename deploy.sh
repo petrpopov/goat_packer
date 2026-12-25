@@ -26,7 +26,7 @@ cp "${CARGO_TARGET_DIR:-target}/wasm32-wasip1/release/colored_3mf_packer.wasm" f
   cd frontend
   bun install --frozen-lockfile
   bun sample.mjs
-  VITE_STANDALONE=true bun test-free.mjs
+  VITE_STANDALONE=true bun test-free.mjs --write-schedule-sample
   VITE_STANDALONE=true bun test-wasm-extra.mjs
   if [[ "$url" == https://goatpacker.top ]]; then
     set -a
@@ -37,21 +37,23 @@ cp "${CARGO_TARGET_DIR:-target}/wasm32-wasip1/release/colored_3mf_packer.wasm" f
   VITE_STANDALONE=true VITE_SERVER_MODE=false GOAT_COMMIT="$rev" bun prerender.tsx "$url"
 )
 # Whitelist public artifacts. Never send the repository, env files or private models.
-mkdir -p "$ctx/site/wasm" "$ctx/site/free"
+unexpected=$(find frontend/dist -iname '*.3mf' ! -path frontend/dist/free/goat-tag.3mf ! -path frontend/dist/free/schedule-sample.3mf -print)
+if [[ -n "$unexpected" ]]; then
+  echo "Unexpected 3MF in static build: $unexpected" >&2
+  exit 1
+fi
+mkdir -p "$ctx/site/wasm" "$ctx/site/free" "$ctx/site/showcase/supports"
 cp deploy/free/{Dockerfile,nginx.conf,traffic.conf} "$ctx/"
 cp docs/images/goat-packer.png "$ctx/site/goat-packer.png"
-cp -R frontend/dist/{assets,showcase,ru,printers,index.html,pack.html,schedule.html,printers.html,private.html,404.html,robots.txt,sitemap.xml,favicon.svg,icons.svg,LICENSE.txt,THIRD-PARTY.txt} "$ctx/site/"
+cp -R frontend/dist/{assets,ru,printers,index.html,pack.html,schedule.html,printers.html,private.html,404.html,robots.txt,sitemap.xml,favicon.svg,icons.svg,LICENSE.txt,THIRD-PARTY.txt} "$ctx/site/"
+cp frontend/dist/showcase/{0..35}.webp "$ctx/site/showcase/"
+cp frontend/dist/showcase/supports/{0..35}.webp "$ctx/site/showcase/supports/"
 for asset in og-image.png apple-touch-icon.png favicon-192.png; do
   if [[ -f "frontend/dist/$asset" ]]; then
     cp "frontend/dist/$asset" "$ctx/site/$asset"
   fi
 done
-cp frontend/dist/free/{catalog.json,goat-tag.3mf,single.wasm,schedule.wasm} "$ctx/site/free/"
-for sample in goat-demo-supports.3mf schedule-sample.3mf; do
-  if [[ -f "frontend/dist/free/$sample" ]]; then
-    cp "frontend/dist/free/$sample" "$ctx/site/free/$sample"
-  fi
-done
+cp frontend/dist/free/{catalog.json,goat-tag.3mf,schedule-sample.3mf,single.wasm,schedule.wasm} "$ctx/site/free/"
 cp frontend/dist/wasm/packer.wasm "$ctx/site/wasm/"
 find "$ctx/site" -type f \( -name '*.wasm' -o -name 'catalog.json' -o -name '*.js' -o -name '*.css' -o -name '*.svg' \) -exec gzip -9 -k {} +
 chmod -R a+rX "$ctx/site"

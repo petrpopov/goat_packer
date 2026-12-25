@@ -25,6 +25,9 @@ check() {
   curl -fsSI "$url/free/schedule.wasm" | grep -qi 'content-type: application/wasm' &&
   curl -fsSI "$url/free/single.wasm" | grep -qi 'content-type: application/wasm' &&
   curl -fsS "$url/free/catalog.json" -o /dev/null &&
+  curl -fsS "$url/showcase/supports/0.webp" -o /dev/null &&
+  [[ $(curl -s -o /dev/null -w '%{http_code}' "$url/free/goat-demo-supports.3mf") == 404 ]] &&
+  curl -fsS "$url/free/schedule-sample.3mf" -o /dev/null &&
   curl -fsS "$url/free/goat-tag.3mf" -o /dev/null
 }
 docker rm -f goat-free-check >/dev/null 2>&1 || true

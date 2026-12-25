@@ -4,7 +4,6 @@ import type { FormEvent, ReactNode } from 'react';
 import type { PrinterProfile, SlicerOption } from '@/api/types';
 import AmsCorrectionFields from '@/components/AmsCorrectionFields';
 import Field from '@/components/Field';
-import SampleProject from './SampleProject';
 import FileDrop from '@/components/FileDrop';
 import NumberInput from '@/components/NumberInput';
 import PrinterPicker, { CUSTOM_PRINTER } from '@/components/PrinterPicker';
@@ -71,7 +70,6 @@ export default function PackForm(props: PackFormProps) {
           )}
         </p>
       )}
-      {standalone && !props.shownFile && <SampleProject onSelect={props.onFileChange} />}
       {standalone && !viewing && props.computePlace.blocker && (
         <div className="error-block" role="status">
           {props.computePlace.blocker}

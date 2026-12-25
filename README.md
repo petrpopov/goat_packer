@@ -13,11 +13,11 @@ Contour-aware 2D nesting for batch FDM printing. One part in, an editable 3MF pl
 
 </div>
 
-**Auto Arrange** is the automatic placement tool built into 3D printing slicers. It often leaves gaps between irregular parts. Goat Packer rotates copies to fit a protrusion on one part into a recess on another.
+**Auto Arrange** is the automatic placement tool built into 3D printing slicers. Goat Packer rotates copies based on their shape to fill gaps between them.
 
-I built it to print batches of keychains and Christmas ornaments. Across real irregular models, contour-aware nesting typically fits **30–75% more parts** than built-in slicer Auto Arrange and **10–20% more** than manual placement—without manual tweaking every time a model or clearance changes.
+I built it to print batches of keychains and Christmas ornaments. On a Snapmaker U1, I fit **44 figurines** by hand and **52 with Goat Packer**. Running OrcaSlicer 2.5.1 Auto Arrange on that same 52-copy project with rotations enabled and the slicer’s default spacing split it across three plates (19, 19 and 14).
 
-*Measured across real irregular models (keychains, figurines, parts with supports); actual gain depends on part shape, supports, and clearances and is not guaranteed for every model.*
+This is one example, not a limit on what the slicer can do. Results vary with part shape, supports and clearance settings. [Compare layouts and inspect supports](https://goatpacker.top/pack?sample=goat) or [pack a keychain and download the 3MF](https://goatpacker.top/pack?sample=tag).
 
 - Checks contours at different heights, supports, clearances and the prime tower.
 - Preserves colors, modifiers and filament assignments in the 3MF project.

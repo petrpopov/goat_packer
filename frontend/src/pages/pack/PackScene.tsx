@@ -3,12 +3,13 @@ import { lazy, Suspense, useMemo, useRef, useState } from 'react';
 import type { DragEvent, ReactNode } from 'react';
 import type { PrinterProfile } from '@/api/types';
 import ErrorBoundary from '@/components/ErrorBoundary';
+import { validateFile } from '@/components/FileDrop';
 import Icon from '@/components/Icon';
 import { sceneLayout } from '@/scene/layout';
 import type { ModelMesh } from '@/scene/model3d';
 import { pushToast } from '@/store/useToastStore';
 import { sceneClip } from '@/utils/progress';
-import SampleProject from './SampleProject';
+import { TagSampleLink } from './SampleProject';
 import type { PackJob } from './usePackJob';
 
 // three.js тяжёлый: сцена грузится отдельным чанком, только когда известен профиль.
@@ -30,6 +31,7 @@ interface PackSceneProps {
   failedText: string | null;
   /** Панель поверх сцены («Инфо»). */
   overlay?: ReactNode;
+  showTagSample?: boolean;
   /** Выбор файла перетаскиванием или кликом по пустой сцене. */
   onFileChange?: (file: File | null) => void;
 }
@@ -43,6 +45,7 @@ export default function PackScene({
   busyText,
   failedText,
   overlay,
+  showTagSample,
   onFileChange,
 }: PackSceneProps) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -50,13 +53,9 @@ export default function PackScene({
 
   const acceptDrop = (candidate: File | undefined) => {
     if (!candidate || !onFileChange) return;
-    const lower = candidate.name.toLowerCase();
-    if (!lower.endsWith('.3mf') && !lower.endsWith('.stl')) {
-      pushToast(tr('Выберите .3mf или .stl'), 'error');
-      return;
-    }
-    if (candidate.size === 0) {
-      pushToast(tr('Файл пуст'), 'error');
+    const problem = validateFile(candidate, true);
+    if (problem) {
+      pushToast(problem, 'error');
       return;
     }
     onFileChange(candidate);
@@ -133,7 +132,7 @@ export default function PackScene({
                   <button type="button" className="btn btn-primary" onClick={() => inputRef.current?.click()}>
                     {tr('Выбрать файл')}
                   </button>
-                  <SampleProject onSelect={onFileChange} />
+                  {showTagSample && <TagSampleLink />}
                   <input
                     ref={inputRef}
                     type="file"
