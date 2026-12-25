@@ -3,19 +3,25 @@ import { tr } from '@/i18n';
 import Icon from '@/components/Icon';
 import { groupPrinters } from '@/utils/printers';
 import { PortalLink } from './PortalFrame';
+import { brandSlug } from './PrinterOverview';
 
 function normalize(s: string) {
   return s.toLowerCase().replace(/[^a-z0-9а-яё]/g, '');
 }
 
+function profileIdFromPath(path: string): string {
+  return path.replace(/^.*\//, '').replace(/\.json$/, '');
+}
+
 function Printer({ item }: { item: PrinterDirectoryEntry }) {
+  const profileId = profileIdFromPath(item.path);
   return (
     <details className="printer-row">
       <summary>
         <span>
           {item.name}
           {item.tested && (
-            <b title={tr('Проверено на принтере')}>
+            <b title={tr('Проверено на реальной печати')}>
               <Icon name="check" size={17} />
             </b>
           )}
@@ -34,12 +40,12 @@ function Printer({ item }: { item: PrinterDirectoryEntry }) {
             </dd>
           </div>
           <div>
-            <dt>{tr('Запретные зоны')}</dt>
-            <dd>{item.exclusions}</dd>
+            <dt>{tr('Зоны исключения')}</dt>
+            <dd>{item.exclusions > 0 ? tr('Учтены ({0})', item.exclusions) : tr('Нет')}</dd>
           </div>
           <div>
-            <dt>{tr('Участки линии прочистки')}</dt>
-            <dd>{item.purge || tr('Нет данных')}</dd>
+            <dt>{tr('Линии прочистки')}</dt>
+            <dd>{item.purge > 0 ? tr('Учтены ({0})', item.purge) : tr('Нет данных')}</dd>
           </div>
         </dl>
         {item.round && (
@@ -47,32 +53,47 @@ function Printer({ item }: { item: PrinterDirectoryEntry }) {
         )}
         <p>
           {item.tested
-            ? tr('Проверено на принтере')
+            ? tr('Проверено на реальной печати')
             : item.preview
               ? tr('Проверили упаковку в браузере. Полную проверку нарезки профиль не прошёл.')
               : tr('Автоматическая проверка на тестовой модели. Без подробных испытаний на принтере.')}
         </p>
-        <a
-          href={'https://github.com/petrpopov/goat_packer/blob/master/profiles/' + item.path}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          {tr('Профиль на GitHub')}
-        </a>
+        <div className="hero-links">
+          <PortalLink className="btn btn-primary" href={`/pack?printer=${encodeURIComponent(profileId)}`}>
+            {tr('Упаковать на этом принтере')}
+            <Icon name="arrow-right" />
+          </PortalLink>
+          <a
+            href={'https://github.com/petrpopov/goat_packer/blob/master/profiles/' + item.path}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {tr('Профиль на GitHub')}
+          </a>
+        </div>
       </div>
     </details>
   );
 }
 
-export default function PrintersPage() {
+export default function PrintersPage({ initialBrandSlug }: { initialBrandSlug?: string } = {}) {
   const [query, setQuery] = useState('');
   const [brand, setBrand] = useState(() => {
+    const slugFromPath =
+      initialBrandSlug ??
+      (typeof location !== 'undefined' && location.pathname.startsWith('/printers/')
+        ? location.pathname.slice('/printers/'.length).replace(/\/+$/, '')
+        : '');
+    if (slugFromPath) {
+      const bySlug = __PRINTER_BRANDS__.find(([name]) => brandSlug(name) === slugFromPath)?.[0];
+      if (bySlug) return bySlug;
+    }
     const initial = new URLSearchParams(typeof location === 'undefined' ? '' : location.search).get('brand');
     return __PRINTER_BRANDS__.find(([name]) => name === initial)?.[0] ?? '';
   });
   const choose = (next: string) => {
     setBrand(next);
-    history.replaceState(history.state, '', next ? '/printers?brand=' + encodeURIComponent(next) : '/printers');
+    history.replaceState(history.state, '', next ? '/printers/' + brandSlug(next) : '/printers');
   };
   const keywords = query.toLowerCase().split(/\s+/).map(normalize).filter(Boolean);
   const items = __PRINTER_ROWS__.filter(
@@ -86,7 +107,7 @@ export default function PrintersPage() {
       <h1>{tr('Профили принтеров')}</h1>
       <p>{tr('Для 3MF пакер определяет принтер по настройкам проекта. Для STL выберите модель принтера сами.')}</p>
       <aside className="tested-printers">
-        <h2>{tr('Подробно проверил на своих принтерах')}</h2>
+        <h2>{tr('Подробно проверены на реальных принтах')}</h2>
         <ul>
           {__PRINTER_ROWS__
             .filter((p) => p.tested)
@@ -100,7 +121,7 @@ export default function PrintersPage() {
         </ul>
         <p>
           {tr(
-            'Остальные модели пакер поддерживает, но я не проверял их так же подробно. Перед печатью проверьте нарезку в слайсере.'
+            'Остальные модели поддерживаются, но не проходили такую же подробную проверку. Перед печатью проверьте нарезку в слайсере.'
           )}
         </p>
       </aside>
@@ -108,7 +129,7 @@ export default function PrintersPage() {
         <input
           type="search"
           aria-label={tr('Поиск по модели')}
-          placeholder={tr('Найти принтер, например X-Plus 5')}
+          placeholder={tr('Найти принтер, например Bambu P1S, Snapmaker U1, Ender 3')}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />

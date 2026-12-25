@@ -36,7 +36,7 @@ export default function AmsCorrectionFields({
             onChange={(event) => onToggle(event.target.checked)}
             disabled={!available || disabled}
           />
-          {tr('Учитывать реальную смену прутка')}
+          {tr('Учитывать реальную смену филамента')}
         </label>
         <span className="field-hint">
           {/* Про окно — только в упаковке (там коррекция работает лишь внутри окна печати). */}
@@ -49,7 +49,7 @@ export default function AmsCorrectionFields({
       </div>
       {on && (
         <Field
-          label={tr('Смена прутка, с')}
+          label={tr('Смена филамента, с')}
           error={invalid}
           hint={invalid ? rangeHint(LIMITS.changeSeconds, tr('с')) : tr('пусто — значение профиля')}
         >

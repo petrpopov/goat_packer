@@ -92,7 +92,10 @@ export default function FileDrop({ file, onFileChange, disabled = false, allowSt
       {file ? (
         <>
           <span className="file-name mono" title={file.name}>{file.name}</span>
-          <span className="file-size">{formatBytes(file.size)} {tr('· нажмите, чтобы выбрать другой файл')}</span>
+          <span className="file-size">
+            {formatBytes(file.size)}
+            {!disabled && ` ${tr('· нажмите, чтобы выбрать другой файл')}`}
+          </span>
         </>
       ) : (
         <>

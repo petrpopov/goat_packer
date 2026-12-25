@@ -19,10 +19,9 @@ const FOOTPRINT_TOKEN = '--accent-2';
 interface Silhouette {
   canvas: HTMLCanvasElement;
   res: number;
+  pad: number;
   minX: number;
   minY: number;
-  maxX: number;
-  maxY: number;
 }
 
 function maskSilhouette(p: ProjectionMask): Silhouette {
@@ -32,7 +31,7 @@ function maskSilhouette(p: ProjectionMask): Silhouette {
   const image = new ImageData(p.width, p.height);
   for (let i = 0; i < p.mask.length; i++) if (p.mask[i]) image.data.set([255, 255, 255, 255], i * 4);
   canvas.getContext('2d')!.putImageData(image, 0, 0);
-  return { canvas, res: p.res, minX: p.minX, minY: p.minY, maxX: p.maxX, maxY: p.maxY };
+  return { canvas, res: p.res, pad: p.pad, minX: p.minX, minY: p.minY };
 }
 
 function loopsSilhouette(polygons: [number, number][][]): Silhouette {
@@ -60,7 +59,7 @@ function loopsSilhouette(polygons: [number, number][][]): Silhouette {
   for (const poly of polygons)
     poly.forEach(([x, y], i) => (i ? context.lineTo(toX(x), toY(y)) : context.moveTo(toX(x), toY(y))));
   context.fill('evenodd');
-  return { canvas, res, minX, minY, maxX, maxY };
+  return { canvas, res, pad: LOOPS_PAD_MM, minX, minY };
 }
 
 /** Силуэт, залитый цветом (source-in). */
@@ -85,10 +84,9 @@ export function footprintTexture(source: FootprintSource): {
   const {
     canvas: silhouette,
     res,
+    pad,
     minX,
     minY,
-    maxX,
-    maxY,
   } = source.kind === 'mask' ? maskSilhouette(source.projection) : loopsSilhouette(source.polygons);
   const { width: w, height: h } = silhouette;
   const out = document.createElement('canvas');
@@ -109,5 +107,9 @@ export function footprintTexture(source: FootprintSource): {
   context.globalAlpha = 1;
   const texture = new THREE.CanvasTexture(out);
   texture.colorSpace = THREE.SRGBColorSpace;
-  return { texture, size: [w / res, h / res], center: [(minX + maxX) / 2, (minY + maxY) / 2] };
+  return {
+    texture,
+    size: [w / res, h / res],
+    center: [minX - pad + w / res / 2, minY - pad + h / res / 2],
+  };
 }

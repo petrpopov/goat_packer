@@ -1,7 +1,7 @@
 import { standalone } from '@/api/http';
 import { useJobSubmission } from '@/hooks/useJobSubmission';
 import { tr } from '@/i18n';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { fetchPackerProfile, startPackJob } from '@/api/services';
@@ -12,6 +12,8 @@ import { useAmsCorrection } from '@/hooks/useAmsCorrection';
 import { useNow } from '@/hooks/useNow';
 import { useProfiles } from '@/hooks/useProfiles';
 import CalibrationPage from '@/pages/CalibrationPage';
+import { trackEvent } from '@/privacy/Analytics';
+import { pushToast } from '@/store/useToastStore';
 import { useUiStore } from '@/store/useUiStore';
 import { isActiveStatus } from '@/utils/jobs';
 import { effectiveSlicer, slicerOptions, type CustomBedInput } from '@/utils/printers';
@@ -53,6 +55,32 @@ export default function PackPage() {
   const [picked, setPicked] = useState<string | null>(null);
   /** Панель «Инфо» поверх сцены: этапы задачи и проверки, ошибка, файлы. */
   const [infoOpen, setInfoOpen] = useState(false);
+
+  // Поддержка ?printer=<id> и ?sample=tag|supports при переходе с главной или из каталога принтеров.
+  const queryApplied = useRef(false);
+  useEffect(() => {
+    if (queryApplied.current || jobId !== null || typeof location === 'undefined') return;
+    queryApplied.current = true;
+    const params = new URLSearchParams(location.search);
+    const printer = params.get('printer');
+    if (printer) setPicked(printer);
+    const sample = params.get('sample');
+    if (sample === 'tag' || sample === 'supports') {
+      const filename = sample === 'supports' ? 'goat-supports.3mf' : 'goat-tag.3mf';
+      void (async () => {
+        try {
+          let res = await fetch('/free/' + filename);
+          if (!res.ok && sample === 'supports') res = await fetch('/free/goat-tag.3mf');
+          if (!res.ok) throw new Error();
+          const blob = await res.blob();
+          setFile(new File([blob], filename, { type: 'model/3mf' }));
+          trackEvent('open_sample');
+        } catch {
+          pushToast(tr('Не удалось открыть пример'), 'error');
+        }
+      })();
+    }
+  }, [jobId]);
 
   // «Упаковка» в меню и «Новая упаковка» — чистый черновик: файл и стол прошлой упаковки не переносятся.
   useEffect(() => {
@@ -169,6 +197,9 @@ export default function PackPage() {
     setFile(next);
     // Размеры своего стола от прошлого файла к новому не относятся: стол проекта нового 3MF заполнит их снова.
     setBed(EMPTY_BED);
+    if (next) {
+      trackEvent(next.name.toLowerCase().endsWith('.stl') ? 'open_stl' : 'open_3mf');
+    }
     if (viewing) navigate('/pack');
   };
   /** Только «Упаковать заново» переносит вход и параметры открытой задачи в черновик. */
@@ -187,6 +218,13 @@ export default function PackPage() {
 
   const busy = pack.active || startMutation.isPending;
   const now = useNow(pack.running);
+  const trackedDone = useRef<string | null>(null);
+  useEffect(() => {
+    if (jobId && job?.status === 'SUCCEEDED' && trackedDone.current !== jobId) {
+      trackedDone.current = jobId;
+      trackEvent('pack_done');
+    }
+  }, [jobId, job?.status]);
   const closeInfo = useCallback(() => setInfoOpen(false), []);
   /** Файл задачи не скачался (истёк срок хранения, нет сети): сцена без модели — сказать прямо. */
   const sceneFailed = viewing && pack.input.isError ? tr('Файл задачи недоступен — стол без модели') : null;
@@ -285,6 +323,7 @@ export default function PackPage() {
           pack={pack}
           busyText={sceneBusy}
           failedText={sceneFailed}
+          onFileChange={viewing || busy ? undefined : handleFileChange}
           overlay={
             infoOpen && jobId !== null && job ? (
               <PackInfoPanel jobId={jobId} job={job} pack={pack} now={now} onClose={closeInfo} />

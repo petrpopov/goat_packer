@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { standalone } from '@/api/http';
 import { tr } from '@/i18n';
 import { useUiStore } from '@/store/useUiStore';
-import { createTracker, key, lifetime, readChoice, version, type Decision } from './consent';
+import { createTracker, key, lifetime, pageFor, readChoice, version, type Decision } from './consent';
 
 const settings = {
   host: import.meta.env?.VITE_GOAT_ANALYTICS_HOST,
@@ -28,6 +28,29 @@ export const openConsent = () => useConsent.setState({ open: true });
 const tracker = configured
   ? createTracker(settings, () => useConsent.getState().decision?.allowed === true && readChoice()?.allowed === true)
   : null;
+
+export type FunnelEvent =
+  | 'open_sample'
+  | 'open_stl'
+  | 'open_3mf'
+  | 'pack_done'
+  | 'download_3mf'
+  | 'send_to_schedule'
+  | 'click_demo_video';
+
+/** Opt-in privacy-preserving funnel event: never sends filenames, URLs, or identifiers. */
+export function trackEvent(name: FunnelEvent) {
+  if (!configured || useConsent.getState().decision?.allowed !== true || readChoice()?.allowed !== true) return;
+  const url = pageFor(useUiStore.getState().route) ?? '/';
+  void fetch(settings.endpoint!, {
+    method: 'POST',
+    credentials: 'omit',
+    referrerPolicy: 'no-referrer',
+    redirect: 'error',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ type: 'event', payload: { website: settings.website, hostname: settings.host, url, name } }),
+  }).catch(() => undefined);
+}
 
 function decide(allowed: boolean) {
   const decision = { version, at: Date.now(), allowed };
@@ -94,16 +117,18 @@ export default function Analytics() {
         <strong>{tr('Cookies и аналитика')}</strong>
         <p>
           {tr(
-            'Браузер хранит ваши настройки и модели. С вашего согласия Umami считает просмотры страниц без cookies. Без аналитики все функции доступны.'
+            'Настройки и модели хранятся в браузере. С вашего согласия считаем анонимные просмотры без cookies.'
           )}
         </p>
-        <a href="/privacy" target="_blank" rel="noopener noreferrer">
-          {tr('Политика обработки данных')}
-        </a>
-        {' · '}
-        <a href="/analytics-consent" target="_blank" rel="noopener noreferrer">
-          {tr('Согласие на аналитику')}
-        </a>
+        <span className="consent-panel-links">
+          <a href="/privacy" target="_blank" rel="noopener noreferrer">
+            {tr('Политика обработки данных')}
+          </a>
+          {' · '}
+          <a href="/analytics-consent" target="_blank" rel="noopener noreferrer">
+            {tr('Согласие на аналитику')}
+          </a>
+        </span>
       </div>
       <div className="choice-actions">
         <button

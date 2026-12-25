@@ -11,6 +11,7 @@ export interface BedLabel {
   x: number;
   y: number;
   text: string;
+  kind?: 'margin';
 }
 export interface BedSpec {
   /** Контур пластины, мм, координаты стола (y — к задней стороне). */
@@ -43,11 +44,12 @@ export function bedSpec(profile: BedGeometry): BedSpec {
       ];
   const exclusions = profile.exclusionRectangles.map(([a, b, c, d]) => ({ x0: a, y0: b, x1: c, y1: d }));
   const minY = Math.min(...plate.map((p) => p[1]));
+  const maxY = Math.max(...plate.map((p) => p[1]));
   const maxX = Math.max(...plate.map((p) => p[0]));
   const labels: BedLabel[] = [
     { x: (x0 + x1) / 2, y: minY - DIM_OFFSET, text: tr('{0} мм', fmt(x1 - x0)) },
     { x: maxX + DIM_OFFSET, y: (y0 + y1) / 2, text: tr('{0} мм', fmt(y1 - y0)) },
-    ...(m > 0 ? [{ x: x0 + m + 22, y: y1 - m / 2, text: tr('отступ {0} мм', fmt(m)) }] : []),
+    ...(m > 0 ? [{ x: (x0 + x1) / 2, y: maxY + 12, text: tr('отступ {0} мм', fmt(m)), kind: 'margin' as const }] : []),
     ...exclusions.map((r) => ({ x: r.x1 + 20, y: (r.y0 + r.y1) / 2, text: `${fmt(r.x1 - r.x0)}×${fmt(r.y1 - r.y0)}` })),
   ];
   return { plate, area, usable, exclusions, labels };

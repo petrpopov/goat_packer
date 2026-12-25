@@ -83,7 +83,7 @@ export default function ComputePlaceField({ state, disabled }: { state: ComputeP
         title={tr('На сервере')}
         estimate={serverText(state)}
         note={tr('Дождитесь загрузки файла и создания задачи. Затем вкладку можно закрыть: расчёт продолжится на сервере.')}
-        disabledReason={standalone ? tr('Free считает в браузере. На своём сервере можно запустить задачу и закрыть вкладку') : null}
+        disabledReason={standalone ? tr('В браузерной версии расчёт идёт на устройстве. На своём сервере задачу можно запустить в фоне') : null}
         disabled={disabled}
       />
       {state.measuring && (

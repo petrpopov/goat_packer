@@ -1,87 +1,119 @@
 import { useId } from 'react';
-import { Plate } from './PlateDemo';
-import { plates } from './plates';
+import { tr } from '@/i18n';
 
-// Small illustrations share the same perspective and lighting as the full plate.
 export default function ToolFigure({ kind }: { kind: 'pack' | 'schedule' }) {
   const id = useId();
-  if (kind === 'pack')
+  if (kind === 'pack') {
     return (
-      <svg className="tool-figure" viewBox="0 0 414 288" aria-hidden="true">
-        <Plate angle={25} example={plates[0]} />
+      <svg className="tool-figure" viewBox="0 0 360 172" aria-hidden="true">
+        <defs>
+          <pattern id={id + 'grid'} width="16" height="16" patternUnits="userSpaceOnUse">
+            <path d="M0 16V0H16" stroke="#a8c9dd" opacity=".25" fill="none" />
+          </pattern>
+        </defs>
+        {/* Left: loose Auto Arrange bounding-box grid */}
+        <g transform="translate(16 14)">
+          <rect width="144" height="144" rx="8" fill="#18232d" stroke="#5b6d7f" />
+          <rect x="8" y="8" width="128" height="128" rx="4" fill={`url(#${id}grid)`} />
+          <text x="12" y="23" fontSize="10" fontFamily="var(--font-mono)" fill="#9fb0bf">
+            Auto Arrange · 44
+          </text>
+          {[0, 1].map((row) =>
+            [0, 1].map((col) => (
+              <g key={`${row}-${col}`} transform={`translate(${18 + col * 58} ${34 + row * 52})`}>
+                <rect width="46" height="42" fill="none" stroke="#879aaa" strokeDasharray="3 3" opacity=".6" />
+                <path
+                  d="M6 4h10q4 0 4 4v22h18q4 0 4 4v4q0 4-4 4H6q-4 0-4-4V8q0-4 4-4Z"
+                  fill="#314150"
+                  stroke="#7f93a6"
+                  strokeWidth="1.4"
+                />
+              </g>
+            ))
+          )}
+        </g>
+        {/* Arrow */}
+        <path d="M168 86h22m-6-6 6 6-6 6" fill="none" stroke="var(--accent-fill)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+        {/* Right: tight rotated contour nesting */}
+        <g transform="translate(198 14)">
+          <rect width="146" height="144" rx="8" fill="#18232d" stroke="var(--accent-fill)" strokeWidth="1.4" />
+          <rect x="8" y="8" width="130" height="128" rx="4" fill={`url(#${id}grid)`} />
+          <text x="12" y="23" fontSize="10" fontFamily="var(--font-mono)" fill="#5cd8c2" fontWeight="600">
+            Goat Packer · 52
+          </text>
+          {[0, 1].map((row) =>
+            [0, 1].map((col) => (
+              <g key={`${row}-${col}`} transform={`translate(${16 + col * 58} ${34 + row * 50})`}>
+                <path
+                  d="M4 4h10q4 0 4 4v22h18q4 0 4 4v4q0 4-4 4H4q-4 0-4-4V8q0-4 4-4Z"
+                  fill="var(--accent-soft)"
+                  stroke="var(--accent-fill)"
+                  strokeWidth="1.5"
+                />
+                <path
+                  d="M4 4h10q4 0 4 4v22h18q4 0 4 4v4q0 4-4 4H4q-4 0-4-4V8q0-4 4-4Z"
+                  fill="var(--accent-2-soft)"
+                  stroke="var(--accent-2)"
+                  strokeWidth="1.5"
+                  transform="translate(52 38) rotate(180)"
+                />
+              </g>
+            ))
+          )}
+        </g>
       </svg>
     );
+  }
   return (
     <svg className="tool-figure" viewBox="0 0 360 172" aria-hidden="true">
-      <defs>
-        <linearGradient id={id + 'body'} x2=".8" y2="1">
-          <stop stopColor="#1c4048" />
-          <stop offset="1" stopColor="#18232d" />
-        </linearGradient>
-        <linearGradient id={id + 'rim'}>
-          <stop stopColor="#6c7d91" />
-          <stop offset=".62" stopColor="#233341" />
-          <stop offset="1" stopColor="#728193" />
-        </linearGradient>
-        <pattern id={id + 'mesh'} width="19" height="19" patternUnits="userSpaceOnUse">
-          <path d="M0 19V0H19" stroke="#a8c9dd" opacity=".32" fill="none" />
-        </pattern>
-      </defs>
-      <g transform="translate(179 95) rotate(-13) skewX(26) scale(1 .72)">
-        <rect
-          x="-112"
-          y="-62"
-          width="224"
-          height="142"
-          rx="10"
-          fill="#060d15"
-          opacity=".28"
-          style={{ filter: 'blur(8px)' }}
-        />
-        <rect x="-117" y="-64" width="234" height="140" rx="8" fill={'url(#' + id + 'rim)'} />
-        <rect x="-112" y="-70" width="228" height="140" rx="8" fill={'url(#' + id + 'body)'} stroke="#788595" />
-        <rect
-          x="-104"
-          y="-62"
-          width="212"
-          height="124"
-          rx="4"
-          fill={'url(#' + id + 'mesh)'}
-          stroke="#90abba"
-          strokeWidth=".7"
-        />
-        <path d="M-94-31H98M-94 1H98M-94 33H98" stroke="#a6cfd1" strokeOpacity=".4" strokeDasharray="3 4" />
-        {[
-          [-90, -50, 89, '#ff9947'],
-          [-21, -18, 111, '#5cd8c2'],
-          [-84, 14, 61, '#75b6ff'],
-          [-10, 14, 75, '#ffc177'],
-        ].map(([x, y, w, color], i) => (
-          <g key={i} transform={'translate(' + x + ' ' + y + ')'}>
-            <rect width={w} y="6" height="21" rx="4" fill="#071318" />
-            <rect width={w} height="21" rx="4" fill={String(color)} />
-            <path d="M7 6H21" stroke="#fff" opacity=".7" strokeLinecap="round" strokeWidth="2" />
-          </g>
-        ))}
+      <rect x="14" y="14" width="332" height="144" rx="10" fill="#18232d" stroke="#5b6d7f" />
+      {/* 24h timeline axis */}
+      <path d="M32 122h296" stroke="#788ea3" strokeWidth="1.5" />
+      {[
+        { x: 40, label: '08:00' },
+        { x: 136, label: '14:00' },
+        { x: 232, label: '22:00' },
+        { x: 316, label: '08:00' },
+      ].map(({ x, label }) => (
+        <g key={x + label}>
+          <path d={`M${x} 116v12`} stroke="#9fb0bf" strokeWidth="1.5" />
+          <text x={x} y="142" textAnchor="middle" fontSize="11" fontFamily="var(--font-mono)" fill="#c7d5e2">
+            {label}
+          </text>
+        </g>
+      ))}
+      {/* Daytime batches */}
+      <g>
+        <rect x="40" y="48" width="88" height="44" rx="5" fill="var(--accent-soft)" stroke="var(--accent-fill)" strokeWidth="1.6" />
+        <text x="50" y="67" fontSize="10.5" fontFamily="var(--font-mono)" fill="#f5f4f1">
+          {tr('День · 1')}
+        </text>
+        <text x="50" y="83" fontSize="10" fontFamily="var(--font-mono)" fill="#ffbd88">
+          32 pcs
+        </text>
       </g>
-      <g transform="translate(257 104) rotate(12)">
-        <circle cy="7" r="44" fill="#121d28" />
-        <circle r="44" fill="#e1e9ed" stroke="#97b1bf" strokeWidth="2" />
-        <circle r="38" fill="#fcf8ed" stroke="#b4c6cf" />
-        {Array.from({ length: 12 }, (_, i) => (
-          <path key={i} d="M0-30V-34" stroke="#4d6470" strokeWidth="2.4" transform={'rotate(' + 30 * i + ')'} />
-        ))}
-        <path
-          d="M-17-10 0 0 13-21"
-          fill="none"
-          stroke="#1c2a35"
-          strokeWidth="5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <path d="M0 0 17 20" stroke="#db5915" strokeWidth="2.5" />
-        <circle r="4" fill="#eb712c" />
+      <g>
+        <rect x="136" y="48" width="88" height="44" rx="5" fill="var(--accent-soft)" stroke="var(--accent-fill)" strokeWidth="1.6" />
+        <text x="146" y="67" fontSize="10.5" fontFamily="var(--font-mono)" fill="#f5f4f1">
+          {tr('День · 2')}
+        </text>
+        <text x="146" y="83" fontSize="10" fontFamily="var(--font-mono)" fill="#ffbd88">
+          32 pcs
+        </text>
       </g>
+      {/* Overnight batch */}
+      <g>
+        <rect x="232" y="48" width="84" height="44" rx="5" fill="var(--accent-2-soft)" stroke="var(--accent-2)" strokeWidth="1.6" />
+        <text x="242" y="67" fontSize="10.5" fontFamily="var(--font-mono)" fill="#f5f4f1">
+          {tr('Ночь')}
+        </text>
+        <text x="242" y="83" fontSize="10" fontFamily="var(--font-mono)" fill="#8bd4ff">
+          52 pcs
+        </text>
+      </g>
+      <text x="32" y="34" fontSize="10.5" fontFamily="var(--font-mono)" fill="#9fb0bf">
+        {tr('Смена столов: 08:00–22:00 · Ночью без остановок')}
+      </text>
     </svg>
   );
 }

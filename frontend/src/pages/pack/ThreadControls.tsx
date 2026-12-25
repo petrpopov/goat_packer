@@ -16,7 +16,7 @@ export function ThreadControls({ state, disabled }: { state: ComputePlaceState; 
       : hardware.shared
         ? tr('Доступно потоков: {0}. Оставьте часть для других программ.', hardware.cpus)
         : tr(
-            'Без общей памяти пакер проверяет до двух углов сразу. С автоподбором — до {0}.',
+            'В этом браузере одновременно проверяется до 2 углов (с автоподбором — до {0}).',
             angleLimit
           );
   return (
@@ -63,9 +63,9 @@ export function ThreadStatus({ job, details = false }: { job: JobStatusResponse;
       {details && (
         <span className="field-hint thread-mode">
           {plan.mode === 'shared'
-            ? tr('WebAssembly с общей памятью')
+            ? tr('Многопоточный расчёт в браузере')
             : plan.mode === 'workers'
-              ? tr('Независимые потоки WebAssembly')
+              ? tr('Параллельный расчёт в браузере')
               : tr('Однопоточный расчёт')}
         </span>
       )}

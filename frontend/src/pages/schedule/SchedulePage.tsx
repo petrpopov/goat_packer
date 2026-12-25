@@ -39,6 +39,8 @@ export default function SchedulePage() {
     if (packHandoff) setSource('pack');
   }, [packHandoff]);
   const [clocks, setClocks] = useState(DEFAULT_CLOCKS);
+  const [nextDay, setNextDay] = useState(true);
+  const [sampleLoading, setSampleLoading] = useState(false);
   const [turnaroundMin, setTurnaroundMin] = useState(DEFAULT_MINUTES);
   const [prepMin, setPrepMin] = useState(DEFAULT_MINUTES);
   const [nativeId, setNativeId] = useState<string | null>(null);
@@ -50,17 +52,51 @@ export default function SchedulePage() {
 
   const selectedProfile = profiles.find((p) => p.id === profileId) ?? null;
   const ams = useAmsCorrection(selectedProfile);
+  const timeInvalid = false;
   let timeFields: [string, string][] = [];
-  let timeInvalid = false;
+  let timeInvalidFlag = false;
   try {
-    // В расписании окна нет — только коррекция смены прутка.
+    // В расписании окна нет — только коррекция смены филамента.
     timeFields = buildTimeFields(
       { windowOn: false, windowHours: '', marginPct: '', amsOn: ams.on, changeSeconds: ams.seconds },
       ams.available
     );
   } catch {
-    timeInvalid = true;
+    timeInvalidFlag = true;
   }
+
+  const loadSample = async () => {
+    setSampleLoading(true);
+    try {
+      const response = await fetch('/free/schedule-sample.3mf');
+      if (!response.ok) throw new Error();
+      setSource('file');
+      setFile(new File([await response.blob()], 'schedule-sample.3mf', { type: 'model/3mf' }));
+    } catch {
+      pushToast(tr('Не удалось открыть пример расписания'), 'error');
+    } finally {
+      setSampleLoading(false);
+    }
+  };
+
+  const horizonDisplay = (() => {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(clocks.horizonEnd.trim());
+    if (!m) return clocks.horizonEnd;
+    const h = Number(m[1]);
+    if (nextDay && h >= 24) return `${String(h - 24).padStart(2, '0')}:${m[2]}`;
+    return clocks.horizonEnd;
+  })();
+
+  const setHorizonFromDisplay = (val: string, isNext: boolean) => {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(val.trim());
+    if (m && isNext) {
+      const h = Number(m[1]);
+      const encoded = h < 24 ? h + 24 : h;
+      setClocks((current) => ({ ...current, horizonEnd: `${String(encoded).padStart(2, '0')}:${m[2]}` }));
+    } else {
+      setClocks((current) => ({ ...current, horizonEnd: val }));
+    }
+  };
 
   const { query: jobQuery, job, active: jobActive } = useJobView(jobId);
   const timesValid = validTimeWindow(clocks.dayStart, clocks.nightStart, clocks.horizonEnd);
@@ -78,6 +114,7 @@ export default function SchedulePage() {
     timesValid &&
     inRange(turnaroundMin, LIMITS.scheduleMinutes, true) &&
     inRange(prepMin, LIMITS.scheduleMinutes, true) &&
+    !timeInvalidFlag &&
     !timeInvalid &&
     !busy;
 
@@ -114,8 +151,8 @@ export default function SchedulePage() {
       </Field>
     );
   };
-  const minutesField = (label: string, value: string, onChange: (value: string) => void) => (
-    <Field label={label}>
+  const minutesField = (label: string, value: string, onChange: (value: string) => void, hint?: string) => (
+    <Field label={label} hint={hint}>
       <NumberInput
         min={LIMITS.scheduleMinutes.min}
         max={LIMITS.scheduleMinutes.max}
@@ -152,7 +189,14 @@ export default function SchedulePage() {
               </button>
             </p>
           ) : (
-            <FileDrop file={file} onFileChange={setFile} disabled={busy} />
+            <>
+              <FileDrop file={file} onFileChange={setFile} disabled={busy} />
+              {!file && (
+                <button type="button" className="btn btn-block" disabled={busy || sampleLoading} onClick={() => void loadSample()}>
+                  {tr('Открыть пример расписания')}
+                </button>
+              )}
+            </>
           )}
 
           {source === 'file' && detection.isError && <div className="error-block">{detection.error.message}</div>}
@@ -166,21 +210,62 @@ export default function SchedulePage() {
           )}
           {/* Колонка формы узкая: поля идут одной колонкой. */}
           <div className="stack">
-            <Field label={tr('Профиль принтера')}>
-              <select className="input" value={profileId} disabled>
-                <option value="">{profilesLoading ? tr('Загрузка…') : tr('— выберите профиль —')}</option>
-                {profiles.map((profile) => (
-                  <option key={profile.id} value={profile.id}>
-                    {profile.name} · {profile.bedWidthMm}×{profile.bedDepthMm} {tr('мм')}
-                  </option>
-                ))}
-              </select>
+            <Field label={tr('Принтер')} hint={tr('Определяется автоматически из открытого 3MF.')}>
+              <output className="input">
+                {selectedProfile
+                  ? `${selectedProfile.name} · ${selectedProfile.bedWidthMm}×${selectedProfile.bedDepthMm} ${tr('мм')}`
+                  : profilesLoading
+                    ? tr('Загрузка…')
+                    : tr('Откройте .3mf или перейдите из упаковщика')}
+              </output>
             </Field>
             {clockField('dayStart', tr('Начало дня'))}
             {clockField('nightStart', tr('Начало ночи'))}
-            {clockField('horizonEnd', tr('Конец расписания'), tr('24:00 — полночь, 32:00 — 8 утра следующего дня'))}
-            {minutesField(tr('Смена партий, мин'), turnaroundMin, setTurnaroundMin)}
-            {minutesField(tr('Подготовка, мин'), prepMin, setPrepMin)}
+            <Field
+              label={tr('Конец расписания')}
+              error={clockSeconds(clocks.horizonEnd) === null}
+              hint={
+                clockSeconds(clocks.horizonEnd) === null
+                  ? tr('Формат ЧЧ:ММ')
+                  : tr('Например, 10:00 (+1 день) соответствует 34:00 от начала суток.')
+              }
+            >
+              <div className="row2">
+                <input
+                  className="input mono"
+                  type="text"
+                  placeholder="10:00"
+                  value={horizonDisplay}
+                  onChange={(event) => setHorizonFromDisplay(event.target.value, nextDay)}
+                  disabled={busy}
+                />
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    checked={nextDay}
+                    disabled={busy}
+                    onChange={(event) => {
+                      const checked = event.target.checked;
+                      setNextDay(checked);
+                      setHorizonFromDisplay(horizonDisplay, checked);
+                    }}
+                  />
+                  <span>{tr('+1 день')}</span>
+                </label>
+              </div>
+            </Field>
+            {minutesField(
+              tr('Смена партий, мин'),
+              turnaroundMin,
+              setTurnaroundMin,
+              tr('Время на снятие готового стола и запуск следующей партии днём.')
+            )}
+            {minutesField(
+              tr('Подготовка, мин'),
+              prepMin,
+              setPrepMin,
+              tr('Разогрев и калибровка принтера перед стартом каждой партии.')
+            )}
             <p className="field-hint">
               {tr('Планировщик оценивает время печати и расход материала без нарезки.')}
             </p>
@@ -215,9 +300,14 @@ export default function SchedulePage() {
                 'Откройте 3MF с одним заполненным столом или нажмите «В расписание» после упаковки. Укажите, когда вы можете менять партии.'
               )}
             </p>
-            <button type="button" className="btn" onClick={() => navigate('/pack')}>
-              {tr('Открыть упаковщик')}
-            </button>
+            <div className="hero-links">
+              <button type="button" className="btn btn-primary" disabled={busy || sampleLoading} onClick={() => void loadSample()}>
+                {tr('Открыть пример расписания')}
+              </button>
+              <button type="button" className="btn" onClick={() => navigate('/pack')}>
+                {tr('Открыть упаковщик')}
+              </button>
+            </div>
           </div>
         )}
         <SubmissionNotice pending={startMutation.pending} />
