@@ -13,7 +13,7 @@ export const english = {
   "Goat Packer оценивает форму древовидных поддержек на разной высоте и оставляет место для их ветвей.": "Goat Packer estimates the shape of tree supports at different heights and leaves room for the branches.",
   "Goat Packer сохраняет покраску, модификаторы и настройки печати из загруженного 3MF.": "Goat Packer keeps the colors, modifiers and print settings from your original 3MF.",
   "Goat Packer сравнивает контуры деталей и подбирает поворот, при котором между копиями остаётся меньше пустого места.": "Goat Packer compares part outlines and finds angles that leave less space between copies.",
-  "Замеры на двух моделях для Snapmaker U1. Это не гарантия прироста. В OrcaSlicer 2.5.1 включили поворот и оставили стандартный зазор. Зазоры не выравнивали. На ваших деталях результат зависит от формы, поддержек и настроек.": "These results are for two test models on a Snapmaker U1, not a guaranteed improvement. OrcaSlicer 2.5.1 used rotations and default spacing. Clearances were not matched. Your results depend on shape, supports and settings.",
+  "Результат зависит от модели и настроек печати.": "Results vary by model and print settings.",
   "Видео (1:04)": "Video (1:04)",
   "По сравнению с Auto Arrange для тех же тиражей брелоков и фигурок.": "The same batches of keychains and figurines needed fewer print runs than with Auto Arrange.",
   "Сравнили с ручной раскладкой той же фигурки с поддержками на том же столе.": "Compared with arranging the same supported figurine by hand on the same plate.",

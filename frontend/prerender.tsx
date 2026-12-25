@@ -161,9 +161,8 @@ function renderToolContent(tool: 'pack' | 'schedule', lang: Locale) {
           <dl>
             <dt>Какой прирост даёт автоматический подбор углов?</dt>
             <dd>
-              В двух тестах на Snapmaker U1 по сравнению с Auto Arrange в OrcaSlicer на первый стол поместилось
-              на 55% больше брелоков и на 174% больше фигурок с поддержками. Зазоры различались. Результат зависит
-              от формы модели, поддержек и настроек.
+              Например, по сравнению с Auto Arrange в OrcaSlicer на первый стол поместилось
+              на 55% больше брелоков и на 174% больше фигурок с поддержками. Результат зависит от модели и настроек печати.
             </dd>
             <dt>Учитываются ли древовидные поддержки и башня очистки?</dt>
             <dd>
@@ -294,8 +293,8 @@ function renderToolContent(tool: 'pack' | 'schedule', lang: Locale) {
         <dl>
           <dt>How much more fits compared to slicer auto-arrange?</dt>
           <dd>
-            In two Snapmaker U1 tests, the first plate held 55% more keychains and 174% more supported figurines
-            than with OrcaSlicer Auto Arrange. Clearances differed. Results depend on part shape, supports and settings.
+            For example, the first plate held 55% more keychains and 174% more supported figurines
+            than with OrcaSlicer Auto Arrange. Results vary by model and print settings.
           </dd>
           <dt>Does it handle tree supports and prime towers?</dt>
           <dd>

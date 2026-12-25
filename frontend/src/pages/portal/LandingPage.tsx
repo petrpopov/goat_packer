@@ -80,11 +80,7 @@ export default function LandingPage({ member }: { member: boolean }) {
             <p>{tr('По сравнению с Auto Arrange для тех же тиражей брелоков и фигурок.')}</p>
           </article>
         </div>
-        <p className="impact-disclaimer">
-          {tr(
-            'Замеры на двух моделях для Snapmaker U1. Это не гарантия прироста. В OrcaSlicer 2.5.1 включили поворот и оставили стандартный зазор. Зазоры не выравнивали. На ваших деталях результат зависит от формы, поддержек и настроек.'
-          )}
-        </p>
+        <p className="impact-disclaimer">{tr('Результат зависит от модели и настроек печати.')}</p>
       </section>
 
       <Benefits />
