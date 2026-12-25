@@ -1,7 +1,7 @@
 import { useId, useRef, useState } from 'react';
 import { tr } from '@/i18n';
 import Icon from '@/components/Icon';
-import { plates, type PlateExample } from './plates';
+import { impact, plates, type PlateExample } from './plates';
 
 const elevation = (33 * Math.PI) / 180;
 const tilt = Math.sin(elevation);
@@ -175,7 +175,7 @@ export default function PlateDemo({ workspace = false }: { workspace?: boolean }
               <span>
                 {layout === auto ? 'OrcaSlicer' : 'Goat Packer'}
                 <small>
-                  {layout === auto ? 'Auto Arrange' : tr('На {0} больше', packed.copies.length - auto.copies.length)}
+                  {layout === auto ? 'Auto Arrange' : tr('На {0}% больше', impact.figurine)}
                 </small>
               </span>
             </button>
@@ -259,12 +259,12 @@ export default function PlateDemo({ workspace = false }: { workspace?: boolean }
         )}
       </div>
       <div className="demo-foot">
-        <strong>{example.name}</strong>
+        <strong>{tr('Для этой модели на {0}', example.name)}</strong>
         <span>{tr('Перетащите, чтобы повернуть')}</span>
       </div>
       {workspace && (
         <p className="demo-note">
-          {tr('У OrcaSlicer показан первый из трёх столов (19 + 19 + 14). Настройки зазора различались.')}
+          {tr('У OrcaSlicer показан первый из трёх столов. Настройки зазора различались.')}
           {supports && <> {tr('Поддержки показаны на примере одной фигурки.')}</>}
         </p>
       )}

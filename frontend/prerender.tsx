@@ -161,9 +161,9 @@ function renderToolContent(tool: 'pack' | 'schedule', lang: Locale) {
           <dl>
             <dt>Какой прирост даёт автоматический подбор углов?</dt>
             <dd>
-              На Snapmaker U1 Goat Packer разместил 52 фигурки на одном столе. В том же проекте Auto Arrange в
-              OrcaSlicer 2.5.1 с разрешённым поворотом и стандартными отступами слайсера распределил их по трём
-              столам: 19, 19 и 14. Результат зависит от формы модели, поддержек и зазора.
+              В двух тестах на Snapmaker U1 по сравнению с Auto Arrange в OrcaSlicer на первый стол поместилось
+              на 55% больше брелоков и на 174% больше фигурок с поддержками. Зазоры различались. Результат зависит
+              от формы модели, поддержек и настроек.
             </dd>
             <dt>Учитываются ли древовидные поддержки и башня очистки?</dt>
             <dd>
@@ -294,9 +294,8 @@ function renderToolContent(tool: 'pack' | 'schedule', lang: Locale) {
         <dl>
           <dt>How much more fits compared to slicer auto-arrange?</dt>
           <dd>
-            Goat Packer fit 52 figurines on a Snapmaker U1 plate. Running OrcaSlicer 2.5.1 Auto Arrange on that
-            project with rotations enabled and default spacing split them across three plates: 19, 19 and 14.
-            Results depend on part shape, supports and clearance.
+            In two Snapmaker U1 tests, the first plate held 55% more keychains and 174% more supported figurines
+            than with OrcaSlicer Auto Arrange. Clearances differed. Results depend on part shape, supports and settings.
           </dd>
           <dt>Does it handle tree supports and prime towers?</dt>
           <dd>

@@ -59,7 +59,7 @@
 .demo-controls .btn { min-height: 44px; min-width: 156px; }
 .demo-scene { position: relative; }
 .demo-goats { filter: brightness(.9) contrast(.9) saturate(.92); }
-.demo-foot { flex-wrap: wrap; gap: 4px 16px; color: var(--dim); font-size: clamp(14px, 1.2vw, 16px); }
+.demo-foot { flex-wrap: wrap; text-align: center; gap: 4px 16px; color: var(--dim); font-size: clamp(14px, 1.2vw, 16px); }
 .demo-foot strong { color: var(--muted); font-weight: 600; }
 .demo-note { margin: 8px 0 0; color: var(--muted); text-align: center; font-size: 14px; }
 .showcase { display: block; width: 100%; aspect-ratio: 414/288; cursor: grab; touch-action: pan-y; user-select: none; }
@@ -192,10 +192,10 @@
 
 .impact-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
 .impact-card { border-top: 1px solid var(--border); padding-top: 20px; }
-.impact-metric { font-size: clamp(36px, 4vw, 60px); font-weight: 600; letter-spacing: -.04em; line-height: 1.1; color: var(--hero-color); margin-bottom: 12px; }
+.impact-metric { font-size: clamp(32px, 3.8vw, 60px); white-space: nowrap; font-weight: 600; letter-spacing: -.04em; line-height: 1.1; color: var(--hero-color); margin-bottom: 12px; }
 .impact-card h3 { margin: 0 0 8px; }
 .impact-card p { margin: 0; color: var(--muted); font-size: var(--reading-size); line-height: 1.5; }
-.impact-disclaimer { margin: 24px 0 0; max-width: 68ch; color: var(--dim); font-size: 15px; line-height: 1.45; }
+.impact-disclaimer { margin: 24px 0 0; max-width: 86ch; color: var(--dim); font-size: 15px; line-height: 1.45; }
 @media (max-width: 760px) {
   .impact-grid { grid-template-columns: minmax(0, 1fr); }
   .impact-card { padding-top: 16px; }

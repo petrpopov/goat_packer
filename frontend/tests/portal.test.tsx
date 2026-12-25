@@ -106,7 +106,8 @@ test('the hero starts packed and links the real U1 comparison to the view-only e
   expect(hero).toContain('Snapmaker U1');
   expect(hero).toMatch(/aria-pressed="false"[^>]*><strong>19<\/strong>/);
   expect(hero).toMatch(/aria-pressed="true"[^>]*><strong>52<\/strong>/);
-  expect(hero).toContain('На 33 больше');
+  expect(hero).toContain('На 174% больше');
+  expect(hero).toContain('Для этой модели на Snapmaker U1');
   expect(hero.match(/class="demo-drop"/g)).toHaveLength(52);
   expect(hero).toContain('width="60" height="60"');
   expect(hero).not.toContain('/showcase/supports/');
@@ -116,11 +117,11 @@ test('the hero starts packed and links the real U1 comparison to the view-only e
   const html = renderToStaticMarkup(<LandingPage member={false} />);
   if (standalone) expect(html).toContain('href="/pack?sample=goat"');
   else expect(html).not.toContain('href="/pack?sample=');
-  expect(html).toContain('+33');
-  expect(html).toContain('+8');
-  expect(html).toContain('44');
-  expect(html).toContain('3 → 1');
-  expect(html).toContain('19 + 19 + 14');
+  const impact = html.split('id="impact"')[1].split('</section>')[0];
+  expect(impact).toContain('+55–174%');
+  expect(impact).toContain('+18%');
+  expect(impact).toContain('−50–67%');
+  expect(impact).not.toMatch(/\b(19|33|44|52|54)\b|→/);
   expect(html).not.toContain('+30–75%');
   expect(html).not.toContain('+10–20%');
   expect(html).toContain('CLI');

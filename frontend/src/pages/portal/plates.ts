@@ -113,3 +113,17 @@ export const plates = [
     [244.09, 6.26, 20.7, 14.4]
   ),
 ] as const;
+
+// U1, OrcaSlicer 2.5.1 Auto Arrange with rotations and default spacing.
+// Compare the first plate for capacity, the entire same-size batch for print runs.
+// The public tag project (schedule-sample.3mf) split into 22 + 12; the figurine into 19 + 19 + 14.
+const gain = (packed: number, baseline: number) => Math.round(100 * (packed - baseline) / baseline);
+const runsSaved = (runs: number) => Math.round(100 * (runs - 1) / runs);
+const figurines = plates[0].copies.length;
+export const impact = {
+  tag: gain(34, 22),
+  figurine: gain(figurines, plates[1].copies.length),
+  manual: gain(figurines, 44),
+  tagRuns: runsSaved(2),
+  figurineRuns: runsSaved(3),
+};

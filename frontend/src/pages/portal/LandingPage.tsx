@@ -6,6 +6,7 @@ import { trackEvent } from '@/privacy/Analytics';
 import PrinterOverview from './PrinterOverview';
 import Benefits from './Benefits';
 import PlateDemo from './PlateDemo';
+import { impact } from './plates';
 import ToolFigure from './ToolFigure';
 import { EntryLink, PortalLink } from './PortalFrame';
 import { news, questions, tools, freeQuestions } from './content';
@@ -60,28 +61,28 @@ export default function LandingPage({ member }: { member: boolean }) {
 
       <section id="impact" className="portal-section impact-section">
         <div className="section-heading">
-          <h2>{tr('Тираж из 52 фигурок на Snapmaker U1')}</h2>
+          <h2>{tr('На сколько больше деталей помещается на стол')}</h2>
         </div>
         <div className="impact-grid">
           <article className="impact-card">
-            <div className="impact-metric mono">+33</div>
-            <h3>{tr('По сравнению с OrcaSlicer')}</h3>
-            <p>{tr('Auto Arrange разместил на первом столе 19 фигурок, Goat Packer поместил все 52.')}</p>
+            <div className="impact-metric mono">{`+${impact.tag}–${impact.figurine}%`}</div>
+            <h3>{tr('Больше деталей на столе')}</h3>
+            <p>{tr('В сравнении с Auto Arrange в OrcaSlicer. Нижняя граница для брелока, верхняя для фигурки с поддержками.')}</p>
           </article>
           <article className="impact-card">
-            <div className="impact-metric mono">+8</div>
-            <h3>{tr('По сравнению с ручной раскладкой')}</h3>
-            <p>{tr('Вручную автор Goat Packer разместил на том же столе 44 фигурки из 52.')}</p>
+            <div className="impact-metric mono">{`+${impact.manual}%`}</div>
+            <h3>{tr('Больше, чем вручную')}</h3>
+            <p>{tr('Сравнили с ручной раскладкой той же фигурки с поддержками на том же столе.')}</p>
           </article>
           <article className="impact-card">
-            <div className="impact-metric mono">3 → 1</div>
-            <h3>{tr('Запуски печати')}</h3>
-            <p>{tr('Вместо трёх партий (19 + 19 + 14) весь тираж можно напечатать за один запуск.')}</p>
+            <div className="impact-metric mono">{`−${impact.tagRuns}–${impact.figurineRuns}%`}</div>
+            <h3>{tr('Меньше запусков печати')}</h3>
+            <p>{tr('По сравнению с Auto Arrange для тех же тиражей брелоков и фигурок.')}</p>
           </article>
         </div>
         <p className="impact-disclaimer">
           {tr(
-            'В OrcaSlicer использовали стандартные настройки Auto Arrange с поворотом. Зазоры не выравнивали. Результат зависит от формы модели, поддержек и зазоров.'
+            'Замеры на двух моделях для Snapmaker U1. Это не гарантия прироста. В OrcaSlicer 2.5.1 включили поворот и оставили стандартный зазор. Зазоры не выравнивали. На ваших деталях результат зависит от формы, поддержек и настроек.'
           )}
         </p>
       </section>
