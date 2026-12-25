@@ -7,11 +7,11 @@ import LandingPage from '../src/pages/portal/LandingPage';
 
 test('the landing showcases both real tool URLs without mounting an upload or the packing engine', () => {
   const html = renderToStaticMarkup(<LandingPage member={false} />);
-  for (const id of ['tools', 'printers', 'cli', 'news', 'faq']) expect(html).toContain(`id="${id}"`);
+  for (const id of ['impact', 'tools', 'printers', 'cli', 'news', 'faq']) expect(html).toContain(`id="${id}"`);
   for (const path of ['/pack', '/schedule', '/printers']) expect(html).toContain(`href="${path}"`);
-  expect(html).toContain('aria-label="Пример раскладки"');
+  expect(html).not.toContain('aria-label="Пример раскладки"');
   expect(html).toContain('<details>');
-  expect(html).toContain('colored_3mf_packer --source part.3mf');
+  expect(html).toContain('colored_3mf_packer');
   expect(html).toContain('docs/usage.ru.md');
   expect(html).not.toContain('type="file"');
   expect(html).not.toContain('/wasm/');
@@ -78,7 +78,9 @@ test('the showcase uses the packer contours, tabs and real project placements', 
   }
   const html = renderToStaticMarkup(<LandingPage member={false} />);
   for (const entry of plates) expect(html).toContain(entry.name);
-  expect(html).toContain('52 копии');
-  expect(html).toContain('Только стол');
+  expect(html).toContain('+30–75%');
+  expect(html).toContain('+10–20%');
+  expect(html).toContain('CLI');
+  expect(html).not.toContain('Только стол');
   expect(html).not.toContain('input.3mf');
 });

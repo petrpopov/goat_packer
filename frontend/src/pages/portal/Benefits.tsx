@@ -2,7 +2,7 @@ import { tr } from '@/i18n';
 
 function Nesting() {
   return (
-    <svg viewBox="0 0 264 108" aria-hidden="true">
+    <svg viewBox="0 0 248 108" aria-hidden="true">
       <g fill="none" stroke="currentColor" strokeDasharray="3 4" opacity=".45">
         <rect x="14" y="18" width="66" height="76" />
         <rect x="92" y="18" width="66" height="76" />
@@ -10,7 +10,7 @@ function Nesting() {
       <text x="14" y="12" fontSize="9.5" fontFamily="var(--font-mono)" fill="currentColor" opacity=".75">
         Auto Arrange
       </text>
-      <text x="260" y="12" textAnchor="end" fontSize="9.5" fontFamily="var(--font-mono)" fill="var(--accent)" fontWeight="600">
+      <text x="240" y="12" textAnchor="end" fontSize="9.5" fontFamily="var(--font-mono)" fill="var(--accent)" fontWeight="600">
         Goat Packer
       </text>
       <g strokeWidth="1.8" strokeLinejoin="round">
@@ -29,9 +29,6 @@ function Nesting() {
           <path d="M180 57h-47l8-8m-8 8 8 8" />
         </g>
       </g>
-      <text x="260" y="96" textAnchor="end" fontSize="11" fontFamily="var(--font-mono)" fill="var(--accent)" fontWeight="600">
-        44 → 52 (+18%)
-      </text>
     </svg>
   );
 }
@@ -103,7 +100,6 @@ export default function Benefits() {
     <section className="portal-section benefits" id="benefits">
       <div className="section-heading">
         <h2>{tr('Почему на стол помещается больше, чем в Auto Arrange')}</h2>
-        <span className="hero-badge">{tr('44 → 52 (+18%) · Snapmaker U1')}</span>
       </div>
       <p className="benefit-intro">
         {tr(
@@ -116,7 +112,7 @@ export default function Benefits() {
           <h3>{tr('Плотная раскладка по контуру')}</h3>
           <p>
             {tr(
-              'Вместо прямоугольной рамки используется точный 2D-силуэт: выступ одной детали входит в выемку другой (например, 52 копии вместо 44 вручную на Snapmaker U1).'
+              'Вместо прямоугольной рамки используется точный 2D-силуэт: выступ одной детали входит в выемку другой.'
             )}
           </p>
         </article>
@@ -139,11 +135,6 @@ export default function Benefits() {
           </p>
         </article>
       </div>
-      <p className="hero-disclaimer">
-        {tr(
-          'Замерено на ряде реальных моделей (например, 44 → 52, +18% на Snapmaker U1); итоговый прирост зависит от формы детали, поддержек и зазоров и не гарантирован для каждой модели.'
-        )}
-      </p>
     </section>
   );
 }

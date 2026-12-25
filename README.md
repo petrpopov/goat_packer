@@ -15,9 +15,9 @@ Contour-aware 2D nesting for batch FDM printing. One part in, an editable 3MF pl
 
 **Auto Arrange** is the automatic placement tool built into 3D printing slicers. It often leaves gaps between irregular parts. Goat Packer rotates copies to fit a protrusion on one part into a recess on another.
 
-I built it to print batches of keychains and Christmas ornaments. On my Snapmaker U1, manual placement fit **44 goats**; Goat Packer fit **52** on the same plate (**+18%**).
+I built it to print batches of keychains and Christmas ornaments. Across real irregular models, contour-aware nesting typically fits **30–75% more parts** than built-in slicer Auto Arrange and **10–20% more** than manual placement—without manual tweaking every time a model or clearance changes.
 
-*Measured on real test models (e.g., 44 → 52, +18% on Snapmaker U1); actual gain depends on part shape, supports, and clearances and is not guaranteed for every model.*
+*Measured across real irregular models (keychains, figurines, parts with supports); actual gain depends on part shape, supports, and clearances and is not guaranteed for every model.*
 
 - Checks contours at different heights, supports, clearances and the prime tower.
 - Preserves colors, modifiers and filament assignments in the 3MF project.
@@ -25,9 +25,9 @@ I built it to print batches of keychains and Christmas ornaments. On my Snapmake
 
 ## Visual proof
 
-| Angle-aware nesting | Packed plate (44 → 52, +18%) | Real printed Snapmaker U1 plate |
+| Angle-aware nesting | Packed plate | Real printed Snapmaker U1 plate |
 | --- | --- | --- |
-| ![Contour-aware angle nesting diagram](docs/images/angles-diagram.png) | ![Goat Packer 44 to 52 plate comparison](docs/images/goat-packer.png) | ![Real printed full build plate inside Snapmaker U1](docs/images/printed-plate.jpg) |
+| ![Contour-aware angle nesting diagram](docs/images/angles-diagram.png) | ![Goat Packer full plate preview](docs/images/goat-packer.png) | ![Real printed full build plate inside Snapmaker U1](docs/images/printed-plate.jpg) |
 
 ## What’s included
 

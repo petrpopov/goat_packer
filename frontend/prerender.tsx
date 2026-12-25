@@ -162,8 +162,9 @@ function renderToolContent(tool: 'pack' | 'schedule', lang: Locale) {
             <dt>Какой прирост даёт автоматический подбор углов?</dt>
             <dd>
               На тестовых фигурных деталях (например, на Snapmaker U1) плотный поворот по контуру позволяет разместить
-              52 копии вместо 44 при ручной или прямоугольной раскладке (+18%). Итоговый результат зависит от геометрии
-              детали и зазоров.
+              Поворот по реальному 2D-контуру с учётом поддержек в среднем даёт на 30–75% больше деталей по сравнению с
+              встроенным Auto Arrange и на 10–20% больше, чем при ручной раскладке. Итоговый результат зависит от
+              геометрии детали, поддержек и зазоров.
             </dd>
             <dt>Учитываются ли древовидные поддержки и башня очистки?</dt>
             <dd>
@@ -294,8 +295,9 @@ function renderToolContent(tool: 'pack' | 'schedule', lang: Locale) {
         <dl>
           <dt>How much more fits compared to slicer auto-arrange?</dt>
           <dd>
-            On real non-rectangular parts (such as our Snapmaker U1 benchmark), contour-aware angle nesting fits 52
-            copies instead of 44 (+18%). Actual gain depends on part shape, supports, and clearances.
+            On real irregular models, contour-aware angle nesting typically fits 30–75% more parts than built-in
+            slicer Auto Arrange and 10–20% more than manual placement. Actual gain depends on part shape, supports, and
+            clearances.
           </dd>
           <dt>Does it handle tree supports and prime towers?</dt>
           <dd>

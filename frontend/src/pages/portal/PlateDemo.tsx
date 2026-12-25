@@ -1,10 +1,8 @@
 import { useId, useRef, useState } from 'react';
 import { tr } from '@/i18n';
-import { pluralRu } from '@/utils/format';
 import Icon from '@/components/Icon';
 import { plates, type PlateExample } from './plates';
 
-type Mode = 'single' | 'packed' | 'empty';
 const elevation = (33 * Math.PI) / 180;
 const tilt = Math.sin(elevation);
 const height = Math.cos(elevation);
@@ -12,16 +10,16 @@ const face = (angle: number) => '/showcase/' + (((Math.round(angle / 10) % 36) +
 
 // All dimensions remain in printer coordinates until the last transform. In particular,
 // the printable rectangle is not the perimeter of the removable sheet.
-export function Plate({ angle, example, empty = false }: { angle: number; example: PlateExample; empty?: boolean }) {
+export function Plate({ angle, example }: { angle: number; example: PlateExample }) {
   const id = useId();
   const url = (suffix: string) => 'url(#' + id + suffix + ')';
   const { bed, cx, cy, scale, copies, tower, purge, rotations } = example;
-  const { usable, area } = bed;
+  const { usable } = bed;
   const outline = bed.plate.map(([x, y]) => x + ',' + y).join(' ');
   const [tx, ty, tw, td] = tower;
   const c = Math.cos((angle * Math.PI) / 180),
     s = Math.sin((angle * Math.PI) / 180);
-  const items = (empty ? [] : copies)
+  const items = copies
     .map(([x, y, a], index) => ({
       x: (x - cx) * c - (y - cy) * s,
       y: -((x - cx) * s + (y - cy) * c) * tilt,
@@ -31,7 +29,7 @@ export function Plate({ angle, example, empty = false }: { angle: number; exampl
     .sort((a, b) => a.y - b.y);
   const matrix = 'scale(1 ' + -tilt + ') rotate(' + angle + ') translate(' + -cx + ' ' + -cy + ')';
   return (
-    <g transform={'translate(207 ' + (empty ? 144 : 157) + ') scale(' + scale + ')'}>
+    <g transform={'translate(207 157) scale(' + scale + ')'}>
       <defs>
         <linearGradient id={id + 'plate'} x1="0" x2="1" y1="0" y2="1">
           <stop stopColor="#18222e" />
@@ -62,10 +60,9 @@ export function Plate({ angle, example, empty = false }: { angle: number; exampl
         <clipPath id={id + 'clip'}>
           <use href={'#' + id + 'sheet'} />
         </clipPath>
-        {!empty &&
-          rotations.map((a) => (
-            <image key={a} id={id + a} href={face(angle + a)} x="-30" y={-30 - 22 * height} width="60" height="60" />
-          ))}
+        {rotations.map((a) => (
+          <image key={a} id={id + a} href={face(angle + a)} x="-30" y={-30 - 22 * height} width="60" height="60" />
+        ))}
       </defs>
       <g transform="translate(0 13)" filter={url('blur')} opacity=".34">
         <use href={'#' + id + 'sheet'} transform={matrix} fill="#030810" />
@@ -99,24 +96,11 @@ export function Plate({ angle, example, empty = false }: { angle: number; exampl
               strokeWidth=".7"
             />
           ))}
-          {!empty &&
-            purge.map(([x1, y1, x2, y2, width], i) => (
-              <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke="#f08e48" strokeWidth={width} />
-            ))}
-          {!empty && (
-            <rect x={tx} y={ty} width={tw} height={td} rx="1" stroke="#8bd4ff" fill="#387fa9" strokeWidth=".8" />
-          )}
+          {purge.map(([x1, y1, x2, y2, width], i) => (
+            <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke="#f08e48" strokeWidth={width} />
+          ))}
+          <rect x={tx} y={ty} width={tw} height={td} rx="1" stroke="#8bd4ff" fill="#387fa9" strokeWidth=".8" />
         </g>
-        {empty && (
-          <g transform={'translate(' + cx + ' ' + cy + ') scale(1 -1)'} fill="#d2dde8" textAnchor="middle">
-            <text fontSize="16" fontWeight="600">
-              {example.name}
-            </text>
-            <text y="19" fontSize="10" fontFamily="var(--font-mono)">
-              {area.x1 - area.x0} × {area.y1 - area.y0} {tr('мм')}
-            </text>
-          </g>
-        )}
       </g>
       {items.map((o) => (
         <ellipse key={o.index} cx={o.x + 1} cy={o.y + 1} rx="21" ry="11" fill={url('shade')} />
@@ -136,7 +120,6 @@ export default function PlateDemo() {
   const [index, setIndex] = useState(0);
   const example = plates[index];
   const [angle, setAngle] = useState(25);
-  const [mode, setMode] = useState<Mode>('packed');
   const drag = useRef<{ x: number; angle: number } | null>(null);
   const warmed = useRef(false);
   const warm = () => {
@@ -152,20 +135,7 @@ export default function PlateDemo() {
     warm();
     setAngle((a) => a + amount);
   };
-  const select = (next: Mode) => {
-    if (next === mode) return;
-    if (next === 'single') setAngle(5);
-    else if (mode === 'single') setAngle(25);
-    setMode(next);
-  };
-  const count = example.copies.length;
-  const copiesLabel = `${count} ${pluralRu(count, [tr('копия'), tr('копии'), tr('копий')])}`;
-  const label =
-    mode === 'packed'
-      ? tr('Раскладка на {0}: {1} шт. Поворот стрелками влево и вправо.', example.name, count)
-      : mode === 'empty'
-        ? tr('Стол без моделей: {0}. Поворот стрелками влево и вправо.', example.name)
-        : tr('Одна деталь крупным планом. Поворот стрелками влево и вправо.');
+  const label = tr('Раскладка на {0}: {1} шт. Поворот стрелками влево и вправо.', example.name, example.copies.length);
   return (
     <figure className="plate-demo">
       <figcaption className="demo-head">
@@ -175,10 +145,7 @@ export default function PlateDemo() {
               type="button"
               aria-pressed={index === i}
               key={id}
-              onClick={() => {
-                setIndex(i);
-                if (mode === 'single') select('packed');
-              }}
+              onClick={() => setIndex(i)}
             >
               {name}
               <small>
@@ -188,11 +155,6 @@ export default function PlateDemo() {
           ))}
         </div>
       </figcaption>
-      {example.id === 'snapmaker_u1' && mode === 'packed' && (
-        <div className="demo-compare" aria-live="polite">
-          <span>{tr('Вручную: 44 → Goat Packer: 52 (+18%)*')}</span>
-        </div>
-      )}
       <svg
         className="showcase"
         viewBox="0 0 414 288"
@@ -218,45 +180,13 @@ export default function PlateDemo() {
           drag.current = null;
         }}
       >
-        {mode !== 'single' ? (
-          <Plate key={example.id} angle={angle} example={example} empty={mode === 'empty'} />
-        ) : (
-          <g className="demo-close">
-            <ellipse cx="207" cy="251" rx="82" ry="12" fill="#0b121a" opacity=".27" style={{ filter: 'blur(8px)' }} />
-            <image className="demo-goats" href={face(angle)} x="44" y="-22" width="326" height="326" />
-          </g>
-        )}
+        <Plate key={example.id} angle={angle} example={example} />
       </svg>
       <div className="demo-foot">
-        <div className="demo-switch" role="group" aria-label={tr('Пример раскладки')}>
-          <button type="button" aria-pressed={mode === 'empty'} onClick={() => select('empty')}>
-            {tr('Только стол')}
-          </button>
-          <button type="button" aria-pressed={mode === 'single'} onClick={() => select('single')}>
-            {tr('1 деталь')}
-          </button>
-          <button type="button" aria-pressed={mode === 'packed'} onClick={() => select('packed')}>
-            {copiesLabel}
-          </button>
-        </div>
         <button type="button" className="demo-turn" onClick={() => step(30)} aria-label={tr('Повернуть стол')}>
           <Icon name="refresh" />
           <span>{tr('Повернуть')}</span>
         </button>
-      </div>
-      <div className="demo-legend">
-        <span>
-          <i className="demo-swatch demo-swatch-tower" />
-          {tr('башня очистки')}
-        </span>
-        <span>
-          <i className="demo-swatch demo-swatch-purge" />
-          {tr('линия прочистки')}
-        </span>
-        <span>
-          <i className="demo-swatch demo-swatch-keepout" />
-          {tr('зона исключения')}
-        </span>
       </div>
     </figure>
   );

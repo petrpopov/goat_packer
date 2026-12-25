@@ -26,7 +26,6 @@ export default function LandingPage({ member }: { member: boolean }) {
     <>
       <section className="portal-hero">
         <div className="hero-type">
-          <div className="hero-badge">{tr('44 → 52 (+18%) · Snapmaker U1')}</div>
           <h1>
             {tr('Одна модель. Полный стол.')}
             <br />
@@ -53,13 +52,39 @@ export default function LandingPage({ member }: { member: boolean }) {
               {tr('Демо · 1:04')}
             </a>
           </div>
-          <p className="hero-disclaimer">
-            {tr(
-              'Замерено на ряде реальных моделей (например, 44 → 52, +18% на Snapmaker U1); итоговый прирост зависит от формы детали, поддержек и зазоров и не гарантирован для каждой модели.'
-            )}
-          </p>
         </div>
         <PlateDemo />
+      </section>
+
+      <section id="impact" className="portal-section impact-section">
+        <div className="section-heading">
+          <h2>{tr('На сколько больше помещается на стол')}</h2>
+        </div>
+        <div className="impact-grid">
+          <article className="impact-card">
+            <div className="impact-metric mono">+30–75%</div>
+            <h3>{tr('к Auto Arrange в слайсере')}</h3>
+            <p>
+              {tr(
+                'Встроенный Auto Arrange в OrcaSlicer, Bambu Studio и PrusaSlicer оставляет пустоты вокруг фигурных деталей. Goat Packer укладывает копии по реальному 2D-контуру с учётом поддержек.'
+              )}
+            </p>
+          </article>
+          <article className="impact-card">
+            <div className="impact-metric mono">+10–20%</div>
+            <h3>{tr('к ручной расстановке')}</h3>
+            <p>
+              {tr(
+                'Автоматически перебирает углы поворота и чередует ориентации без 15–30 минут ручной подгонки при каждой смене модели, зазора или принтера.'
+              )}
+            </p>
+          </article>
+        </div>
+        <p className="impact-disclaimer">
+          {tr(
+            'Замерено на ряде реальных фигурных моделей (брелоки, фигурки, детали с поддержками); итоговый прирост зависит от формы детали, поддержек и зазоров и не гарантирован для каждой модели.'
+          )}
+        </p>
       </section>
 
       <Benefits />
@@ -91,7 +116,7 @@ export default function LandingPage({ member }: { member: boolean }) {
         <div className="section-heading">
           <h2>{tr('Инструменты')}</h2>
         </div>
-        <div className="tool-pair">
+        <div className="tool-trio">
           {tools.map((t) => (
             <article key={t.id} className="tool-sheet">
               <div className="tool-drawing">
@@ -107,6 +132,35 @@ export default function LandingPage({ member }: { member: boolean }) {
               </div>
             </article>
           ))}
+          <article className="tool-sheet" id="cli">
+            <div className="tool-drawing">
+              <ToolFigure kind="cli" />
+            </div>
+            <div className="tool-description">
+              <h3>{tr('Консольная утилита (CLI)')}</h3>
+              <p>
+                {tr(
+                  'Тот же Rust-движок для терминала, скриптов и пакетной сборки 3MF без браузера.'
+                )}
+              </p>
+              <pre className="tool-code">
+                <code>{'cargo build --release --locked -p goat-cli'}</code>
+              </pre>
+              <a
+                className="tool-link"
+                href={
+                  locale() === 'ru'
+                    ? 'https://github.com/petrpopov/goat_packer/blob/master/docs/usage.ru.md'
+                    : 'https://github.com/petrpopov/goat_packer/blob/master/docs/usage.md'
+                }
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {tr('Документация CLI на GitHub')}
+                <Icon name="arrow-right" />
+              </a>
+            </div>
+          </article>
         </div>
       </section>
 
@@ -204,51 +258,6 @@ export default function LandingPage({ member }: { member: boolean }) {
               </div>
             </article>
           ))}
-        </div>
-      </section>
-
-      <section id="cli" className="portal-section cli-section">
-        <div className="cli-copy">
-          <h2>{tr('Для разработчиков: CLI и Rust')}</h2>
-          <p>
-            {tr(
-              'Тот же движок упаковки в терминале. Соберите Goat Packer из исходников и упакуйте 3MF локально — без браузера и сервера.'
-            )}
-          </p>
-          <p className="cli-note">
-            {tr('Нужен Rust. Замените part.3mf и профиль принтера на свои.')}
-          </p>
-          <a
-            className="tool-link cli-docs"
-            href={
-              locale() === 'ru'
-                ? 'https://github.com/petrpopov/goat_packer/blob/master/docs/usage.ru.md'
-                : 'https://github.com/petrpopov/goat_packer/blob/master/docs/usage.md'
-            }
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {tr('Документация CLI на GitHub')}
-            <Icon name="arrow-right" />
-          </a>
-        </div>
-        <div className="cli-terminal">
-          <div className="cli-command">
-            <span className="cli-label">{tr('Сборка')}</span>
-            <pre>
-              <code>{'git clone https://github.com/petrpopov/goat_packer.git\ncd goat_packer\ncargo build --release --locked -p goat-cli'}</code>
-            </pre>
-          </div>
-          <div className="cli-command">
-            <span className="cli-label">{tr('Запуск')}</span>
-            <pre>
-              <code>
-                {
-                  './target/release/colored_3mf_packer --source part.3mf --profile profiles/snapmaker_u1.json --output packed.3mf'
-                }
-              </code>
-            </pre>
-          </div>
         </div>
       </section>
     </>

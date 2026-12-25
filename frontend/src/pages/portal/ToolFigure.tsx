@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import { tr } from '@/i18n';
 
-export default function ToolFigure({ kind }: { kind: 'pack' | 'schedule' }) {
+export default function ToolFigure({ kind }: { kind: 'pack' | 'schedule' | 'cli' }) {
   const id = useId();
   if (kind === 'pack') {
     return (
@@ -16,7 +16,7 @@ export default function ToolFigure({ kind }: { kind: 'pack' | 'schedule' }) {
           <rect width="144" height="144" rx="8" fill="#18232d" stroke="#5b6d7f" />
           <rect x="8" y="8" width="128" height="128" rx="4" fill={`url(#${id}grid)`} />
           <text x="12" y="23" fontSize="10" fontFamily="var(--font-mono)" fill="#9fb0bf">
-            Auto Arrange · 44
+            Auto Arrange
           </text>
           {[0, 1].map((row) =>
             [0, 1].map((col) => (
@@ -39,7 +39,7 @@ export default function ToolFigure({ kind }: { kind: 'pack' | 'schedule' }) {
           <rect width="146" height="144" rx="8" fill="#18232d" stroke="var(--accent-fill)" strokeWidth="1.4" />
           <rect x="8" y="8" width="130" height="128" rx="4" fill={`url(#${id}grid)`} />
           <text x="12" y="23" fontSize="10" fontFamily="var(--font-mono)" fill="#5cd8c2" fontWeight="600">
-            Goat Packer · 52
+            Goat Packer
           </text>
           {[0, 1].map((row) =>
             [0, 1].map((col) => (
@@ -64,6 +64,29 @@ export default function ToolFigure({ kind }: { kind: 'pack' | 'schedule' }) {
       </svg>
     );
   }
+  if (kind === 'cli') {
+    return (
+      <svg className="tool-figure" viewBox="0 0 360 172" aria-hidden="true">
+        <rect x="14" y="14" width="332" height="144" rx="10" fill="#14191f" stroke="#475564" />
+        <circle cx="32" cy="30" r="4" fill="#ff6b6b" opacity=".8" />
+        <circle cx="46" cy="30" r="4" fill="#ffd166" opacity=".8" />
+        <circle cx="60" cy="30" r="4" fill="#5cd8c2" opacity=".8" />
+        <path d="M14 44h332" stroke="#2c3642" strokeWidth="1" />
+        <text x="28" y="68" fontSize="11.5" fontFamily="var(--font-mono)" fill="#ff963f">
+          $ colored_3mf_packer
+        </text>
+        <text x="44" y="88" fontSize="11" fontFamily="var(--font-mono)" fill="#c7d5e2">
+          --source part.3mf --orientation auto
+        </text>
+        <text x="44" y="106" fontSize="11" fontFamily="var(--font-mono)" fill="#9fb0bf">
+          --profile printer.json --output out.3mf
+        </text>
+        <text x="28" y="134" fontSize="11.5" fontFamily="var(--font-mono)" fill="#5cd8c2" fontWeight="600">
+          ✓ packed.3mf ready
+        </text>
+      </svg>
+    );
+  }
   return (
     <svg className="tool-figure" viewBox="0 0 360 172" aria-hidden="true">
       <rect x="14" y="14" width="332" height="144" rx="10" fill="#18232d" stroke="#5b6d7f" />
@@ -84,31 +107,22 @@ export default function ToolFigure({ kind }: { kind: 'pack' | 'schedule' }) {
       ))}
       {/* Daytime batches */}
       <g>
-        <rect x="40" y="48" width="88" height="44" rx="5" fill="var(--accent-soft)" stroke="var(--accent-fill)" strokeWidth="1.6" />
-        <text x="50" y="67" fontSize="10.5" fontFamily="var(--font-mono)" fill="#f5f4f1">
+        <rect x="40" y="54" width="88" height="40" rx="5" fill="var(--accent-soft)" stroke="var(--accent-fill)" strokeWidth="1.6" />
+        <text x="50" y="79" fontSize="11" fontFamily="var(--font-mono)" fill="#f5f4f1">
           {tr('День · 1')}
-        </text>
-        <text x="50" y="83" fontSize="10" fontFamily="var(--font-mono)" fill="#ffbd88">
-          32 pcs
         </text>
       </g>
       <g>
-        <rect x="136" y="48" width="88" height="44" rx="5" fill="var(--accent-soft)" stroke="var(--accent-fill)" strokeWidth="1.6" />
-        <text x="146" y="67" fontSize="10.5" fontFamily="var(--font-mono)" fill="#f5f4f1">
+        <rect x="136" y="54" width="88" height="40" rx="5" fill="var(--accent-soft)" stroke="var(--accent-fill)" strokeWidth="1.6" />
+        <text x="146" y="79" fontSize="11" fontFamily="var(--font-mono)" fill="#f5f4f1">
           {tr('День · 2')}
-        </text>
-        <text x="146" y="83" fontSize="10" fontFamily="var(--font-mono)" fill="#ffbd88">
-          32 pcs
         </text>
       </g>
       {/* Overnight batch */}
       <g>
-        <rect x="232" y="48" width="84" height="44" rx="5" fill="var(--accent-2-soft)" stroke="var(--accent-2)" strokeWidth="1.6" />
-        <text x="242" y="67" fontSize="10.5" fontFamily="var(--font-mono)" fill="#f5f4f1">
+        <rect x="232" y="54" width="84" height="40" rx="5" fill="var(--accent-2-soft)" stroke="var(--accent-2)" strokeWidth="1.6" />
+        <text x="242" y="79" fontSize="11" fontFamily="var(--font-mono)" fill="#f5f4f1">
           {tr('Ночь')}
-        </text>
-        <text x="242" y="83" fontSize="10" fontFamily="var(--font-mono)" fill="#8bd4ff">
-          52 pcs
         </text>
       </g>
       <text x="32" y="34" fontSize="10.5" fontFamily="var(--font-mono)" fill="#9fb0bf">
