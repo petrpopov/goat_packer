@@ -2,7 +2,7 @@ import { tr } from '@/i18n';
 
 function Nesting() {
   return (
-    <svg viewBox="0 0 248 108" aria-hidden="true">
+    <svg viewBox="0 0 264 108" aria-hidden="true">
       <g fill="none" stroke="currentColor" strokeDasharray="3 4" opacity=".45">
         <rect x="14" y="18" width="66" height="76" />
         <rect x="92" y="18" width="66" height="76" />
@@ -10,7 +10,7 @@ function Nesting() {
       <text x="14" y="12" fontSize="9.5" fontFamily="var(--font-mono)" fill="currentColor" opacity=".75">
         Auto Arrange
       </text>
-      <text x="164" y="12" fontSize="9.5" fontFamily="var(--font-mono)" fill="var(--accent)" fontWeight="600">
+      <text x="260" y="12" textAnchor="end" fontSize="9.5" fontFamily="var(--font-mono)" fill="var(--accent)" fontWeight="600">
         Goat Packer
       </text>
       <g strokeWidth="1.8" strokeLinejoin="round">
@@ -29,7 +29,7 @@ function Nesting() {
           <path d="M180 57h-47l8-8m-8 8 8 8" />
         </g>
       </g>
-      <text x="168" y="88" fontSize="11" fontFamily="var(--font-mono)" fill="var(--accent)" fontWeight="600">
+      <text x="260" y="96" textAnchor="end" fontSize="11" fontFamily="var(--font-mono)" fill="var(--accent)" fontWeight="600">
         44 → 52 (+18%)
       </text>
     </svg>
