@@ -89,6 +89,8 @@ test('all supported and plain goat views are WebP, with no sample file needed', 
   }
   const workspace = renderToStaticMarkup(<PlateDemo workspace />);
   expect(workspace).toContain('Показывать поддержки');
+  expect(workspace).toContain('первый из трёх столов');
+  expect(workspace).toContain('Настройки зазора различались');
   expect(workspace).toContain('checked=""');
   expect(workspace).toContain('Одна фигурка');
   expect(workspace).toContain('href="/showcase/supports/');
@@ -112,7 +114,8 @@ test('the hero starts packed and links the real U1 comparison to the view-only e
   expect(hero).not.toContain('Сбросить вид');
   expect(hero).not.toContain('Повернуть стол');
   const html = renderToStaticMarkup(<LandingPage member={false} />);
-  expect(html).toContain(standalone ? 'href="/pack?sample=goat"' : 'href="/pack?sample=tag"');
+  if (standalone) expect(html).toContain('href="/pack?sample=goat"');
+  else expect(html).not.toContain('href="/pack?sample=');
   expect(html).toContain('+33');
   expect(html).toContain('+8');
   expect(html).toContain('44');

@@ -38,9 +38,11 @@ export default function LandingPage({ member }: { member: boolean }) {
           </p>
           <div className="hero-links">
             <EntryLink member={member} />
-            <PortalLink href={standalone ? '/pack?sample=goat' : '/pack?sample=tag'} className="btn">
-              {standalone ? tr('Открыть пример') : tr('Пример с брелоком')}
-            </PortalLink>
+            {standalone && (
+              <PortalLink href="/pack?sample=goat" className="btn">
+                {tr('Открыть пример')}
+              </PortalLink>
+            )}
           </div>
           <a
             href="https://youtu.be/j8WiTKbJ338"

@@ -1,5 +1,10 @@
 // Source messages are also the fallback when the active locale is Russian.
 export const english = {
+  "У OrcaSlicer показан первый из трёх столов (19 + 19 + 14). Настройки зазора различались.": "OrcaSlicer shows the first of three plates (19 + 19 + 14). The two tools used different spacing settings.",
+  "Древовидные поддержки": "Tree supports",
+  "Откройте STL с одной деталью или 3MF с одним объектом. Для STL выберите принтер. Из 3MF упаковщик перенесёт покраску, филаменты, модификаторы и настройки печати. Положение башни очистки может измениться.": "Open a single-part STL or a single-object 3MF. For STL, select your printer. Goat Packer keeps the colors, filaments, modifiers and print settings from your original 3MF. The prime tower may move.",
+  "Когда упаковщик учитывает поддержки?": "When does Goat Packer account for supports?",
+  "Если они включены в проекте 3MF. Для Tree Hybrid нужна пробная нарезка, которой нет в браузерной версии. STL упаковывается без поддержек.": "When they are enabled in your 3MF. Tree Hybrid requires a test slice, which is not available in the browser edition. STL files are packed without supports.",
   "Обзор": "Overview",
   "Задачи": "Jobs",
   "Админ": "Admin",
@@ -17,7 +22,6 @@ export const english = {
   "Печать без ночных смен": "No overnight plate swaps",
   "По сравнению с OrcaSlicer": "Compared with OrcaSlicer",
   "По сравнению с ручной раскладкой": "Compared with manual placement",
-  "Пример с брелоком": "Try the keychain",
   "Проверьте принтер и запустите упаковку. Goat Packer подберёт углы поворота деталей.": "Confirm the printer and start packing. Goat Packer finds the angles for each part.",
   "Тираж из 52 фигурок на Snapmaker U1": "52 figurines on a Snapmaker U1",
   "Укажите, когда можете менять стол. Планировщик подберёт размер партий, чтобы ночью не пришлось вставать к принтеру.": "Set the hours when you can change plates. The scheduler sizes batches so you can sleep through the night.",
@@ -36,7 +40,6 @@ export const english = {
   "Упаковать и скачать 3MF": "Pack and download a 3MF",
   "Goat Packer поворачивает копии с учётом их формы, чтобы на столе 3D-принтера поместилось больше деталей.": "Goat Packer rotates copies to fit their shapes together so you can print more parts on one plate.",
   "На тестовой фигурке с поддержками для P1S теперь 48 деталей вместо 47. Пакер ещё раз проверяет раскладки, которым до лучшей не хватило одной копии.": "Our P1S test plate now fits 48 figurines with supports instead of 47. The packer revisits layouts that were one copy short of the best result.",
-  "STL с одной деталью или 3MF с одним объектом. Для STL выберите принтер. Упаковщик сохранит покраску, филаменты, модификаторы и настройки печати из загруженного 3MF. Положение башни очистки может измениться.": "Open a single-part STL or a single-object 3MF. For STL, select your printer. Goat Packer keeps the colors, filaments, modifiers and print settings from your original 3MF. The prime tower may move.",
   "Угол раскладки, °": "Layout angle, °",
   "Поворот относительно исходной модели. Например, 30° даёт пару 30° и 210°.": "Rotation from the original model. For example, 30° uses 30° and 210°.",
   "Источник поддержек": "Support geometry",

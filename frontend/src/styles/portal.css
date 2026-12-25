@@ -65,8 +65,8 @@
 .showcase { display: block; width: 100%; aspect-ratio: 414/288; cursor: grab; touch-action: pan-y; user-select: none; }
 .showcase * { pointer-events: none; }
 .showcase:active { cursor: grabbing; }
-.showcase:focus:not(:focus-visible) { outline: none; }
 .plate-demo :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.plate-demo .showcase[data-pointer-focus]:focus { outline: none; }
 @media (prefers-reduced-motion:no-preference) {
  .demo-drop { animation: settle .22s cubic-bezier(.15,.7,.25,1) backwards; }
  .demo-close { transform-origin:center; animation: reveal-model .20s ease-out; }

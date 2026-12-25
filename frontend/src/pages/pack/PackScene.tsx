@@ -9,7 +9,6 @@ import { sceneLayout } from '@/scene/layout';
 import type { ModelMesh } from '@/scene/model3d';
 import { pushToast } from '@/store/useToastStore';
 import { sceneClip } from '@/utils/progress';
-import { TagSampleLink } from './SampleProject';
 import type { PackJob } from './usePackJob';
 
 // three.js тяжёлый: сцена грузится отдельным чанком, только когда известен профиль.
@@ -31,7 +30,6 @@ interface PackSceneProps {
   failedText: string | null;
   /** Панель поверх сцены («Инфо»). */
   overlay?: ReactNode;
-  showTagSample?: boolean;
   /** Выбор файла перетаскиванием или кликом по пустой сцене. */
   onFileChange?: (file: File | null) => void;
 }
@@ -45,7 +43,6 @@ export default function PackScene({
   busyText,
   failedText,
   overlay,
-  showTagSample,
   onFileChange,
 }: PackSceneProps) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -132,7 +129,6 @@ export default function PackScene({
                   <button type="button" className="btn btn-primary" onClick={() => inputRef.current?.click()}>
                     {tr('Выбрать файл')}
                   </button>
-                  {showTagSample && <TagSampleLink />}
                   <input
                     ref={inputRef}
                     type="file"

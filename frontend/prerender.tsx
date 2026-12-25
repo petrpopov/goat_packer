@@ -167,8 +167,8 @@ function renderToolContent(tool: 'pack' | 'schedule', lang: Locale) {
             </dd>
             <dt>Учитываются ли древовидные поддержки и башня очистки?</dt>
             <dd>
-              Да. В настройках можно включить учёт поддержек, а при работе с многоцветным 3MF пакер сохраняет башню
-              очистки и избегает запретных зон стола и линий прочистки конкретного принтера.
+              Упаковщик учитывает настройки поддержек и башню очистки из 3MF. Для Tree Hybrid нужна пробная нарезка,
+              которой нет в браузерной версии. STL упаковывается без поддержек.
             </dd>
             <dt>Как передать заполненный стол в расписание?</dt>
             <dd>
@@ -300,8 +300,8 @@ function renderToolContent(tool: 'pack' | 'schedule', lang: Locale) {
           </dd>
           <dt>Does it handle tree supports and prime towers?</dt>
           <dd>
-            Yes. You can enable support-aware clearances in settings, and for multicolor 3MF projects the packer keeps
-            your prime tower while avoiding printer-specific exclusion zones and purge lines.
+            Goat Packer accounts for the support settings and prime tower in your 3MF. Tree Hybrid requires a test
+            slice, which is not available in the browser edition. STL files are packed without supports.
           </dd>
           <dt>How do I send a packed plate to the batch scheduler?</dt>
           <dd>

@@ -140,6 +140,8 @@ export default function PlateDemo({ workspace = false }: { workspace?: boolean }
   const [angle, setAngle] = useState(initialAngle);
   const [supports, setSupports] = useState(workspace);
   const [closeUp, setCloseUp] = useState(false);
+  // Browsers can match :focus-visible on a programmatically focused SVG even after a click.
+  const [pointerFocus, setPointerFocus] = useState(false);
   const scene = useRef<SVGSVGElement>(null);
   const drag = useRef<{ x: number; angle: number } | null>(null);
   const warmed = useRef(new Set<boolean>());
@@ -196,11 +198,14 @@ export default function PlateDemo({ workspace = false }: { workspace?: boolean }
         <svg
           ref={scene}
           className="showcase"
+          data-pointer-focus={pointerFocus || undefined}
           viewBox="0 0 414 288"
           role="img"
           tabIndex={0}
           aria-label={label}
+          onBlur={() => setPointerFocus(false)}
           onKeyDown={(e) => {
+            setPointerFocus(false);
             if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
               e.preventDefault();
               warm();
@@ -213,6 +218,8 @@ export default function PlateDemo({ workspace = false }: { workspace?: boolean }
           onPointerDown={(e) => {
             if (e.button !== 0 || !e.isPrimary) return;
             e.preventDefault();
+            setPointerFocus(true);
+            e.currentTarget.focus({ preventScroll: true });
             warm();
             drag.current = { x: e.clientX, angle };
             e.currentTarget.setPointerCapture(e.pointerId);
@@ -241,9 +248,10 @@ export default function PlateDemo({ workspace = false }: { workspace?: boolean }
             aria-label={tr('Сбросить вид')}
             data-tip={tr('Сбросить вид')}
             data-tip-pos="right"
-            onClick={(e) => {
+            onClick={(event) => {
               setAngle(initialAngle);
-              if (e.detail === 0) scene.current?.focus();
+              setPointerFocus(event.detail !== 0);
+              scene.current?.focus({ preventScroll: true });
             }}
           >
             <Icon name="focus" />
@@ -254,7 +262,12 @@ export default function PlateDemo({ workspace = false }: { workspace?: boolean }
         <strong>{example.name}</strong>
         <span>{tr('Перетащите, чтобы повернуть')}</span>
       </div>
-      {workspace && supports && <p className="demo-note">{tr('Поддержки показаны на примере одной фигурки.')}</p>}
+      {workspace && (
+        <p className="demo-note">
+          {tr('У OrcaSlicer показан первый из трёх столов (19 + 19 + 14). Настройки зазора различались.')}
+          {supports && <> {tr('Поддержки показаны на примере одной фигурки.')}</>}
+        </p>
+      )}
     </figure>
   );
 }

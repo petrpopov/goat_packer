@@ -37,7 +37,7 @@ function Supports() {
   return (
     <svg viewBox="0 0 248 108" aria-hidden="true">
       <text x="8" y="12" fontSize="9.5" fontFamily="var(--font-mono)" fill="var(--accent-2)" fontWeight="600">
-        Tree Hybrid
+        {tr('Древовидные поддержки')}
       </text>
       <path d="M8 94h194" stroke="currentColor" strokeWidth="1.5" />
       <g fill="var(--accent-2-soft)" stroke="var(--accent-2)" strokeWidth="1.6" strokeLinejoin="round">

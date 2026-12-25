@@ -8,7 +8,7 @@ interface SampleProps {
   printer?: string | null;
 }
 
-export function TagSampleLink({ printer }: SampleProps) {
+function TagSampleLink({ printer }: SampleProps) {
   return (
     <PortalLink className="btn sample-action" href={sampleHref('tag', printer)}>
       {tr('Плоский брелок')}

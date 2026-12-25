@@ -23,7 +23,7 @@ test('only Free pack drafts recognize the goat and the legacy supports link', ()
     sample: 'tag',
     printer: 'u1',
   });
-  expect(packDraftSource(draft, '?sample=tag', false).sample).toBe('tag');
+  expect(packDraftSource(draft, '?sample=tag', false).sample).toBeNull();
   expect(packDraftSource(draft, '?printer=u1', true)).toEqual({ sample: null, printer: 'u1' });
   for (const path of ['/pack/local-1', '/schedule', '/jobs']) {
     expect(packDraftSource(parseRoute(path), '?sample=tag&printer=u1', true)).toEqual({ sample: null, printer: null });
@@ -72,6 +72,17 @@ test('the tag loads once; a late response is invisible to new drafts and preview
     expect(calls).toEqual(['/free/goat-tag.3mf']);
   } finally {
     stop();
+    client.clear();
+  }
+});
+
+test('an HTML fallback is not a downloadable sample even on HTTP 200', async () => {
+  globalThis.fetch = (async () =>
+    new Response('<html></html>', { headers: { 'Content-Type': 'text/html; charset=utf-8' } })) as typeof fetch;
+  const client = new QueryClient();
+  try {
+    await expect(client.fetchQuery(tagSampleOptions('tag'))).rejects.toThrow('Sample unavailable');
+  } finally {
     client.clear();
   }
 });

@@ -6,8 +6,9 @@ type Sample = 'goat' | 'tag';
 export function packDraftSource(route: Route, search: string, free: boolean) {
   // PackPage stays mounted in other tools. Only the active draft owns this query.
   const params = new URLSearchParams(route.name === 'pack' && !route.jobId ? search : '');
-  const raw = params.get('sample');
-  const sample: Sample | null = free && (raw === 'goat' || raw === 'supports') ? 'goat' : raw === 'tag' ? 'tag' : null;
+  // The server image does not include /free/ assets.
+  const raw = free ? params.get('sample') : null;
+  const sample: Sample | null = raw === 'goat' || raw === 'supports' ? 'goat' : raw === 'tag' ? 'tag' : null;
   return { sample, printer: params.get('printer') || null };
 }
 
@@ -27,7 +28,9 @@ export function tagSampleOptions(sample: Sample | null) {
     retry: false,
     queryFn: async () => {
       const response = await fetch('/free/goat-tag.3mf');
-      if (!response.ok) throw new Error('Sample unavailable');
+      if (!response.ok || response.headers.get('content-type')?.toLowerCase().startsWith('text/html')) {
+        throw new Error('Sample unavailable');
+      }
       const blob = await response.blob();
       if (!blob.size) throw new Error('Empty sample');
       return new File([blob], 'goat-tag.3mf', { type: 'model/3mf' });

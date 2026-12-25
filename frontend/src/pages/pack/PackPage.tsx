@@ -331,7 +331,6 @@ export default function PackPage() {
           pack={pack}
           busyText={sceneBusy}
           failedText={sceneFailed}
-          showTagSample={!standalone && !sample && !file}
           onFileChange={viewing || busy ? undefined : handleFileChange}
           overlay={
             infoOpen && jobId !== null && job ? (
