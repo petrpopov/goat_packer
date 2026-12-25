@@ -153,7 +153,9 @@ function renderToolContent(tool: 'pack' | 'schedule', lang: Locale) {
           <p>
             Браузерная версия Goat Packer работает полностью на вашем компьютере без регистрации, очередей и передачи
             файлов в облако. Это подходит как для хобби-печати, так и для коммерческих мини-ферм и продавцов на
-            маркетплейсах.
+            маркетплейсах. Модели, геометрия, настройки профиля и готовые раскладки остаются только на вашем устройстве,
+            а при желании вы можете выбрать количество потоков или запустить встроенный пример без загрузки своих
+            файлов.
           </p>
           <h2>Частые вопросы по упаковке</h2>
           <dl>
@@ -163,10 +165,15 @@ function renderToolContent(tool: 'pack' | 'schedule', lang: Locale) {
               52 копии вместо 44 при ручной или прямоугольной раскладке (+18%). Итоговый результат зависит от геометрии
               детали и зазоров.
             </dd>
+            <dt>Учитываются ли древовидные поддержки и башня очистки?</dt>
+            <dd>
+              Да. В настройках можно включить учёт поддержек, а при работе с многоцветным 3MF пакер сохраняет башню
+              очистки и избегает запретных зон стола и линий прочистки конкретного принтера.
+            </dd>
             <dt>Как передать заполненный стол в расписание?</dt>
             <dd>
               После завершения раскладки нажмите «В расписание» или откройте сохранённый 3MF на странице{' '}
-              <a href="/ru/schedule">планировщика серийной печати</a>.
+              <a href="/ru/schedule">планировщика серийной печати</a>, чтобы рассчитать дневные и ночные партии.
             </dd>
           </dl>
           <p>
@@ -203,23 +210,38 @@ function renderToolContent(tool: 'pack' | 'schedule', lang: Locale) {
         <h2>Дневные и ночные партии, AMS и смена филамента</h2>
         <p>
           При многоцветной печати планировщик учитывает поправку времени на смену филамента (AMS / toolchanger), чтобы
-          оценка длительности партии совпадала с реальным временем печати и не срывала ночной запуск.
+          оценка длительности партии совпадала с реальным временем печати и не срывала ночной запуск. Вы можете
+          использовать калибровку времени смены из профиля принтера или ввести собственное измеренное значение.
+        </p>
+        <h2>Для кого подходит планировщик серийной печати</h2>
+        <p>
+          Инструмент создан для владельцев 3D-принтеров, небольших студий и продавцов на маркетплейсах, которые
+          печатают партии брелоков, фигурок, сувениров и технических деталей. Вместо ручного подбора количества копий
+          под конец рабочего дня планировщик автоматически формирует полные дневные и длинные ночные столы.
         </p>
         <h2>Совместимость и приватность</h2>
         <p>
           Расчёт расписания выполняется локально в браузере с помощью WebAssembly без отправки моделей на сервер.
           Готовый многостоловый 3MF открывается в Bambu Studio, OrcaSlicer, Snapmaker Orca, PrusaSlicer и Creality
-          Print.
+          Print. Ваши модели и производственные файлы никогда не покидают устройство.
         </p>
         <h2>Частые вопросы</h2>
         <dl>
           <dt>Можно ли использовать планировщик отдельно от упаковщика?</dt>
           <dd>
             Да, достаточно загрузить любой 3MF-проект с одним заполненным столом. Если стол ещё не собран, начните с{' '}
-            <a href="/ru/pack">упаковщика стола</a>.
+            <a href="/ru/pack">упаковщика стола</a> или проверьте готовый пример прямо на странице планировщика.
+          </dd>
+          <dt>Что означает переход окончания печати на следующий день?</dt>
+          <dd>
+            Если ночная партия заканчивается после полуночи (например, в 08:30 утра), планировщик показывает время
+            завершения следующего дня, чтобы вы сразу видели момент снятия стола перед первой утренней сменой.
           </dd>
           <dt>Какие файлы скачиваются по итогам расчёта?</dt>
-          <dd>Таблица партий в формате CSV и многостоловый 3MF-проект, готовый к нарезке в слайсере.</dd>
+          <dd>
+            Таблица партий в формате CSV с временем старта и окончания каждой смены, а также единый многостоловый
+            3MF-проект, готовый к нарезке в слайсере.
+          </dd>
         </dl>
         <p>
           Полезные разделы: <a href="/ru/">Главная</a> · <a href="/ru/pack">Упаковка стола</a> ·{' '}
@@ -265,7 +287,8 @@ function renderToolContent(tool: 'pack' | 'schedule', lang: Locale) {
         <p>
           All geometry processing and nesting search runs directly on your machine in WebAssembly. Your proprietary
           models and production 3MF files never leave your device, making it safe for print farms, Etsy sellers, and
-          hardware teams.
+          hardware teams. There is no account required, no upload queue, and you can adjust CPU thread count or test
+          with built-in sample models before loading your own parts.
         </p>
         <h2>Frequently Asked Questions</h2>
         <dl>
@@ -273,6 +296,11 @@ function renderToolContent(tool: 'pack' | 'schedule', lang: Locale) {
           <dd>
             On real non-rectangular parts (such as our Snapmaker U1 benchmark), contour-aware angle nesting fits 52
             copies instead of 44 (+18%). Actual gain depends on part shape, supports, and clearances.
+          </dd>
+          <dt>Does it handle tree supports and prime towers?</dt>
+          <dd>
+            Yes. You can enable support-aware clearances in settings, and for multicolor 3MF projects the packer keeps
+            your prime tower while avoiding printer-specific exclusion zones and purge lines.
           </dd>
           <dt>How do I send a packed plate to the batch scheduler?</dt>
           <dd>
@@ -315,22 +343,38 @@ function renderToolContent(tool: 'pack' | 'schedule', lang: Locale) {
       <h2>Daytime, Overnight & Multicolor Timing</h2>
       <p>
         For multicolor prints, you can apply filament-change time calibration (AMS / toolchanger) so batch estimates
-        match real-world print duration and keep overnight queues on schedule.
+        match real-world print duration and keep overnight queues on schedule. You can use the built-in printer profile
+        value or enter your own measured seconds per filament change.
+      </p>
+      <h2>Built for Print Farms and Batch Production</h2>
+      <p>
+        Whether you run a single 3D printer at home or manage a small print farm for Etsy, craft fairs, or hardware
+        prototyping, manual batch math wastes hours. Goat Packer automatically sizes daytime runs to finish before you
+        step away and packs overnight runs to finish right when your morning shift begins.
       </p>
       <h2>Supported Slicers & Privacy</h2>
       <p>
-        Scheduling runs locally in your browser with WebAssembly—no cloud uploads or accounts required. Output 3MF
-        projects open cleanly in Bambu Studio, OrcaSlicer, Snapmaker Orca, PrusaSlicer, and Creality Print.
+        Scheduling runs locally in your browser with WebAssembly—no cloud uploads, queues, or accounts required. Output
+        multi-plate 3MF projects open cleanly in Bambu Studio, OrcaSlicer, Snapmaker Orca, PrusaSlicer, and Creality
+        Print, preserving your part layout and project settings.
       </p>
       <h2>Frequently Asked Questions</h2>
       <dl>
         <dt>Can I schedule a plate I packed in my slicer?</dt>
         <dd>
-          Yes—upload any single-plate 3MF with your arranged parts, or start in the{' '}
-          <a href="/pack">STL and 3MF Build Plate Packer</a>.
+          Yes—upload any single-plate 3MF with your arranged parts, try the built-in sample project, or start in the{' '}
+          <a href="/pack">STL and 3MF Build Plate Packer</a> to maximize copies per plate first.
+        </dd>
+        <dt>How are overnight finishes displayed?</dt>
+        <dd>
+          When a batch finishes after midnight, the scheduler clearly marks the next-day completion time so you can
+          coordinate morning bed clearing and reload cycles without guesswork.
         </dd>
         <dt>What files do I get?</dt>
-        <dd>A CSV batch timetable and a multi-plate 3MF ready to slice and print.</dd>
+        <dd>
+          A CSV batch timetable with start/finish timestamps and part counts, plus a single multi-plate 3MF ready to
+          slice and print.
+        </dd>
       </dl>
       <p>
         Explore more: <a href="/">Home</a> · <a href="/pack">Plate Packer</a> ·{' '}
