@@ -25,9 +25,9 @@ I built it to print batches of keychains and Christmas ornaments. On my Snapmake
 
 ## Visual proof
 
-| Angle-aware nesting | Packed plate (44 → 52, +18%) | Real printed part |
+| Angle-aware nesting | Packed plate (44 → 52, +18%) | Real printed Snapmaker U1 plate |
 | --- | --- | --- |
-| ![Contour-aware angle nesting diagram](docs/images/angles-diagram.png) | ![Goat Packer 44 to 52 plate comparison](docs/images/goat-packer.png) | ![Finished PETG printed goat](docs/images/printed-plate.jpg) |
+| ![Contour-aware angle nesting diagram](docs/images/angles-diagram.png) | ![Goat Packer 44 to 52 plate comparison](docs/images/goat-packer.png) | ![Real printed full build plate inside Snapmaker U1](docs/images/printed-plate.jpg) |
 
 ## What’s included
 
