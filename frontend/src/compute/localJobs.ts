@@ -122,6 +122,7 @@ export function packInfo(
     supportsDetected: typeof report.supports_detected === 'boolean' ? report.supports_detected : null,
     ...(typeof report.support_source === 'string' ? { supportSource: report.support_source } : {}),
     ...(supportModel ? { supportModel } : {}),
+    ...(typeof report.auto_tower_width_mm === 'number' ? { autoTowerWidthMm: report.auto_tower_width_mm } : {}),
     supportOverlapMm: typeof report.support_overlap_mm === 'number' ? report.support_overlap_mm : null,
     tower: towerOf(report),
     targetSlicer: typeof report.target_slicer === 'string' && report.target_slicer ? report.target_slicer : null,

@@ -150,7 +150,7 @@ export default function PackForm(props: PackFormProps) {
               label={tr('Угол раскладки, °')}
               hint={
                 standalone && !plainStl
-                  ? tr('Пустое поле — угол из подходящих замеров или 0°. Чтобы сохранить исходный поворот, введите 0.')
+                  ? tr('Введите 0, чтобы сохранить исходный поворот. Пустое поле допускает автоматический выбор.')
                   : tr('Поворот относительно исходной модели. Например, 30° даёт пару 30° и 210°.')
               }
             >
@@ -158,7 +158,7 @@ export default function PackForm(props: PackFormProps) {
                 value={values.orientationDeg}
                 min={-360}
                 max={360}
-                placeholder={standalone && !plainStl ? tr('Из замеров или 0') : '0'}
+                placeholder={standalone && !plainStl ? tr('Авто') : '0'}
                 disabled={busy}
                 onChange={(v) => update('orientationDeg', v)}
               />
@@ -573,13 +573,15 @@ function AdvancedFields({
           hint={
             towerWidthInvalid
               ? tr('{0} или пусто', rangeHint(LIMITS.towerWidthMm, tr('мм')))
-              : tr('Узкая башня экономит место; глубину задаёт слайсер')
+              : standalone
+                ? tr('Пусто — автоматический выбор для плотной раскладки. Введите ширину, чтобы её зафиксировать.')
+                : tr('Узкая башня экономит место; глубину задаёт слайсер')
           }
         >
           <NumberInput
             min={LIMITS.towerWidthMm.min}
             max={LIMITS.towerWidthMm.max}
-            placeholder={String(DEFAULT_TOWER_WIDTH_MM)}
+            placeholder={standalone ? tr('Авто') : String(DEFAULT_TOWER_WIDTH_MM)}
             value={values.towerWidth}
             onChange={(value) => update('towerWidth', value)}
             disabled={disabled}

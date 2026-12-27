@@ -48,6 +48,18 @@ export const DEFAULT_CUSTOM_MARGIN_MM = '5';
 export const DEFAULT_TOWER_WIDTH_MM = 20;
 export const EMPTY_BED: CustomBedInput = { width: '', depth: '', height: '', margin: DEFAULT_CUSTOM_MARGIN_MM };
 
+// A manual tower and angles describe the previous model. Repack restores
+// those parameters explicitly; choosing a new source starts a fresh search.
+export function newLocalFile(values: PackFormValues, name: string): PackFormValues {
+  return {
+    ...values,
+    autoOrient: name.toLowerCase().endsWith('.3mf'),
+    orientationDeg: '',
+    extraRotationDeg: '',
+    towerWidth: '',
+  };
+}
+
 export const DEFAULT_PACK_FORM: PackFormValues = {
   clearance: '0.7',
   layout: 'dense',

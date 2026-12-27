@@ -10,7 +10,7 @@ use super::stage_a::StageA;
 use crate::polygon_ops::{DEFAULT_MITER_LIMIT, Join, Rings, difference, offset};
 
 /// The automatic expansion Bambu reads from `raft_first_layer_expansion = -1`, mm.
-const AUTOMATIC_EXPANSION_MM: f64 = 2.0;
+pub const AUTOMATIC_EXPANSION_MM: f64 = 2.0;
 
 /// An expansion not larger than this is none (spec 03 §4.2 step 1), mm.
 const NEGLIGIBLE_MM: f64 = 0.0001;

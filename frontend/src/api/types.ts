@@ -157,6 +157,7 @@ export interface PackJobInfo {
   /** Откуда взяты контуры: 'model', 'probe' (в том числе из кэша) или 'saved_probe'. */
   supportSource?: string | null;
   supportModel?: string | null;
+  autoTowerWidthMm?: number;
   /** Допустимое перекрытие поддержек, мм; null — без ограничений. */
   supportOverlapMm?: number | null;
   /** Башня очистки, которую поставил пакер; null/нет поля — башни нет (или старый бэкенд). */

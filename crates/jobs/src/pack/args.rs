@@ -189,6 +189,7 @@ pub struct Args {
     /// (`tower_model::force_tower_shape`, default 20 mm); `None` (`keep`) leaves the project's
     /// tower settings alone.
     pub tower_width: Option<f64>,
+    pub(crate) explicit_tower_width: bool,
     /// `--finish-state PATH`: skip modelling and packing, verify the plate of a saved state.
     pub finish_state: Option<PathBuf>,
     /// `--slicer bambu|orca`: the slicer the user prints with, one of the profile's `slicers`
@@ -343,6 +344,7 @@ impl Args {
             foreign_gap_floor: ForeignGaps::default(),
             keep_own_gap: false,
             tower_width: Some(DEFAULT_TOWER_WIDTH_MM),
+            explicit_tower_width: false,
             finish_state: None,
             slicer: None,
         }
@@ -393,7 +395,10 @@ pub fn parse_args_from(mut args: impl Iterator<Item = String>) -> AppResult<Args
             "--attempts" => job.attempts = value.parse()?,
             "--max-objects" => job.max_objects = value.parse()?,
             "--edge-margin" => job.edge_margin = Some(value.parse()?),
-            "--tower-width" => job.tower_width = parse_tower_width(&value)?,
+            "--tower-width" => {
+                job.tower_width = parse_tower_width(&value)?;
+                job.explicit_tower_width = true;
+            }
             "--layout" => {
                 job.layout = match value.as_str() {
                     // `search`: the name before 2026-11-17, still in saved webapp jobs.
@@ -521,7 +526,7 @@ pub fn turned_rotations(rotations: &[f64], turn: f64) -> AppResult<Vec<f64>> {
 }
 
 /// `keep`, or a width in mm the owner's towers print at (they printed 12-20 mm).
-fn parse_tower_width(text: &str) -> AppResult<Option<f64>> {
+pub(super) fn parse_tower_width(text: &str) -> AppResult<Option<f64>> {
     if text == "keep" {
         return Ok(None);
     }

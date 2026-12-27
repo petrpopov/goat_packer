@@ -179,6 +179,9 @@ impl Job {
         {
             job.args.orientation = Orientation::Auto;
         }
+        if super::auto_fit::eligible(&job) {
+            job.args.orientation = Orientation::Auto;
+        }
         // A finer last rung earned its cost on measured, manually painted
         // trees. Keep the existing coarse results, and never override an
         // explicit CLI ladder, a fast job, or the grid-only mode.

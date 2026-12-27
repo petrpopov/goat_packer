@@ -26,6 +26,9 @@ pub fn execute(args: Args, task: &str) -> AppResult<()> {
     }
     let job = Job::open(args)?;
     let index: usize = std::env::var("GOAT_WORKER_INDEX")?.parse()?;
+    if super::auto_fit::eligible(&job) {
+        return super::auto_fit::worker(&job, task, index);
+    }
     let measured = super::measured::calibrated_turn(&job);
     // Forecasting a new support shape in each worker is expensive.
     // Split only measured and support-free jobs, with one gap/clip choice
@@ -131,7 +134,8 @@ pub(super) fn completed_base(job: &Job, rotations: &[f64]) -> AppResult<Option<M
     }
     // A measured pair must use the original tower and observations together.
     // Never combine a single measured class with a predicted neighbour.
-    if super::measured::calibrated_turn(job).is_some()
+    if super::auto_fit::eligible(job)
+        || super::measured::calibrated_turn(job).is_some()
         || super::measured::intersects_reference(job, rotations)
     {
         return Ok(None);

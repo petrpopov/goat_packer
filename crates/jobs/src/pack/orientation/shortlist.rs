@@ -11,7 +11,7 @@ const TRIALS: usize = 4;
 /// moments around the rings, not the vertex cloud (tessellation density is arbitrary).
 /// Model silhouettes have consistently wound outer/hole rings. Nearly isotropic outlines
 /// have no useful heading: their slots go to the lattice ranking instead.
-fn heading(rings: &Loops) -> Option<f64> {
+pub(super) fn heading(rings: &Loops) -> Option<f64> {
     let (mut area, mut x, mut y, mut xx, mut yy, mut xy) = (0., 0., 0., 0., 0., 0.);
     for ring in rings {
         for (a, b) in ring.iter().zip(ring.iter().cycle().skip(1)) {

@@ -26,6 +26,38 @@ use crate::pack::model::{ClassSummary, Modelled};
 use crate::pack::plan::plan_of;
 use crate::pack::tower::tower_spec;
 
+/// Independent tree layers have no exact correspondence to the model's
+/// layers. In offline mode, bound reach from entire contact regions on the
+/// object's grid instead of synthesising an Organic tree on the wrong grid.
+/// Do not change project settings, or bypass any other refusal.
+fn independent_projection(job: &Job, s: &SupportSettings) -> Option<SupportSettings> {
+    if job.args.support_source != super::args::SupportSource::Offline
+        || job.flavour.flavour != Flavour::Bambu0209
+        || !s.enable_support
+        || !s.independent_support_layer_height
+        || s.support_type != "tree(auto)"
+        || !matches!(
+            s.support_style.as_str(),
+            "default" | "tree_organic" | "organic"
+        )
+        || s.support_interface_filament != 0
+        || !s.on_build_plate_only
+    {
+        return None;
+    }
+    let mut projection = s.clone();
+    projection.independent_support_layer_height = false;
+    check_supported(&projection, job.flavour.flavour).ok()?;
+    // Use the existing reach envelope, not the discrete branch generator.
+    projection.support_style = "tree_hybrid".into();
+    // Independent organic supports still use the Organic foot expansion,
+    // not Hybrid's speed-based fallback.
+    if projection.first_layer_expansion < 0. {
+        projection.first_layer_expansion = goat_packer::support_model::base::AUTOMATIC_EXPANSION_MM;
+    }
+    Some(projection)
+}
+
 /// Predicts every rotation class of `rotations` and builds the plan.
 pub fn modelled_plate(job: &Job, rotations: &[f64]) -> AppResult<Modelled> {
     #[cfg(target_family = "wasm")]
@@ -54,6 +86,8 @@ pub fn modelled_plate_at(
     {
         eprintln!("warning: {warning}");
     }
+    let projected = independent_projection(job, settings);
+    let settings = projected.as_ref().unwrap_or(settings);
     let builds = job.flavour.support_builds();
     let fixed_margins = job
         .args
@@ -93,7 +127,12 @@ pub fn modelled_plate_at(
         .collect::<AppResult<_>>()?;
     // Wall time: the classes overlap, their own seconds would count it twice.
     let seconds = started.elapsed().as_secs_f64();
-    let (prints, summaries) = classes.into_iter().unzip();
+    let (prints, mut summaries): (Vec<_>, Vec<_>) = classes.into_iter().unzip();
+    if projected.is_some() {
+        for summary in &mut summaries {
+            summary.model = Some("independent_tree_envelope".into());
+        }
+    }
     let tower = tower_spec(job, &[])?;
     Ok(Modelled {
         plan: plan_of(job, prints, tower),
@@ -190,7 +229,7 @@ fn model_class(
 /// The print of one class: body kinds from the mesh, landing from the first-layer model, the
 /// supports from the union of every build's envelope, each build's ensemble grown by its own
 /// margins (or all by `--support-margins`).
-fn class_print(
+pub(super) fn class_print(
     job: &Job,
     rotation: f64,
     predictions: &[(Flavour, Prediction)],
@@ -219,7 +258,7 @@ fn class_print(
     Ok(print)
 }
 
-fn body_and_landing(job: &Job, rotation: f64) -> AppResult<ObjectPrint> {
+pub(super) fn body_and_landing(job: &Job, rotation: f64) -> AppResult<ObjectPrint> {
     let layer_height = job
         .settings
         .number("layer_height")

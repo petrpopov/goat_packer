@@ -43,6 +43,20 @@ pub struct Prediction {
 /// Predicts the supports of `input`: `Unsupported` before any geometry when the project asks
 /// for what the model does not describe (design §5.7).
 pub fn predict(input: &PredictInput) -> Result<Prediction, SupportError> {
+    predict_with(input, input.flavour.overlap_readings())
+}
+
+/// Simulate the actual branch merge rule, not the additional hypothetical
+/// merge thresholds used by the conservative fallback. All thread classes and
+/// connector families are retained. The overlap set is part of the cache key.
+pub fn nominal(input: &PredictInput) -> Result<Prediction, SupportError> {
+    predict_with(input, &[super::merge::Overlap::Slicer])
+}
+
+fn predict_with(
+    input: &PredictInput,
+    readings: &[super::merge::Overlap],
+) -> Result<Prediction, SupportError> {
     let started = Instant::now();
     // Supports off in the project: no member can grow a branch, so neither stage A nor the
     // ensemble runs (a keychain spent 0.3 s per rotation on 20 empty members). The settings
@@ -66,11 +80,7 @@ pub fn predict(input: &PredictInput) -> Result<Prediction, SupportError> {
     let (orders, overlaps, precision) = if input.settings.is_tree_hybrid() {
         (&[][..], &[][..], Precision::Precise)
     } else {
-        (
-            input.orders,
-            input.flavour.overlap_readings(),
-            input.precision,
-        )
+        (input.orders, readings, input.precision)
     };
     let key = cache_key(
         input.mesh,

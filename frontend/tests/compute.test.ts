@@ -6,7 +6,7 @@ import { JOB_PER_BENCHMARK, WASM_JOB_FACTOR, type ServerCompute, placeEstimate }
 import { localParamsView, packInfo } from '../src/compute/localJobs';
 import { LocalProgress } from '../src/compute/localProgress';
 import { LOCAL_PATHS, localPackArgs } from '../src/compute/packArgs';
-import { DEFAULT_PACK_FORM, packFormData, packRequestParts, valuesFromParams } from '../src/pages/pack/packFormValues';
+import { DEFAULT_PACK_FORM, newLocalFile, packFormData, packRequestParts, valuesFromParams } from '../src/pages/pack/packFormValues';
 import { bedExclusions, detectInBrowser, matchProfile, projectBed } from '../src/utils/projectDetection';
 
 const server = (patch: Partial<ServerCompute> = {}): ServerCompute => ({
@@ -271,6 +271,36 @@ test('packInfo reads the report like JobReportParser.parsePack', () => {
   const hybrid = { object_count: 3, probes: [{ model: 'tree_hybrid_envelope', runs: 0 }] };
   expect(packInfo(strToU8(JSON.stringify(hybrid)), 'test', 0.7)?.supportModel).toBe('tree_hybrid_envelope');
   expect(packInfo(strToU8('{}'), 'p1s', 0.7)).toBeNull();
+});
+
+test('automatic tower width is a result, not an instruction to pin the next job', () => {
+  const previous = { ...DEFAULT_PACK_FORM, towerWidth: '17', orientationDeg: '20', extraRotationDeg: '60' };
+  expect(newLocalFile(previous, 'fresh.3MF')).toMatchObject({
+    autoOrient: true,
+    towerWidth: '',
+    orientationDeg: '',
+    extraRotationDeg: '',
+    clearance: '0.7',
+  });
+  expect(newLocalFile(previous, 'part.stl').autoOrient).toBe(false);
+  expect(previous.towerWidth).toBe('17');
+  const form = new FormData();
+  form.set('clearance', '0.7');
+  form.set('layout', 'dense');
+  form.set('autoOrient', 'true');
+  const args = localPackArgs(form);
+  expect(args).not.toContain('--tower-width');
+  expect(args).not.toContain('--probe-library');
+  expect(args[args.indexOf('--support-source') + 1]).toBe('offline');
+  const report = { object_count: 7, auto_tower_width_mm: 17, support_source: 'model', probes: [{ model: 'organic_angle_refit' }] };
+  expect(packInfo(strToU8(JSON.stringify(report)), 'test', 0.7)).toMatchObject({
+    autoTowerWidthMm: 17,
+    supportSource: 'model',
+    supportModel: 'organic_angle_refit',
+  });
+  expect(localParamsView(form).towerWidth).toBeNull();
+  form.set('towerWidth', '20');
+  expect(localPackArgs(form)).toContain('--tower-width');
 });
 
 test('browser windows use the strict model and preserve the time report', () => {

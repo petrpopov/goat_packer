@@ -46,6 +46,17 @@ pub fn prepare_plate(job: &Job) -> AppResult<PackState> {
             (found.modelled, found.outcome, found.variants, Some(found.report))
         }
     };
+    assemble_state(job, modelled, outcome, variants, orientation, probe_sample)
+}
+
+pub(super) fn assemble_state(
+    job: &Job,
+    modelled: Modelled,
+    outcome: PackOutcome,
+    variants: Vec<GapVariant>,
+    orientation: Option<super::orientation::OrientationReport>,
+    probe_sample: Option<goat_packer::print_time::TimeSample>,
+) -> AppResult<PackState> {
     // Centre-out time-window plate: the kept objects gather around the smallest heat zone's
     // centre (any prefix of a valid layout is valid, so the order is all it takes).
     let centre = if job.args.time.centre_out() {

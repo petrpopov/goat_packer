@@ -28,6 +28,8 @@ pub struct ColoredPackReport {
     pub output_3mf: String,
     pub profile: String,
     pub object_count: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub auto_tower_width_mm: Option<f64>,
     pub clearance_mm: f64,
     pub paint_color_attribute_mentions: usize,
     /// `model`, `probe` (native slicer), or `saved_probe` (matched prior observations).
@@ -196,6 +198,7 @@ impl ColoredPackReport {
                 summary.support_source.clone()
             },
             precision: args.precision.name().to_owned(),
+            auto_tower_width_mm:summary.auto_tower_width_mm,
             slicer_flavour: job.flavour.flavour.name().to_owned(),
             target_slicer: summary
                 .probes
@@ -227,6 +230,9 @@ impl ColoredPackReport {
                 .chain(floor_warning(args.foreign_gap_floor))
                 .chain(fallback_warning(args.support_source, &summary.support_source))
                 .chain(hybrid_warning(&summary.probes))
+                .chain(summary.probes.iter().any(|p| matches!(p.model.as_deref(),
+                    Some("organic_angle_refit" | "independent_tree_envelope"))).then(||
+                    "Support geometry is estimated without slicing. Check the final slice before printing.".to_owned()))
                 .collect(),
             class_counts,
             member: summary.member.clone(),

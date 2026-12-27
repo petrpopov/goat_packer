@@ -30,8 +30,12 @@ cp "${CARGO_TARGET_DIR:-target}/wasm32-wasip1/release/colored_3mf_packer.wasm" f
   VITE_STANDALONE=true bun test-wasm-extra.mjs
   # Optional workstation regression gate. Never copy the corpus or its
   # results into the website, Docker build context or public repository.
-  if [[ -n ${GOAT_PACK_CASES:-} ]]; then
-    VITE_STANDALONE=true VITE_SERVER_MODE=false bun bench-packing.mjs "$GOAT_PACK_CASES"
+  cases=${GOAT_PACK_CASES:-}
+  if [[ -z "$cases" && -f ../var/free-regression.json ]]; then
+    cases=../var/free-regression.json
+  fi
+  if [[ -n "$cases" ]]; then
+    VITE_STANDALONE=true VITE_SERVER_MODE=false bun bench-packing.mjs "$cases"
   fi
   if [[ "$url" == https://goatpacker.top ]]; then
     set -a

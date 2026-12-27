@@ -10,6 +10,8 @@
 //! not wall time. Layouts are independent units; rayon reduces them in input order.
 
 mod compact;
+mod refit;
+pub use refit::refit_layout;
 mod grow;
 mod insert;
 mod penetration;

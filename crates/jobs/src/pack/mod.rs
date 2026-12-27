@@ -12,6 +12,7 @@
 
 pub mod args;
 mod assembly;
+mod auto_fit;
 pub mod benchmark;
 mod body_cache;
 mod class_print;
@@ -63,15 +64,32 @@ use verify::PlateRun;
 /// Pack, validate and write a project; returns the same report that accompanies the 3MF.
 pub fn run(mut args: Args) -> AppResult<ColoredPackReport> {
     args.cache_missed = Default::default();
-    let job = Job::open(args)?;
+    let mut job = Job::open(args)?;
     measured::check_export(&job)?;
     progress::plan(&stage_plan(&job));
     // `--finish-state`: the plate was packed by an earlier run; its plan and layout come back
     // from the state file and only the verification runs.
     let (state, verify) = match &job.args.finish_state {
-        Some(path) => (load_state(path)?, true),
+        Some(path) => {
+            let state = load_state(path)?;
+            if let Some(width) = state.summary.auto_tower_width_mm {
+                let setting = args::parse_tower_width(&width.to_string())?;
+                if job.args.explicit_tower_width && job.args.tower_width != setting {
+                    return Err("tower width differs from saved automatic layout".into());
+                }
+                let mut args = job.args.clone();
+                args.tower_width = setting;
+                job = Job::open(args)?;
+            }
+            (state, true)
+        }
         None => {
-            let state = prepare_plate(&job)?;
+            let state = if let Some(state) = auto_fit::automatic(&mut job)? {
+                state
+            } else {
+                let base = prepare_plate(&job)?;
+                auto_fit::challenge(&mut job, base)?
+            };
             let verify = job.args.verify;
             (state, verify)
         }

@@ -51,6 +51,22 @@ impl FreeMap {
             .is_some_and(|(row, column)| self.rows[row][column / 64] & (1u64 << (column % 64)) != 0)
     }
 
+    /// Keep a closed rectangle of origin grid points. Used by the final
+    /// refit, where the edge test also covers the other half-turn's reach.
+    pub(super) fn intersect_bounds(&mut self, left: i32, bottom: i32, right: i32, top: i32) {
+        let start = self.min_x;
+        let end = start + self.width as i32;
+        for row in 0..self.rows.len() {
+            let y = self.min_y + row as i32;
+            if y < bottom || y > top {
+                self.rows[row].fill(0);
+            } else {
+                self.clear(y, start, left);
+                self.clear(y, right + 1, end);
+            }
+        }
+    }
+
     /// Number of free origins.
     pub fn count(&self) -> usize {
         self.rows

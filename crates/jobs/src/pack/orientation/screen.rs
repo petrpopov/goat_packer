@@ -33,7 +33,9 @@ pub(super) fn screen(job: &Job, turns: &[f64], base: &Modelled) -> AppResult<Scr
         // A worker score only ranks the shortlist. Finalists are still fully packed,
         // compared and validated by the ordinary Rust path, with the original tie order.
         #[cfg(target_family = "wasm")]
-        if let Some(score) = crate::pack::web_tasks::completed_score(index, turn)? {
+        if !super::super::auto_fit::eligible(job)
+            && let Some(score) = crate::pack::web_tasks::completed_score(index, turn)?
+        {
             counts.push(score);
             continue;
         }

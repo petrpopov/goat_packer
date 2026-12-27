@@ -48,6 +48,8 @@ The script pipes a compressed Docker image over SSH. No registry or server build
 
 ### Optional private packing regression check
 
+On a workstation with a private test corpus, save its manifest as `var/free-regression.json`. Both build-only and public deployments automatically run it unless `GOAT_PACK_CASES` selects another manifest. Add a `"pristine": true` entry for the original single-object 3MF and its required minimum. This rejects embedded measurements and manual angles/widths, does not mount any imported library, requires a cold model prediction, and checks that a selected tower width actually reached the output. A measured test alone cannot protect the default upload path.
+
 To check the newly compiled worker and catalog **before publication**, run `GOAT_PACK_CASES="$PWD/var/cases.json" ./deploy.sh` from the repository root. Use an absolute manifest path; the check runs locally in `frontend/`. A failed case stops the deployment. To test an existing build separately, run `VITE_STANDALONE=true bun bench-packing.mjs ../var/cases.json` from `frontend/`. Keep the manifest and files **outside** `frontend/public/` and `frontend/dist/`. Paths inside it are relative to the manifest. Example:
 
 ```json

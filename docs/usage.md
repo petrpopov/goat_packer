@@ -28,6 +28,16 @@ cd frontend && bun install --frozen-lockfile && bun run dev
 
 Open <http://localhost:3007>. See server configuration in `apps/server/README.md`, [frontend and WASM](../frontend/README.md), and [deployment](../deploy/README.md).
 
+## Automatic placement from an original 3MF
+
+Open the **original single-object 3MF** and start packing. New Free jobs use dense packing and automatic orientation by default. Leave the tower width blank. This path requires no measurements, installed slicer or model upload.
+
+On eligible Bambu manual tree projects the packer searches the original angle and oblique directions relative to the principal axis of the part, with different tower widths. The symmetric layout is only a seed. Trees are recomputed for each actual angle and positions are corrected on a finer grid before independent raster and vector checks. The corresponding Snapmaker Orca search keeps the original 0°/180° pair because of differences between slicer builds on oblique roofs. In the regular search an alternative tower replaces the incumbent only if it fits more copies. See `auto_tower_width_mm` in the report.
+
+Support footprints may overlap **each other** by default. Restrictions against neighbouring bodies, the tower and plate edges still apply. Browser supports are predictions (`support_source: model`), not toolpaths. Check the slice in the intended slicer before printing. Counts depend on the input; unsupported projects may be refused.
+
+For a fixed width enter it explicitly. To keep the original orientation, disable auto orientation and enter zero. Repack an old job to recalculate it; past results are not overwritten.
+
 ## Reusing measured tree supports in Free
 
 The browser cannot run an installed slicer. Without matching observations, Free predicts an envelope for several possible trees. It may reserve more room than a measured tree. “Precise” does not run a slicer.

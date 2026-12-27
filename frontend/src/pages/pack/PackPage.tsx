@@ -16,7 +16,7 @@ import { trackEvent } from '@/privacy/Analytics';
 import { useUiStore } from '@/store/useUiStore';
 import { isActiveStatus } from '@/utils/jobs';
 import { effectiveSlicer, slicerOptions, type CustomBedInput } from '@/utils/printers';
-import { DEFAULT_PACK_FORM, EMPTY_BED, packFormData, packRequestParts } from './packFormValues';
+import { DEFAULT_PACK_FORM, EMPTY_BED, newLocalFile, packFormData, packRequestParts } from './packFormValues';
 import type { PackFormValues } from './packFormValues';
 import { rememberJobInput } from './jobWorkspace';
 import PackForm from './PackForm';
@@ -186,7 +186,8 @@ export default function PackPage() {
   /** Новый файл — новая упаковка: открытая задача к нему не относится (идущая продолжает работать). */
   const handleFileChange = (next: File | null) => {
     // A previous project's extra pair may not be measured for this file.
-    if (file || viewing) update('extraRotationDeg', '');
+    if (standalone && next) setDraftValues((current) => newLocalFile(current, next.name));
+    else if (file || viewing) update('extraRotationDeg', '');
     setFile(next);
     // Размеры своего стола от прошлого файла к новому не относятся: стол проекта нового 3MF заполнит их снова.
     setBed(EMPTY_BED);

@@ -58,6 +58,9 @@ fn probe_source() -> String {
 /// What the run found besides the layout, for the report.
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 pub struct PackSummary {
+    /// Actual setting used by the automatic tower search (not the column's outer span).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auto_tower_width_mm: Option<f64>,
     pub probes: Vec<ClassSummary>,
     /// Seconds the support model took (0 with probes).
     #[serde(default)]

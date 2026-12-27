@@ -379,6 +379,10 @@ function succeededContent(pack: PackJob, result: PackJobInfo, onRepack: () => vo
   if (result.supportModel === 'tree_hybrid_envelope') {
     parts.push(<>{tr('Tree Hybrid: поддержки рассчитаны по модели. Проверьте нарезку в Bambu Studio перед печатью.')}</>);
   }
+  if (result.supportModel === 'organic_angle_refit' || result.supportModel === 'independent_tree_envelope') {
+    parts.push(<>{tr('Поддержки рассчитаны по модели, без замеров. Проверьте нарезку.')}</>);
+  }
+  if (result.autoTowerWidthMm != null) parts.push(<>{tr('Ширина башни: {0} мм', result.autoTowerWidthMm)}</>);
   if (result.orientationDeg != null) parts.push(<>{tr('подобранный угол')} {result.orientationDeg}°</>);
   if (result.precision === 'fast') parts.push(<>{tr('быстрый расчёт')}</>);
   if (result.time) {

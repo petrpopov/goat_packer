@@ -94,6 +94,71 @@ pub(super) fn shelf_args(dir: &Path) -> Args {
 }
 
 #[test]
+fn offline_tree_search_starts_from_an_unmeasured_generated_project() {
+    let temp = tempfile::tempdir().unwrap();
+    let mut args = shelf_args(temp.path());
+    args.support_source = SupportSource::Offline;
+    let source = &args.source_3mf;
+    goat_packer::project_settings_edit::edit_project_settings_in_3mf(source, |s| {
+        s["support_style"] = "tree_organic".into();
+        s["support_type"] = "tree(manual)".into();
+        Ok(())
+    })
+    .unwrap();
+    let original = fs::read(source).unwrap();
+    assert!(args.probe_library.is_none());
+    let first = run(args.clone()).unwrap();
+    assert_eq!(first.support_source, "model");
+    assert!(!first.final_sliced && !first.pack_cached);
+    assert_eq!(first.object_count, args.max_objects);
+    assert!(first.auto_tower_width_mm.is_none());
+    assert!(first.orientation.is_some());
+    assert!(
+        first
+            .probes
+            .iter()
+            .all(|c| c.model.as_deref() == Some("organic_angle_refit"))
+    );
+    assert_eq!(fs::read(source).unwrap(), original);
+    let cold = fs::read(&args.output).unwrap();
+    let second = run(args.clone()).unwrap();
+    assert!(second.pack_cached);
+    assert_eq!(cold, fs::read(&args.output).unwrap());
+}
+
+#[test]
+fn independent_tree_reach_preserves_the_original_slicer_settings() {
+    let temp = tempfile::tempdir().unwrap();
+    let mut args = shelf_args(temp.path());
+    args.support_source = SupportSource::Offline;
+    goat_packer::project_settings_edit::edit_project_settings_in_3mf(&args.source_3mf, |s| {
+        s["support_style"] = "default".into();
+        s["independent_support_layer_height"] = "1".into();
+        Ok(())
+    })
+    .unwrap();
+    let result = run(args.clone()).unwrap();
+    assert_eq!(result.support_source, "model");
+    assert!(result.supports_detected && !result.final_sliced);
+    assert!(
+        result
+            .probes
+            .iter()
+            .all(|c| c.model.as_deref() == Some("independent_tree_envelope"))
+    );
+    let checked = source_project_settings(&args.output).unwrap();
+    assert_eq!(checked["independent_support_layer_height"], "1");
+    assert_eq!(checked["support_style"], "default");
+    assert_eq!(checked["support_type"], "tree(auto)");
+    goat_packer::project_settings_edit::edit_project_settings_in_3mf(&args.source_3mf, |s| {
+        s["raft_layers"] = "2".into();
+        Ok(())
+    })
+    .unwrap();
+    assert!(run(args).unwrap_err().to_string().contains("raft_layers"));
+}
+
+#[test]
 fn tree_hybrid_packs_without_a_slicer_and_preserves_the_project_style() {
     let temp = tempfile::tempdir().unwrap();
     let mut args = shelf_args(temp.path());

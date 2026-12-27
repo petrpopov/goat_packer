@@ -82,6 +82,7 @@ pub fn test_args(work_dir: &Path) -> Args {
         keep_own_gap: true,
         // The fixtures' own towers, as the tests measured them.
         tower_width: None,
+        explicit_tower_width: false,
         finish_state: None,
         slicer: None,
     }

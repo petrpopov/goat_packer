@@ -44,6 +44,12 @@ async function check(entry, index) {
   const minimum = Math.max(reference, entry.minimum ?? 0);
   assert(Number.isInteger(minimum) && minimum > 0, 'Specify a positive minimum or reference');
   const input = read(relative(entry.file));
+  if (entry.pristine) {
+    assert(!entry.measured && entry.angle === undefined && !entry.extraRotationDeg && entry.towerWidth === undefined,
+      'A pristine run must use automatic settings');
+    const embedded = unzipSync(input, {filter: ({name}) => name === 'Metadata/goat_measured_supports.json'});
+    assert.equal(Object.keys(embedded).length, 0, 'Use an unmodified input, not a measured 3MF');
+  }
   const detected = await detectInBrowser(new File([input], 'input.3mf'), catalog.profiles, true);
   const profile = catalog.packer[detected.profileId];
   assert(profile, 'Printer not detected');
@@ -55,7 +61,7 @@ async function check(entry, index) {
   else if (!entry.extraRotationDeg) form.set('autoOrient', 'true');
   if (entry.extraRotationDeg) form.set('extraRotationDeg', String(entry.extraRotationDeg));
   const files = {
-    ...measurements,
+    ...(entry.pristine ? {} : measurements),
     [paths.input]: input,
     [paths.profile]: new TextEncoder().encode(JSON.stringify(profile)),
   };
@@ -64,7 +70,7 @@ async function check(entry, index) {
     const run = await independentPack({
       module,
       files,
-      args: localPackArgs(form, false, !!config.measurements),
+      args: localPackArgs(form, false, !entry.pristine && !!config.measurements),
       threads: form.has('autoOrient') ? 4 : 2,
       env: { GOAT_LOG_FORMAT: 'json', RUST_MIN_STACK: '8388608' },
       dirs: [paths.workDir, paths.cacheDir],
@@ -81,6 +87,15 @@ async function check(entry, index) {
     assert.equal(report.clearance_mm, 0.7);
     assert.equal(report.final_sliced, false);
     if (entry.measured) assert.equal(report.support_source, 'saved_probe');
+    if (entry.pristine) {
+      assert.equal(report.support_source, 'model');
+      assert.equal(report.pack_cached, warm, 'Expected a cold run followed by a cache hit');
+      if (report.auto_tower_width_mm != null) {
+        const name = 'Metadata/project_settings.config';
+        const raw = unzipSync(plate, { filter: (e) => e.name === name })[name];
+        assert.equal(Number(JSON.parse(strFromU8(raw)).prime_tower_width), report.auto_tower_width_mm);
+      }
+    }
     if (entry.extraRotationDeg) assert.equal(report.class_counts.length, 4);
     console.log(
       JSON.stringify({
@@ -93,6 +108,7 @@ async function check(entry, index) {
         seconds: run.seconds,
         source: report.support_source,
         angle: report.orientation?.turn_deg,
+        towerWidth: report.auto_tower_width_mm,
         sha256: createHash('sha256').update(plate).digest('hex'),
       })
     );

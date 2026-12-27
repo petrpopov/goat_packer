@@ -13,6 +13,9 @@
 
 mod screen;
 mod shortlist;
+pub(super) fn principal_axis(print: &goat_packer::ObjectPrint) -> Option<f64> {
+    shortlist::heading(&print.silhouette)
+}
 
 use goat_packer::{
     pack::{Member, PackOutcome},

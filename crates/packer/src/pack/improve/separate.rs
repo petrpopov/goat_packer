@@ -73,7 +73,7 @@ impl Field<'_> {
             .sum()
     }
 
-    fn weighted(
+    fn weighted<const FIT: bool>(
         &self,
         items: &[PixelPlacement],
         weights: &Weights,
@@ -88,7 +88,7 @@ impl Field<'_> {
                 if d == 0 {
                     0.0
                 } else {
-                    d as f32 * weights.get(i, j)
+                    penalty::<FIT>(d) * weights.get(i, j)
                 }
             })
             .sum()
@@ -96,7 +96,7 @@ impl Field<'_> {
 
     /// `weighted` when it is below `limit`, else `None`. The terms are never negative, so a
     /// partial sum at the limit already decides: the scan stops there, with the same answer.
-    fn weighted_below(
+    fn weighted_below<const FIT: bool>(
         &self,
         items: &[PixelPlacement],
         weights: &Weights,
@@ -111,7 +111,7 @@ impl Field<'_> {
             let o = items[j];
             let d = self.depth.at(o.class, at.class, at.x - o.x, at.y - o.y);
             if d != 0 {
-                sum += d as f32 * weights.get(i, j);
+                sum += penalty::<FIT>(d) * weights.get(i, j);
                 if sum >= limit {
                     return None;
                 }
@@ -119,6 +119,12 @@ impl Field<'_> {
         }
         (sum < limit).then_some(sum)
     }
+}
+
+// A refit starts with many small conflicts at once. A quadratic penalty
+// prefers spreading the residual error over pushing one pair deep inside.
+fn penalty<const FIT: bool>(d: u32) -> f32 {
+    if FIT { (d as f32).powi(2) } else { d as f32 }
 }
 
 /// Symmetric pair weights, initially 1. Most insertions touch only a few
@@ -148,6 +154,15 @@ impl Weights {
 /// Tries to resolve every overlap within `max_iters` iterations. Every copy is
 /// mobile, in index order. On success `items` holds the legal layout.
 pub(super) fn separate(field: &Field, items: &mut [PixelPlacement], max_iters: usize) -> bool {
+    resolve::<false>(field, items, max_iters)
+}
+
+pub(super) fn refit(field: &Field, items: &mut [PixelPlacement]) -> bool {
+    resolve::<true>(field, items, 2500)
+}
+
+fn resolve<const FIT: bool>(field: &Field, items: &mut [PixelPlacement], max_iters: usize) -> bool {
+    let patience = if FIT { 250 } else { STALL_ITERATIONS };
     let mut weights = Weights::new(items.len());
     let mut totals: Vec<_> = (0..items.len())
         .map(|i| overlap_of(field, items, i))
@@ -171,14 +186,14 @@ pub(super) fn separate(field: &Field, items: &mut [PixelPlacement], max_iters: u
         }
         if total < best_total {
             (best_total, best_iteration) = (total, iteration);
-        } else if iteration - best_iteration > STALL_ITERATIONS {
+        } else if iteration - best_iteration > patience {
             return false;
         }
         let mut improved = false;
         for k in 0..colliding.len() {
             let i = colliding[(k + iteration) % colliding.len()];
             let old = items[i];
-            if totals[i] != 0 && move_item(field, items, &weights, i, &mut near) {
+            if totals[i] != 0 && move_item::<FIT>(field, items, &weights, i, &mut near) {
                 update_overlaps(field, items, i, old, &near, &mut totals);
                 improved = true;
             }
@@ -224,7 +239,7 @@ pub(super) fn overlap_of(field: &Field, items: &[PixelPlacement], i: usize) -> u
 
 /// Coordinate descent step of copy `i`: the best position on the x line through it (every
 /// class), then on the y line. True when the copy moved. `near` is a scratch buffer.
-fn move_item(
+fn move_item<const FIT: bool>(
     field: &Field,
     items: &mut [PixelPlacement],
     weights: &Weights,
@@ -232,15 +247,21 @@ fn move_item(
     near: &mut Vec<usize>,
 ) -> bool {
     let start = items[i];
+    let radius = if FIT { 18 } else { MOVE_RADIUS };
     near.clear();
-    near.extend(field.near(items, start.x, start.y, 2 * MOVE_RADIUS, Some(i)));
+    near.extend(field.near(items, start.x, start.y, 2 * radius, Some(i)));
     let near = near.as_slice();
-    let mut best = (field.weighted(items, weights, i, near, start), start);
-    for axis in 0..2 {
-        let at = best.1;
-        let line = (-MOVE_RADIUS..=MOVE_RADIUS).flat_map(|d| {
+    let mut best = (field.weighted::<FIT>(items, weights, i, near, start), start);
+    for axis in 0..if FIT { 4 } else { 2 } {
+        let at = if FIT { start } else { best.1 };
+        let line = (-radius..=radius).flat_map(|d| {
             (0..field.depth.classes()).map(move |class| {
-                let (dx, dy) = if axis == 0 { (d, 0) } else { (0, d) };
+                let (dx, dy) = match axis {
+                    0 => (d, 0),
+                    1 => (0, d),
+                    2 => (d, d),
+                    _ => (d, -d),
+                };
                 PixelPlacement {
                     class,
                     x: at.x + dx,
@@ -248,14 +269,14 @@ fn move_item(
                 }
             })
         });
-        consider(field, items, weights, i, near, line, &mut best);
+        consider::<FIT>(field, items, weights, i, near, line, &mut best);
     }
     items[i] = best.1;
     best.1 != start
 }
 
 /// Lowers `best` to the first strictly cheaper free position of `positions`.
-fn consider(
+fn consider<const FIT: bool>(
     field: &Field,
     items: &[PixelPlacement],
     weights: &Weights,
@@ -271,7 +292,9 @@ fn consider(
         if p == best.1 || !field.free[p.class].contains(p.x, p.y) {
             continue;
         }
-        if let Some(cost) = field.weighted_below(items, weights, i, near, p, best.0 - EPSILON) {
+        if let Some(cost) =
+            field.weighted_below::<FIT>(items, weights, i, near, p, best.0 - EPSILON)
+        {
             *best = (cost, p);
         }
     }
