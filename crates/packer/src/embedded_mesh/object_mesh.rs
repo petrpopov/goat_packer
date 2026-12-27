@@ -219,6 +219,10 @@ impl ProjectMeshes {
 
     pub fn mesh(&mut self, index: usize) -> io::Result<ObjectMesh> {
         let (id, transform) = self.item(index)?;
+        ObjectMesh::from_plate_parts(self.parts(id, &transform)?).map_err(invalid_data)
+    }
+
+    fn parts(&mut self, id: u32, transform: &Matrix) -> io::Result<Vec<Part>> {
         let kinds = part_kinds(self.config.as_deref(), id)?;
         let mut collector = PartCollector {
             archive: &mut self.archive,
@@ -226,9 +230,25 @@ impl ProjectMeshes {
             kinds,
             parts: Vec::new(),
         };
-        collector.object(CORE_MODEL_ENTRY, id, &transform, None, 0)?;
-        ObjectMesh::from_plate_parts(collector.parts).map_err(invalid_data)
+        collector.object(CORE_MODEL_ENTRY, id, transform, None, 0)?;
+        Ok(collector.parts)
     }
+}
+
+/// A collision STL for the build object, not just its first mesh. Apply
+/// all component transforms but *not* the build item: verify_outputs
+/// applies the latter to the STL when it checks each placement.
+pub fn build_object_triangles(source: &Path) -> io::Result<Vec<[(f64, f64, f64); 3]>> {
+    let mut project = ProjectMeshes::open(source)?;
+    let (id, _) = project.item(0)?;
+    let parts = project.parts(id, &super::parse_transform("").map_err(invalid_data)?)?;
+    Ok(parts
+        .iter()
+        .filter(|part| part.kind == PartKind::Normal)
+        .flat_map(|part| {
+            (0..part.triangles.len()).map(move |i| part.corners(i).map(|[x, y, z]| (x, y, z)))
+        })
+        .collect())
 }
 
 /// Walks the component tree of the build item, loading model parts on first use.

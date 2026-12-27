@@ -21,6 +21,10 @@ pub const MODEL_VERSION: u32 = 2; // The producer build is recorded from the pro
 pub fn cache_key(job: &Job, rotation_deg: f64, centre: Point) -> AppResult<String> {
     let mut hash = Sha256::new();
     hash.update(MODEL_VERSION.to_le_bytes());
+    // Pre-build-item jobs could measure only the first local part.
+    // New Orca probes also record their producer. Invalidate the on-disk
+    // probe cache, not the format of compatible portable observations.
+    hash.update(b"build-item-probes-v3");
     hash_mesh(&mut hash, &job.mesh);
     for value in job.frame.source.iter().chain(&[job.frame.origin.0, job.frame.origin.1]) {
         hash.update(value.to_le_bytes());
@@ -107,7 +111,7 @@ fn hash_bytes(hash: &mut Sha256, bytes: &[u8]) {
     hash.update(bytes);
 }
 
-fn hash_mesh(hash: &mut Sha256, mesh: &ObjectMesh) {
+pub(super) fn hash_mesh(hash: &mut Sha256, mesh: &ObjectMesh) {
     for part in &mesh.parts {
         hash_bytes(hash, format!("{:?}", part.kind).as_bytes());
         hash.update(part.source_id.to_le_bytes());

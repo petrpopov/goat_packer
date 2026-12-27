@@ -163,11 +163,107 @@ pub(super) struct CoreRebuild<'a> {
     pub frame: Option<ItemFrame>,
 }
 
+/// A 3MF can store the part meshes in the core document, before the actual
+/// assembly named by the build item. Move those resources to a shared part
+/// so their ids cannot clash with the ids assigned to the clones. Keep the
+/// transforms on the components (and the paint on the original triangles).
+fn share_local_parts(
+    entries: &mut super::archive::Entries,
+    events: &mut [Event<'static>],
+    layout: &CoreLayout,
+    template: (usize, usize),
+) -> Result<(), String> {
+    use super::archive::{RELATIONSHIPS_ENTRY, entry, set_entry};
+
+    const PART: &str = "3D/Objects/assembly_parts.model";
+    const PRODUCTION: &str = "http://schemas.microsoft.com/3dmanufacturing/production/2015/06";
+    let mut local = false;
+    for event in &mut events[template.0..template.1] {
+        if element_is(event, "component")
+            && let Event::Start(start) | Event::Empty(start) = event
+            && attribute_value(start, "p:path")?.is_none()
+        {
+            set_attribute(start, "p:path", &format!("/{PART}"))?;
+            local = true;
+        }
+    }
+    let (root, end) = root_span(events)?;
+    if let Event::Start(model) = &mut events[root]
+        && attribute_value(model, "xmlns:p")?.is_none()
+    {
+        set_attribute(model, "xmlns:p", PRODUCTION)?;
+    }
+    if !local {
+        return Ok(());
+    }
+    if entry(entries, PART).is_some() {
+        return Err(format!("assembly part already exists: {PART}"));
+    }
+    let mut part = vec![events[root].clone()];
+    part.extend_from_slice(&events[layout.resources_start..template.0]);
+    part.extend_from_slice(&events[template.1..=layout.resources_end]);
+    part.push(Event::Empty(BytesStart::new("build")));
+    part.push(events[end - 1].clone());
+    set_entry(entries, PART, write_events(&part)?);
+
+    let rels = entry(entries, RELATIONSHIPS_ENTRY).unwrap_or(
+        br#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>"#,
+    );
+    let mut relations = parse_events(rels, RELATIONSHIPS_ENTRY)?;
+    if let Some((i, Event::Empty(root))) = relations
+        .iter()
+        .enumerate()
+        .find(|(_, event)| element_is(event, "Relationships"))
+    {
+        let start = root.clone();
+        let close = start.to_end().into_owned();
+        relations.splice(i..=i, [Event::Start(start), Event::End(close)]);
+    }
+    let (_, end) = root_span(&relations)?;
+    let mut link = BytesStart::new("Relationship");
+    link.push_attribute(("Target", format!("/{PART}").as_str()));
+    link.push_attribute(("Id", "goat-assembly-parts"));
+    link.push_attribute((
+        "Type",
+        "http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel",
+    ));
+    relations.insert(end - 1, Event::Empty(link));
+    set_entry(entries, RELATIONSHIPS_ENTRY, write_events(&relations)?);
+    Ok(())
+}
+
 impl CoreRebuild<'_> {
-    pub(super) fn apply(&self, core: &[u8]) -> Result<Vec<u8>, String> {
-        let events = parse_events(core, CORE_MODEL_ENTRY)?;
+    pub(super) fn apply(
+        &self,
+        core: &[u8],
+        entries: &mut super::archive::Entries,
+    ) -> Result<Vec<u8>, String> {
+        let mut events = parse_events(core, CORE_MODEL_ENTRY)?;
         let layout = locate_core_layout(&events)?;
-        let template_span = layout.object_spans[0];
+        let template_span = if layout.object_spans.len() > 1 {
+            let item = events[layout.build_start..]
+                .iter()
+                .find(|e| element_is(e, "item"));
+            let Some(Event::Start(start) | Event::Empty(start)) = item else {
+                return Err("multiple resources without a build item".into());
+            };
+            let id = attribute_value(start, "objectid")?.ok_or("build item missing objectid")?;
+            let mut found = None;
+            for &(i, end) in &layout.object_spans {
+                if let Event::Start(obj) | Event::Empty(obj) = &events[i]
+                    && attribute_value(obj, "id")?.as_ref() == Some(&id)
+                {
+                    if found.is_some() {
+                        return Err("duplicate build object id".into());
+                    }
+                    found = Some((i, end));
+                }
+            }
+            found.ok_or("build item references a missing resource")?
+        } else {
+            layout.object_spans[0]
+        };
+        share_local_parts(entries, &mut events, &layout, template_span)?;
         let source_object_id = match &events[template_span.0] {
             Event::Start(start) | Event::Empty(start) => attribute_value(start, "id")?
                 .ok_or_else(|| "template object has no id".to_owned())?,
@@ -225,15 +321,23 @@ impl CoreRebuild<'_> {
             set_attribute(start, "p:UUID", &stable_uuid(kind, index))?;
         }
         if !inline {
+            let mut part = 0;
             for event in object_events.iter_mut().skip(1) {
                 if element_is(event, "component") {
                     if let Event::Start(start) | Event::Empty(start) = event {
-                        set_attribute(start, "p:UUID", &stable_uuid("component", index))?;
-                        if let Some(paths) = self.component_paths {
+                        let tag = if part == 0 {
+                            "component".to_owned()
+                        } else {
+                            format!("component-{part}")
+                        };
+                        set_attribute(start, "p:UUID", &stable_uuid(&tag, index))?;
+                        if part == 0
+                            && let Some(paths) = self.component_paths
+                        {
                             set_attribute(start, "p:path", &paths[index])?;
                         }
                     }
-                    break; // the Python `find` rewrites only the first component
+                    part += 1;
                 }
             }
         }

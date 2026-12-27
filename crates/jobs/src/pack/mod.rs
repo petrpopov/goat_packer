@@ -13,6 +13,7 @@
 pub mod args;
 mod assembly;
 pub mod benchmark;
+mod body_cache;
 mod class_print;
 mod from_model;
 mod gaps;

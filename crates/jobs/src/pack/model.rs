@@ -49,13 +49,25 @@ pub struct Modelled {
 /// slicer flavour and whether optional offline observations exist. A failed parse is dealt
 /// with by the normal `Unsupported` fallback; a broken archive/mesh is still an error.
 fn auto_probes(job: &Job) -> bool {
-    job.args.support_source == SupportSource::Auto
-        && job
-            .model_settings()
-            .is_ok_and(|s| s.enable_support && (s.is_tree_hybrid()
-                // Explicit interface slots used to trigger the native slicer fallback.
-                // Keep measurements as the default even when offline prediction is possible.
-                || (s.support_style == "tree_organic" && s.support_interface_filament != 0)))
+    if job.args.support_source != SupportSource::Auto {
+        return false;
+    }
+    // A single-extruder Orca tower depends on the flush volume. If the
+    // tower model cannot size it, native Auto must measure rather than
+    // silently treating the unknown tower as an empty one.
+    if job.build == goat_packer::first_layer::SlicerBuild::Orca25
+        && job.settings.flag("single_extruder_multi_material") == Some(true)
+        && job.settings.flag("enable_prime_tower") == Some(true)
+        && job.settings.texts("filament_colour").len() > 1
+    {
+        return true;
+    }
+    job.model_settings().is_ok_and(|s| {
+        s.enable_support
+            && (s.is_tree_hybrid()
+                || (matches!(s.support_style.as_str(), "tree_organic" | "organic")
+                    && s.support_interface_filament != 0))
+    })
 }
 
 pub(super) fn starts_with_probes(job: &Job) -> bool {
@@ -117,7 +129,7 @@ pub(super) fn plate_from_probes(
         summaries.push(ClassSummary {
             rotation_deg: probe.rotation_deg,
             model: saved.then(|| {
-                if job.model_settings().is_ok_and(|s| s.support_style == "tree_organic") {
+                if job.model_settings().is_ok_and(|s| !s.is_tree_hybrid()) {
                     "tree_organic_measured".to_owned()
                 } else {
                     super::measured::METHOD.to_owned()

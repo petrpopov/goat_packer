@@ -232,3 +232,241 @@ fn native_auto_preserves_slicer_priority_for_organic_interface_material() {
         assert_eq!(crate::pack::model::starts_with_probes(&job), expected);
     }
 }
+
+#[test]
+fn offline_auto_uses_complete_observations_without_a_predicted_screen() {
+    // A user loading the original file should get the same measurements as
+    // the portable file. Do not silently rotate a measured tree to 0/180.
+    let temp = tempfile::tempdir().unwrap();
+    let mut args = shelf_args(temp.path());
+    args.probe_library = Some(temp.path().join("measurements"));
+    args.support_source = SupportSource::Offline;
+    args.orientation = Orientation::Auto;
+    edit_project_settings_in_3mf(&args.source_3mf, |v| {
+        v["support_style"] = serde_json::json!("tree_organic");
+        v["support_type"] = serde_json::json!("tree(manual)");
+        Ok(())
+    })
+    .unwrap();
+    let original = Job::open(args.clone()).unwrap();
+    let path = temp.path().join("measured.3mf");
+    let mut obs = observations();
+    for p in &mut obs {
+        p.rotation_deg += 37.;
+    }
+    export(&original, &path, &obs).unwrap();
+    let from_library = run(args.clone()).unwrap();
+    let report = from_library.orientation.as_ref().unwrap();
+    assert_eq!(report.turn_deg, 37.);
+    assert!(report.screened.is_empty());
+    assert_eq!(report.packed.len(), 1);
+    assert_eq!(from_library.support_source, SOURCE);
+    assert_eq!(
+        from_library.levels.len(),
+        1,
+        "custom resolution must stay unchanged"
+    );
+    args.probe_library = None;
+    args.source_3mf = path;
+    let portable = run(args).unwrap();
+    assert_eq!(portable.object_count, from_library.object_count);
+    assert_eq!(portable.orientation.unwrap().turn_deg, 37.);
+}
+
+#[test]
+fn a_four_angle_library_can_also_serve_the_standard_pair() {
+    let temp = tempfile::tempdir().unwrap();
+    let mut args = shelf_args(temp.path());
+    args.support_source = SupportSource::Offline;
+    args.orientation = Orientation::Auto;
+    let original = Job::open(args.clone()).unwrap();
+    let mut probes = observations();
+    probes.extend(observations().into_iter().map(|mut p| {
+        p.rotation_deg += 60.;
+        p
+    }));
+    args.source_3mf = temp.path().join("four.3mf");
+    export(&original, &args.source_3mf, &probes).unwrap();
+    for pair in [vec![0., 180.], vec![0., 180., 60., 240.]] {
+        args.rotations = pair.clone();
+        let job = Job::open(args.clone()).unwrap();
+        assert_eq!(calibrated_turn(&job), Some(0.));
+        let plan = plate(&job, &pair).unwrap().unwrap().plan;
+        assert_eq!(plan.prints.len(), pair.len());
+    }
+    args.rotations = vec![0., 180., 90., 270.];
+    let incompatible = Job::open(args).unwrap();
+    assert!(calibrated_turn(&incompatible).is_none());
+    assert!(
+        plate(&incompatible, &incompatible.args.rotations)
+            .unwrap()
+            .is_none()
+    );
+}
+
+#[test]
+fn omitted_offline_angle_reuses_a_measured_pair_but_typed_zero_stays_fixed() {
+    use crate::pack::args::parse_args_from;
+    let temp = tempfile::tempdir().unwrap();
+    let args = shelf_args(temp.path());
+    let path = temp.path().join("measured.3mf");
+    let mut obs = observations();
+    for p in &mut obs {
+        p.rotation_deg += 37.;
+    }
+    export(&Job::open(args.clone()).unwrap(), &path, &obs).unwrap();
+    let simulate = |input: &Path, extra: &[&str]| {
+        let flags = [
+            "--source",
+            input.to_str().unwrap(),
+            "--profile",
+            args.profile_path.to_str().unwrap(),
+            "--output",
+            args.output.to_str().unwrap(),
+            "--slicer-flavour",
+            "bambu-02.09",
+            "--support-source",
+            "offline",
+            "--max-objects",
+            "3",
+            "--resolution",
+            "0.5",
+        ];
+        let parsed = parse_args_from(
+            flags
+                .into_iter()
+                .chain(extra.iter().copied())
+                .map(str::to_owned),
+        )
+        .unwrap();
+        run(parsed).unwrap()
+    };
+    let blank = simulate(&path, &[]);
+    assert_eq!(blank.support_source, SOURCE);
+    assert_eq!(blank.orientation.unwrap().turn_deg, 37.);
+    for explicit in [
+        simulate(&path, &["--orientation", "0"]),
+        simulate(&args.source_3mf, &[]),
+    ] {
+        assert_eq!(explicit.support_source, "model");
+        assert!(explicit.orientation.is_none());
+    }
+}
+
+#[test]
+fn a_newer_patch_may_use_same_series_measurements_but_not_predictions_of_another_family() {
+    let temp = tempfile::tempdir().unwrap();
+    let mut args = shelf_args(temp.path());
+    args.support_source = SupportSource::Offline;
+    let mut job = Job::open(args).unwrap();
+    job.flavour.approximated = true;
+    assert!(!patch_compatible(&job, Some("BambuStudio-02.10.01.01")));
+    assert!(!patch_compatible(&job, Some("OrcaSlicer-2.5.1")));
+    assert!(patch_compatible(&job, Some("BambuStudio-02.09.02.62")));
+    job.flavour.flavour = Flavour::Bambu0208;
+    assert!(!patch_compatible(&job, Some("BambuStudio-02.09.02.62")));
+}
+
+#[test]
+fn precise_measured_manual_trees_get_an_extra_level_unless_overridden() {
+    use crate::pack::args::parse_args_from;
+    let temp = tempfile::tempdir().unwrap();
+    let args = shelf_args(temp.path());
+    edit_project_settings_in_3mf(&args.source_3mf, |v| {
+        v["support_style"] = serde_json::json!("tree_organic");
+        v["support_type"] = serde_json::json!("tree(manual)");
+        Ok(())
+    })
+    .unwrap();
+    let levels = |extra: &[&str]| {
+        let options = [
+            "--source",
+            args.source_3mf.to_str().unwrap(),
+            "--output",
+            args.output.to_str().unwrap(),
+            "--profile",
+            args.profile_path.to_str().unwrap(),
+            "--slicer-flavour",
+            "bambu-02.09",
+            "--support-source",
+            "probe",
+        ];
+        let a = parse_args_from(options.iter().chain(extra).map(|s| s.to_string())).unwrap();
+        Job::open(a).unwrap().args.resolutions
+    };
+    assert_eq!(levels(&[]), [0.25, 0.2, 0.16]);
+    assert_eq!(levels(&["--precision", "fast"]), [0.25]);
+    assert_eq!(levels(&["--resolutions", "0.25,0.2"]), [0.25, 0.2]);
+    assert_eq!(levels(&["--resolution", "0.5"]), [0.5]);
+    assert_eq!(levels(&["--layout", "grid"]), [0.25, 0.2]);
+}
+
+#[test]
+fn actual_banded_measurements_can_cover_independently_spaced_tree_layers() {
+    let temp = tempfile::tempdir().unwrap();
+    let mut args = shelf_args(temp.path());
+    edit_project_settings_in_3mf(&args.source_3mf, |v| {
+        v["support_style"] = serde_json::json!("default");
+        v["independent_support_layer_height"] = serde_json::json!("1");
+        Ok(())
+    })
+    .unwrap();
+    args.support_source = SupportSource::Probe;
+    args.export_probes = Some(temp.path().join("observed.3mf"));
+    let job = Job::open(args.clone()).unwrap();
+    let observations = observations();
+    assert!(check_export(&job).is_ok());
+    assert_eq!(job.args.foreign_gaps[0].base_mm, job.args.clearance);
+    export(&job, args.export_probes.as_ref().unwrap(), &observations).unwrap();
+    args.source_3mf = args.export_probes.take().unwrap();
+    args.support_source = SupportSource::Offline;
+    let input = Job::open(args.clone()).unwrap();
+    assert_eq!(input.args.foreign_gaps[0].base_mm, input.args.clearance);
+    assert!(plate(&input, &[0., 180.]).unwrap().is_some());
+    args.support_source = SupportSource::Model;
+    assert!(
+        run(args).is_err(),
+        "still cannot predict an independent layer grid"
+    );
+}
+
+#[test]
+fn observed_orca_trees_are_bound_to_the_actual_slicer_family() {
+    let banner =
+        b"; HEADER_BLOCK_START\n; generated by OrcaSlicer 2.5.1 on 2026-12-27 at 14:59:00\n";
+    assert_eq!(producer(banner).as_deref(), Some("OrcaSlicer 2.5.1"));
+    for s in [
+        "OrcaSlicer 2.5.1",
+        "generated by OrcaSlicer 2.5.1-dev on today",
+        "generated by OrcaSlicer 2.4.0 on today",
+    ] {
+        assert!(producer(format!("; {s}\n").as_bytes()).is_none());
+    }
+    let temp = tempfile::tempdir().unwrap();
+    let mut args = shelf_args(temp.path());
+    edit_project_settings_in_3mf(&args.source_3mf, |v| {
+        v["support_style"] = serde_json::json!("organic");
+        v["support_type"] = serde_json::json!("tree(manual)");
+        Ok(())
+    })
+    .unwrap();
+    args.support_source = SupportSource::Probe;
+    args.export_probes = Some(temp.path().join("observed.3mf"));
+    let mut job = Job::open(args).unwrap();
+    let mut data = observations();
+    for probe in &mut data {
+        probe.producer = producer(banner);
+    }
+    assert!(
+        !valid(&job, &data),
+        "never import Orca feet into a Bambu project"
+    );
+    job.profile.slicer_kind = "orca".to_owned();
+    job.flavour.flavour = Flavour::Snapmaker240;
+    assert!(
+        !valid(&job, &observations()),
+        "never import Bambu feet into an Orca project"
+    );
+    assert!(check_export(&job).is_ok());
+    assert!(valid(&job, &data));
+}

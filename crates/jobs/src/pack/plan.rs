@@ -140,12 +140,42 @@ impl PackPlan {
         }
     }
 
+    /// Compute one rung without its predecessors. The JS workers send
+    /// these back to the coordinator, never directly to the user or cache.
+    #[cfg(any(test, target_family = "wasm"))]
+    pub(super) fn independent_level(&self, args: &Args, index: usize) -> AppResult<PackOutcome> {
+        let resolution = *ladder(args).get(index).ok_or("unknown packing level")?;
+        let options = PackOptions {
+            resolution,
+            resolutions: vec![resolution],
+            ..self.options(args)
+        };
+        let members = goat_packer::pack::ladder::members_for(index > 0, args.layout.members());
+        Ok(pack_members(
+            &self.prints,
+            &self.rules,
+            self.tower.as_ref(),
+            &options,
+            &members,
+        )?)
+    }
+
     /// One packing pass of the `--layout`'s methods over every class.
     pub fn pack(&self, args: &Args) -> AppResult<PackOutcome> {
         let options = self.options(args);
         let members = args.layout.members();
         self.cached(args, || {
-            pack_members(&self.prints, &self.rules, self.tower.as_ref(), &options, members)
+            #[cfg(target_family = "wasm")]
+            if let Some(level) = pack_cache::prepared_level(self, &options, members) {
+                return Ok(level);
+            }
+            pack_members(
+                &self.prints,
+                &self.rules,
+                self.tower.as_ref(),
+                &options,
+                members,
+            )
         })
     }
 
@@ -163,7 +193,18 @@ impl PackPlan {
         let options = self.options(args);
         let members = args.layout.members();
         self.cached(args, || {
-            refine_members(&self.prints, &self.rules, self.tower.as_ref(), &options, members, coarse)
+            #[cfg(target_family = "wasm")]
+            if let Some(level) = pack_cache::prepared_level(self, &options, members) {
+                return Ok(goat_packer::pack::ladder::merge_level(coarse, level));
+            }
+            refine_members(
+                &self.prints,
+                &self.rules,
+                self.tower.as_ref(),
+                &options,
+                members,
+                coarse,
+            )
         })
     }
 

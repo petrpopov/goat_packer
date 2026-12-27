@@ -13,14 +13,17 @@
 //!
 //! `load_object_mesh` is the slicer-free reader (design 2026-11-02 §4.1): every volume of the
 //! build item's object, with the item transform, in the object frame (`object_mesh`). The
-//! first-component functions below stay for the current pipeline until it moves over (I4).
+//! first-component functions below serve legacy callers; assembly uses `build_object_triangles`.
 
 mod model_file;
 mod object_mesh;
 mod part_types;
 
 pub(crate) use object_mesh::ProjectMeshes;
-pub use object_mesh::{ObjectMesh, Part, compose, determinant, load_object_mesh, sin_cos_degrees};
+pub use object_mesh::{
+    ObjectMesh, Part, build_object_triangles, compose, determinant, load_object_mesh,
+    sin_cos_degrees,
+};
 pub use part_types::PartKind;
 
 use std::{

@@ -163,10 +163,26 @@ fn slice_class(
         let dir = scratch.as_ref().map_or(dir, |t| t.path());
         let slice = slice_project(&job.profile, &project, 1, dir, &label)?;
         let producer = super::measured::producer(&slice.gcode);
-        if run == 1 { probe.producer = producer; } else if probe.producer != producer { probe.producer = None; }
-        let realization = realization_from_gcode(&slice.gcode, None, (centre.x, centre.y), probe.runs as u32)
-            .map_err(|error| format!("probe slice {label}: {error}"))?;
-        let growth = probe.absorb(&realization, tower_layers(&slice.gcode));
+        if run == 1 {
+            probe.producer = producer;
+        } else if probe.producer != producer {
+            probe.producer = None;
+        }
+        let realization =
+            realization_from_gcode(&slice.gcode, None, (centre.x, centre.y), probe.runs as u32)
+                .map_err(|error| format!("probe slice {label}: {error}"))?;
+        let mut tower = tower_layers(&slice.gcode);
+        if job.build == goat_packer::first_layer::SlicerBuild::Orca25
+            && let Some((x, y)) = job.tower_anchor
+            && let Some(at) = super::tower::observed_anchor(&slice.gcode, &tower)
+        {
+            // Union shapes in the same frame even if Orca snapped the
+            // nominal position before printing a particular probe.
+            for layer in &mut tower {
+                layer.extent = layer.extent.translated(x - at.x, y - at.y);
+            }
+        }
+        let growth = probe.absorb(&realization, tower);
         println!("{label}: union grew by {growth:.2} mm²");
     }
     probe.saturated = is_saturated(&probe.growth_mm2);

@@ -130,6 +130,24 @@ fn turn_zero_is_always_packed_then_the_best_screened_turn() {
 }
 
 #[test]
+fn a_flat_tie_can_add_one_challenger_without_losing_the_regular_winner() {
+    let scores = |pairs: &[(f64, usize)]| {
+        pairs
+            .iter()
+            .map(|&(turn_deg, count)| TurnCount { turn_deg, count })
+            .collect::<Vec<_>>()
+    };
+    let screened = scores(&[(10., 8), (15., 8), (65., 7), (100., 8)]);
+    let adjacent = scores(&[(10., 8), (15., 8), (65., 9), (100., 8)]);
+    let peak = scores(&[(10., 6), (15., 6), (65., 9), (100., 8)]);
+    assert_eq!(flat_challenger(&screened, &adjacent, 10.), Some(15.));
+    assert_eq!(flat_challenger(&screened, &peak, 10.), Some(100.));
+    assert_eq!(flat_challenger(&screened, &[], 10.), None);
+    let distant = scores(&[(10., 8), (15., 6), (100., 8)]);
+    assert_eq!(flat_challenger(&screened, &distant, 10.), None);
+}
+
+#[test]
 fn object_support_override_controls_the_stage_plan_and_model() {
     let dir = tempfile::tempdir().unwrap();
     let job = small_job(dir.path());
@@ -156,4 +174,15 @@ fn object_support_override_controls_the_stage_plan_and_model() {
     // Normal supports are not modelled. Must refuse, not publish a body-only plate.
     let error = search(&job).err().unwrap().to_string();
     assert!(error.contains("support_type"), "{error}");
+}
+
+#[test]
+fn live_screen_checks_staggered_directions_but_only_within_the_period() {
+    // A long diagonal contact can favour a triangular arrangement even when
+    // neither the major axis nor the roof lines put that turn on the shortlist.
+    assert_eq!(
+        staggered_turns(vec![5., 60., 95., 140.], 180.),
+        [5., 30., 60., 95., 120., 140., 150.]
+    );
+    assert_eq!(staggered_turns(vec![25., 45.], 90.), [25., 30., 45., 60.]);
 }

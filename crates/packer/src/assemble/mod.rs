@@ -171,7 +171,7 @@ fn rewrite_core_model(
         footprint_center,
         frame: options.frame,
     }
-    .apply(core)?;
+    .apply(core, entries)?;
     set_entry(entries, CORE_MODEL_ENTRY, rebuilt);
     Ok(())
 }

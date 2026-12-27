@@ -85,12 +85,14 @@ pub(super) fn candidates(job: &Job, base: &Modelled) -> AppResult<(Vec<TurnCount
     let pair = if job.args.orientation == Orientation::Exhaustive {
         (Vec::new(), turns)
     } else {
-        progress::stage_step(
-            Stage::Orientation,
-            "estimating plate turns from lattice geometry...",
-            None,
-            &StageDetail::new(0, 1).with("phase", "estimate"),
-        );
+        if !levels_announced() {
+            progress::stage_step(
+                Stage::Orientation,
+                "estimating plate turns from lattice geometry...",
+                None,
+                &StageDetail::new(0, 1).with("phase", "estimate"),
+            );
+        }
         let plan = &base.plan;
         let scores = goat_packer::pack::lattice::turn_score::estimate_turns(
             &plan.prints,
@@ -105,7 +107,18 @@ pub(super) fn candidates(job: &Job, base: &Modelled) -> AppResult<(Vec<TurnCount
             .collect();
         let roof = (live || job.model_settings()?.enable_support)
             .then(|| job.flavour.flavour.roof_line_angle_degrees());
-        let trials = shortlist::trial_turns(&estimated, &plan.prints[0].silhouette, roof);
+        let mut trials = shortlist::trial_turns(&estimated, &plan.prints[0].silhouette, roof);
+        // Painted support feet can make the best interlock oblique to both
+        // principal axes. Live trials rotate only the baseline for ranking;
+        // the winning turn still has to be measured with the slicer.
+        if live
+            && job.args.layout == super::args::Layout::Dense
+            && job
+                .model_settings()
+                .is_ok_and(|s| s.enable_support && !s.is_auto() && !s.is_tree_hybrid())
+        {
+            trials = staggered_turns(trials, estimated.len() as f64 * STEP_DEG);
+        }
         (estimated, trials)
     };
     Ok(pair)
@@ -116,9 +129,72 @@ pub(super) fn screen_one(job: &Job, base: &Modelled, turn: f64) -> AppResult<Tur
     screen::screen(job, &[turn], base)?.counts.pop().ok_or_else(|| "empty turn result".into())
 }
 
+/// Independent workers can complete orientation selection before this
+/// coordinator folds the levels. Never rewind the visible progress.
+fn levels_announced() -> bool {
+    cfg!(target_family = "wasm") && std::path::Path::new("/parallel/levels").is_file()
+}
+
+/// A complete measured turn is authoritative, not a cheap estimate. If
+/// it cannot be placed, let the ordinary search try other orientations.
+fn measured_search(job: &Job) -> AppResult<Option<Found>> {
+    let Some(turn) = super::measured::calibrated_turn(job) else {
+        return Ok(None);
+    };
+    let rotations = turned_rotations(&job.args.rotations, turn)?;
+    let Some(model) = super::measured::plate(job, &rotations)? else {
+        return Ok(None);
+    };
+    // Parallel workers have already announced these stages. Do not rewind
+    // the progress history after completing the raster levels.
+    if !levels_announced() {
+        progress::stage(
+            Stage::Modelling,
+            "Using saved single-object support measurements",
+            None,
+            None,
+        );
+        progress::stage_step(
+            Stage::Orientation,
+            &format!("using measured turn {turn}°"),
+            None,
+            &StageDetail::new(0, 1)
+                .with("phase", "finalist")
+                .with("turn_deg", turn),
+        );
+    }
+    let (modelled, outcome, variants) = match pack_variants(job, model, Some((0, 1, turn))) {
+        Ok(packed) => packed,
+        Err(error) => {
+            eprintln!("measured turn {turn}° failed, trying other turns: {error}");
+            return Ok(None);
+        }
+    };
+    let count = outcome.placements.len();
+    Ok(Some(Found {
+        modelled,
+        outcome,
+        variants,
+        report: OrientationReport {
+            turn_deg: turn,
+            estimated: vec![],
+            screened: vec![],
+            packed: vec![TurnCount {
+                turn_deg: turn,
+                count,
+            }],
+            failures: vec![],
+            screen_seconds: 0.,
+        },
+    }))
+}
+
 /// Screens the turns of the job's classes, packs the unturned plate and the best screened
 /// turns in full, and keeps the best pack.
 pub fn search(job: &Job) -> AppResult<Found> {
+    if let Some(found) = measured_search(job)? {
+        return Ok(found);
+    }
     let base = model_plate(job, &job.args.rotations)?;
     // Never use a rigidly turned probe for the final pack. Use it only to rank potential
     // turns, so an auto job needs at most one extra set of single-object slices.
@@ -131,6 +207,15 @@ pub fn search(job: &Job) -> AppResult<Found> {
     } = screen::screen(job, &trials, &base)?;
     let screen_seconds = started.elapsed().as_secs_f64();
     let mut finalists = finalists(&screened);
+    if !live
+        && job.args.layout == super::args::Layout::Dense
+        && job.args.precision == goat_packer::support_model::precision::Precision::Precise
+        && !job.model_settings()?.enable_support
+        && let Some(&first) = finalists.get(1)
+        && let Some(turn) = flat_challenger(&screened, &estimated, first)
+    {
+        finalists.push(turn);
+    }
     // Append after the screening winner: fast_finalist belongs to that winner.
     if let Some(turn) = super::measured::saved_turn(job)
         && !finalists.contains(&turn)
@@ -153,14 +238,16 @@ pub fn search(job: &Job) -> AppResult<Found> {
     let mut models = vec![(0., base)];
     let mut failures = Vec::new();
     for &turn in finalists.iter().skip(1) {
-        progress::stage_step(
-            Stage::Orientation,
-            &format!("preparing finalist at {turn}°..."),
-            None,
-            &StageDetail::new(trials.len(), trials.len() + 1)
-                .with("phase", "finalist")
-                .with("turn_deg", turn),
-        );
+        if !levels_announced() {
+            progress::stage_step(
+                Stage::Orientation,
+                &format!("preparing finalist at {turn}°..."),
+                None,
+                &StageDetail::new(trials.len(), trials.len() + 1)
+                    .with("phase", "finalist")
+                    .with("turn_deg", turn),
+            );
+        }
         let rotations = turned_rotations(&job.args.rotations, turn)?;
         let model = match fast_finalist.take() {
             Some(model) => Ok(model),
@@ -230,6 +317,21 @@ fn outranks(a: &PackOutcome, b: &PackOutcome) -> bool {
     (a.key.preferred, a.key.count) > (b.key.preferred, b.key.count)
 }
 
+/// The two non-axial directions of a triangular grid against each bed
+/// edge. Do not spend trials on angles equivalent under class symmetry.
+fn staggered_turns(mut trials: Vec<f64>, period: f64) -> Vec<f64> {
+    for quadrant in 0..4 {
+        for offset in [30., 60.] {
+            let turn = f64::from(quadrant) * 90. + offset;
+            if turn < period && !trials.contains(&turn) {
+                trials.push(turn);
+            }
+        }
+    }
+    trials.sort_by(f64::total_cmp);
+    trials
+}
+
 /// The turns worth screening: every `STEP_DEG` up to the symmetry of the class set (0/180
 /// repeats after 180 degrees: turning it by 180 swaps the classes).
 fn screen_turns(rotations: &[f64]) -> Vec<f64> {
@@ -254,7 +356,7 @@ fn same_set(rotations: &[f64], turn: f64) -> bool {
 
 /// Turn 0, then the `FINALISTS` best screened other turns (more copies first, then the
 /// smaller turn).
-fn finalists(screened: &[TurnCount]) -> Vec<f64> {
+pub(super) fn finalists(screened: &[TurnCount]) -> Vec<f64> {
     let mut others: Vec<&TurnCount> = screened.iter().filter(|t| t.turn_deg != 0.0).collect();
     others.sort_by(|a, b| {
         b.count
@@ -264,6 +366,31 @@ fn finalists(screened: &[TurnCount]) -> Vec<f64> {
     std::iter::once(0.0)
         .chain(others.into_iter().take(FINALISTS).map(|t| t.turn_deg))
         .collect()
+}
+
+/// On a flat part, a tie in the regular screen need not be a tie after
+/// edge filling. Try at most one more turn whose simple lattice estimate
+/// already reaches that count. If the first one also does, only consider
+/// the immediate neighbour: a one-step change can open up an edge row.
+/// Never replace the original finalist or use estimates as real layouts.
+fn flat_challenger(screened: &[TurnCount], estimated: &[TurnCount], first: f64) -> Option<f64> {
+    let count = screened.iter().find(|t| t.turn_deg == first)?.count;
+    let regular = |turn| {
+        estimated
+            .iter()
+            .any(|t| t.turn_deg == turn && t.count >= count)
+    };
+    let nearby_only = regular(first);
+    screened
+        .iter()
+        .find(|t| {
+            t.turn_deg != 0.
+                && t.turn_deg != first
+                && t.count == count
+                && (!nearby_only || (t.turn_deg - first).abs() <= STEP_DEG)
+                && regular(t.turn_deg)
+        })
+        .map(|t| t.turn_deg)
 }
 
 #[cfg(test)]

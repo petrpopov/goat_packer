@@ -22,7 +22,7 @@ use goat_packer::{
 };
 
 use crate::AppResult;
-use crate::pack::args::Args;
+use crate::pack::args::{Args, Orientation, SupportSource};
 use crate::pack::gaps::OwnGap;
 use crate::pack::source::{
     source_application, source_entry, source_project_settings, validate_source_printer,
@@ -106,10 +106,6 @@ impl Job {
         }
         let mut settings_value = source_project_settings(&args.source_3mf)?;
         let flavour = resolve_flavour(&args, &profile)?;
-        if let Some(warning) = flavour_warning(&args, &flavour) {
-            // A plain line like the gap-floor warning; the report repeats it (`warnings`).
-            eprintln!("warning: {warning}");
-        }
         let build = SlicerBuild::from_name(flavour.flavour.name())
             .ok_or_else(|| format!("no slicer build for flavour {}", flavour.flavour.name()))?;
         // The tower the GUI prints is the one the output 3MF asks for: the model, the probe
@@ -154,7 +150,7 @@ impl Job {
         } else {
             source_entry(&args.source_3mf, PROJECT_SETTINGS_ENTRY)?
         };
-        Ok(Job {
+        let mut job = Job {
             rules,
             measured: OnceLock::new(),
             model_settings: OnceLock::new(),
@@ -172,7 +168,47 @@ impl Job {
             correction,
             profile,
             args,
-        })
+        };
+        // A blank angle in a fresh offline job must not discard the only
+        // measured pair. Unrelated projects still take the fixed zero
+        // path, without paying for an automatic orientation search.
+        if job.args.support_source == SupportSource::Offline
+            && !job.args.explicit_orientation
+            && job.args.orientation == Orientation::Turn(0.)
+            && super::measured::single_turn(&job).is_some()
+        {
+            job.args.orientation = Orientation::Auto;
+        }
+        // A finer last rung earned its cost on measured, manually painted
+        // trees. Keep the existing coarse results, and never override an
+        // explicit CLI ladder, a fast job, or the grid-only mode.
+        if !job.args.explicit_resolutions
+            && job.args.resolutions == super::args::DEFAULT_RESOLUTIONS_MM
+            && job.args.layout == super::args::Layout::Dense
+            && job.profile.slicer_kind == "bambu"
+            && job.model_settings().is_ok_and(|s| {
+                s.enable_support
+                    && s.support_type == "tree(manual)"
+                    && s.support_style == "tree_organic"
+            })
+            && (super::model::starts_with_probes(&job) || super::measured::has_observations(&job))
+        {
+            job.args.resolutions.push(0.16);
+        }
+        // The zero base gap was calibrated on trees sharing the object's
+        // layer grid. With independent support layers a full plate showed
+        // contacts on layer one even after repeated single-object probes.
+        // Keep the requested clearance to neighbouring landings as well.
+        if !job.args.explicit_foreign_gaps
+            && job.args.foreign_gaps == [goat_packer::ForeignGaps::default()]
+            && job
+                .model_settings()
+                .is_ok_and(|s| s.enable_support && s.independent_support_layer_height)
+        {
+            let pair = &mut job.args.foreign_gaps[0];
+            pair.base_mm = job.args.clearance.max(pair.band_mm);
+        }
+        Ok(job)
     }
 }
 

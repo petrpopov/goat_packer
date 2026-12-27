@@ -18,10 +18,9 @@ use crate::pack::gaps::{GapVariant, OwnGap, floor_warning};
 use crate::pack::orientation::OrientationReport;
 use crate::pack::job::Job;
 use crate::pack::margins::{DELTA_BAND_MM, DELTA_FIRST_LAYER_MM};
+use crate::pack::model::ClassSummary;
 use crate::pack::order::Canonical;
 use crate::pack::plan::{MemberResult, PackState};
-use crate::pack::model::ClassSummary;
-use crate::pack::source::paint_attribute_count;
 
 #[derive(Debug, Serialize)]
 pub struct ColoredPackReport {
@@ -185,7 +184,12 @@ impl ColoredPackReport {
             profile: job.profile.id.clone(),
             object_count: state.placements.len(),
             clearance_mm: args.clearance,
-            paint_color_attribute_mentions: paint_attribute_count(&args.source_3mf)?,
+            paint_color_attribute_mentions: job
+                .mesh
+                .parts
+                .iter()
+                .map(|p| p.paint_color.len())
+                .sum(),
             support_source: if summary.support_source.is_empty() {
                 "probe".to_owned()
             } else {
@@ -193,8 +197,9 @@ impl ColoredPackReport {
             },
             precision: args.precision.name().to_owned(),
             slicer_flavour: job.flavour.flavour.name().to_owned(),
-            target_slicer: summary.probes.first()
-                .filter(|_| summary.support_source == super::measured::SOURCE)
+            target_slicer: summary
+                .probes
+                .first()
                 .and_then(|p| p.measured_with.as_ref())
                 .map(|s| s.replace("BambuStudio", "Bambu Studio"))
                 .unwrap_or_else(|| job.flavour.support_builds().iter()
@@ -217,6 +222,7 @@ impl ColoredPackReport {
             orientation: summary.orientation.clone(),
             pack_cached: args.cache_dir.is_some() && !args.cache_missed.load(std::sync::atomic::Ordering::Relaxed),
             warnings: crate::pack::job::flavour_warning(args, &job.flavour)
+                .filter(|_| summary.support_source == SupportSource::Model.as_str())
                 .into_iter()
                 .chain(floor_warning(args.foreign_gap_floor))
                 .chain(fallback_warning(args.support_source, &summary.support_source))

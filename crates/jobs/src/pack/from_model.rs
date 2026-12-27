@@ -50,6 +50,10 @@ pub fn modelled_plate_at(
         }
         return Ok(measured);
     }
+    if announce_classes && let Some(warning) = super::job::flavour_warning(&job.args, &job.flavour)
+    {
+        eprintln!("warning: {warning}");
+    }
     let builds = job.flavour.support_builds();
     let fixed_margins = job
         .args
@@ -118,7 +122,7 @@ fn model_class(
         for &build in builds {
             check_supported(settings, build)?;
         }
-        let print = body_and_landing(job, rotation)?;
+        let print = super::body_cache::cached(job, rotation, || body_and_landing(job, rotation))?;
         return Ok((
             print,
             ClassSummary {

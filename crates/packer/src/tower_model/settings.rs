@@ -62,6 +62,24 @@ pub struct TowerSettings {
     pub chamfer_max_width: f64,
 }
 
+/// Orca-authored projects for Bambu printers can carry the purge volume
+/// once rather than per filament. Use it for both the column and the GUI
+/// estimate: a zero estimate would otherwise reject even an empty bed.
+pub(super) fn prime_volumes(settings: &ProjectSettings) -> Vec<f64> {
+    if settings.text("prime_volume_mode") == Some("Saving") {
+        return vec![SAVING_PRIME_VOLUME; settings.texts("filament_prime_volume").len().max(1)];
+    }
+    let per_filament = settings.numbers("filament_prime_volume");
+    if per_filament.is_empty() {
+        return settings
+            .number("prime_volume")
+            .filter(|v| *v > 0.)
+            .into_iter()
+            .collect();
+    }
+    per_filament
+}
+
 impl TowerSettings {
     /// `None` when the project prints no tower (`enable_prime_tower` = 0).
     pub fn read(
@@ -73,11 +91,7 @@ impl TowerSettings {
         }
         refuse_unmodelled(settings, build)?;
         let nozzle = settings.number("nozzle_diameter").unwrap_or(0.4);
-        let prime_volumes = if settings.text("prime_volume_mode") == Some("Saving") {
-            vec![SAVING_PRIME_VOLUME; settings.texts("filament_prime_volume").len().max(1)]
-        } else {
-            settings.numbers("filament_prime_volume")
-        };
+        let prime_volumes = prime_volumes(settings);
         let filaments = settings.texts("filament_colour").len().max(1);
         Ok(Some(TowerSettings {
             line_width: TOWER_LINE_WIDTH_RATIO * nozzle,

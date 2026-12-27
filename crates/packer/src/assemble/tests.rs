@@ -795,3 +795,59 @@ fn only_the_first_plate_gets_the_instances() {
     assert_eq!(text[second_plate..].matches("<model_instance").count(), 0, "{text}");
     assert_eq!(text.matches("</plate>").count(), 2, "{text}");
 }
+
+#[test]
+fn build_item_not_first_resource_is_the_assembly_cloned_for_every_copy() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("assembly.3mf");
+    let mesh = SYNTHETIC_MESH_PART
+        .split_once("<resources>")
+        .unwrap()
+        .1
+        .split_once("</resources>")
+        .unwrap()
+        .0;
+    let core = format!(
+        r#"<model unit="millimeter" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">
+<resources>{mesh}{}
+<object id="3" type="model"><components>
+<component objectid="1" transform="0.2 0 0 0 0.2 0 0 0 0.2 0 0 2"/>
+<component objectid="2" transform="0.4 0 0 0 0.4 0 0 0 0.4 0 0 0"/>
+</components></object></resources>
+<build><item objectid="3" transform="1 0 0 0 1 0 0 0 1 50 60 0"/></build></model>"#,
+        mesh.replace("id=\"1\"", "id=\"2\"")
+            .replace(" v3=\"2\"", " v3=\"2\" paint_color=\"4\"")
+    );
+    write_zip(&source, &[
+        (CORE_MODEL_ENTRY, core),
+        (archive::RELATIONSHIPS_ENTRY, r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>"#.into()),
+        (MODEL_SETTINGS_ENTRY, r#"<config><object id="3"><part id="1" subtype="normal_part"/><part id="2" subtype="normal_part"/></object><plate/></config>"#.into()),
+        (PROJECT_SETTINGS_ENTRY, r#"{"printable_area":["0x0","200x0","200x200","0x200"]}"#.into()),
+    ]);
+    let local = embedded_mesh::build_object_triangles(&source).unwrap();
+    assert_eq!(local.len(), 4);
+    assert_eq!(local[0][0], (0., 0., 2.));
+    assert_eq!(local[2][1], (4., 0., 0.));
+    let mut options = base_options(&source);
+    options.world_polygons = Some(vec![
+        vec![vec![
+            crate::Point { x: 0., y: 0. },
+            crate::Point { x: 4., y: 0. },
+            crate::Point { x: 0., y: 4. }
+        ]];
+        2
+    ]);
+    let output = dir.path().join("out.3mf");
+    assemble_project(&source, &output, &options).unwrap();
+    let packed = embedded_mesh::load_object_mesh(&output).unwrap();
+    assert_eq!(packed.parts.len(), 2);
+    assert_eq!(packed.parts[1].paint_color.len(), 1);
+    assert_eq!(packed.height(), 2.);
+    let (lo, hi) = packed.normal_bounds();
+    assert_eq!(hi[0] - lo[0], 4.);
+    let core = String::from_utf8(read_entry(&output, CORE_MODEL_ENTRY)).unwrap();
+    assert_eq!(core.matches("<component ").count(), 4);
+    assert!(core.contains("xmlns:p="));
+    let rels = String::from_utf8(read_entry(&output, archive::RELATIONSHIPS_ENTRY)).unwrap();
+    assert!(rels.contains("/3D/Objects/assembly_parts.model"));
+}

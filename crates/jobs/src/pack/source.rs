@@ -8,7 +8,6 @@ use std::{
 
 use goat_packer::{
     colored_packer::{PrinterProfile, detect_slicer_kind_from_printer_model},
-    embedded_mesh::{embedded_mesh_triangles, write_binary_stl},
     orca_project,
     project_application::project_application,
 };
@@ -59,29 +58,13 @@ pub fn validate_source_printer(source: &Path, profile: &PrinterProfile) -> AppRe
     Ok(())
 }
 
-/// How many `paint_color` attributes the source mesh carries (the colouring the plate must keep).
-pub fn paint_attribute_count(source: &Path) -> AppResult<usize> {
-    let mut archive = ZipArchive::new(fs::File::open(source)?)?;
-    let mut root = Vec::new();
-    archive.by_name("3D/3dmodel.model")?.read_to_end(&mut root)?;
-    let text = String::from_utf8_lossy(&root);
-    let marker = "p:path=\"/";
-    let start = text.find(marker).ok_or("source core has no component path")? + marker.len();
-    let end = text[start..]
-        .find('"')
-        .map(|offset| start + offset)
-        .ok_or("component path is unterminated")?;
-    let path = &text[start..end];
-    let mut mesh = Vec::new();
-    archive.by_name(path)?.read_to_end(&mut mesh)?;
-    Ok(String::from_utf8_lossy(&mesh).matches("paint_color").count())
-}
-
 /// Writes the collision STL `verify_outputs` reads as its second opinion: the 3MF's own
 /// embedded mesh with the component's transform baked in. The packer itself collides against
 /// `Job::mesh`, which comes from the same file.
+#[cfg(not(target_family = "wasm"))]
 pub fn derive_embedded_stl(source_3mf: &Path, output_stl: &Path) -> AppResult<()> {
-    let triangles = embedded_mesh_triangles(source_3mf)
+    use goat_packer::embedded_mesh::{build_object_triangles, write_binary_stl};
+    let triangles = build_object_triangles(source_3mf)
         .map_err(|error| format!("failed to derive the embedded STL: {error}"))?;
     if triangles.is_empty() {
         return Err("failed to derive the embedded STL: the embedded mesh has no triangles".into());

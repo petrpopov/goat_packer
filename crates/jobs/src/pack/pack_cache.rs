@@ -77,7 +77,7 @@ fn entry_path(dir: &Path, key: &str) -> PathBuf {
 /// The cached outcome under `key`; a missing, unreadable or mislabelled entry is a miss.
 fn load(dir: &Path, key: &str) -> Option<PackOutcome> {
     let entry: PackEntry = serde_json::from_slice(&fs::read(entry_path(dir, key)).ok()?).ok()?;
-    (entry.key == key).then(|| PackOutcome {
+    (entry.key == key).then_some(PackOutcome {
         levels: entry.levels,
         ..entry.outcome
     })
@@ -95,6 +95,79 @@ fn store(dir: &Path, key: &str, outcome: &PackOutcome) -> std::io::Result<()> {
     };
     fs::write(&partial, serde_json::to_vec(&entry)?)?;
     fs::rename(partial, path)
+}
+
+// Independent workers use an ephemeral directory. A result for one level
+// is not a cache entry for the full prefix. Only the coordinator writes the
+// combined winner to the ordinary cache after folding levels in order.
+#[cfg(target_family = "wasm")]
+pub(super) fn stage_level(
+    args: &Args,
+    plan: &PackPlan,
+    task: &str,
+    index: usize,
+) -> crate::AppResult<()> {
+    let mut options = plan.options(args);
+    options.resolutions = super::pack_steps::ladder(args);
+    if index >= options.resolutions.len() {
+        return Err("unknown packing level".into());
+    }
+    options.resolutions.truncate(index + 1);
+    let key = cache_key(plan, &options, args.layout.members());
+    let path = format!("/parallel/{task}-{index}");
+    if args
+        .cache_dir
+        .as_ref()
+        .is_some_and(|dir| entry_path(dir, &key).is_file())
+    {
+        // The coordinator validates the cached entry and can always recompute it.
+        fs::write(path, b"null")?;
+    } else if let Ok(outcome) = plan.independent_level(args, index) {
+        let levels = outcome.levels.clone();
+        fs::write(
+            path,
+            serde_json::to_vec(&PackEntry {
+                key,
+                outcome,
+                levels,
+            })?,
+        )?;
+    } else {
+        // Failure at a finer level does not invalidate the coarser one.
+        fs::write(path, b"null")?;
+    }
+    Ok(())
+}
+
+#[cfg(target_family = "wasm")]
+pub(super) fn prepared_level(
+    plan: &PackPlan,
+    options: &PackOptions,
+    members: &[Member],
+) -> Option<PackOutcome> {
+    let index = options.resolutions.len().checked_sub(1)?;
+    if !Path::new("/parallel/levels").is_file() {
+        return None;
+    }
+    let key = cache_key(plan, options, members);
+    for task in ["level", "other"] {
+        let Ok(bytes) = fs::read(format!("/parallel/{task}-{index}")) else {
+            continue;
+        };
+        let Ok(entry) = serde_json::from_slice::<PackEntry>(&bytes) else {
+            continue;
+        };
+        if entry.levels.len() == 1
+            && entry.levels[0].resolution_mm == options.resolutions[index]
+            && entry.key == key
+        {
+            return Some(PackOutcome {
+                levels: entry.levels,
+                ..entry.outcome
+            });
+        }
+    }
+    None
 }
 
 #[cfg(test)]

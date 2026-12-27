@@ -21,7 +21,7 @@ use crate::pack::plan::PackState;
 use crate::pack::prepare::arrange;
 use crate::pack::report::Verification;
 use crate::pack::slicing::{SliceOutput, slice_project};
-use crate::pack::tower::widened;
+use crate::pack::tower::{learn_at_anchor, observed_anchor};
 
 /// The G-code check is quick next to a slice; the progress bar expects this long.
 const EXPECTED_GCODE_CHECK_SECONDS: f64 = 5.0;
@@ -223,10 +223,15 @@ impl<'a> PlateRun<'a> {
             let analysis = analyze_plate(gcode);
             learn_supports(&mut state.plan, gcode, &state.placements, &analysis)?;
         }
-        if let (Some(layers), Some(spec), Some(anchor)) =
-            (findings.outgrown_tower, &state.plan.tower, state.tower_anchor)
-        {
-            state.plan.tower = Some(widened(spec, &layers, anchor));
+        if let (Some(layers), Some(spec), Some(anchor)) = (
+            findings.outgrown_tower,
+            &state.plan.tower,
+            state.tower_anchor,
+        ) {
+            let observed = (self.job.build == goat_packer::first_layer::SlicerBuild::Orca25)
+                .then(|| observed_anchor(gcode, &layers))
+                .flatten();
+            state.plan.tower = Some(learn_at_anchor(spec, &layers, anchor, observed)?);
         }
         progress::repack(
             RepackReason::SupportContact,

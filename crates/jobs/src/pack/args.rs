@@ -25,7 +25,7 @@ const DEFAULT_CLEARANCE_MM: f64 = 0.7;
 /// U1 55/56/56, P1S 45/46/46, A2L 79/77/78 at 0.25/0.2/0.15: the 0.15 mm level never added a
 /// copy and was the slowest level (P1S 39 of 85 s of packing at two threads), so
 /// it is opt-in (`--resolutions 0.25,0.2,0.15`).
-const DEFAULT_RESOLUTIONS_MM: [f64; 2] = [0.25, 0.2];
+pub(super) const DEFAULT_RESOLUTIONS_MM: [f64; 2] = [0.25, 0.2];
 /// The ladder of `--precision fast`: the coarse level alone. 2026-11-13, fast drawing, fresh
 /// cache, two threads: P1S / U1 / A2L packed 43 / 49 / 72 at 0.25 mm and the same at 0.2 mm,
 /// whose level was 10 of 17 s of packing.
@@ -120,6 +120,7 @@ pub struct Args {
     /// `--resolutions` (`--resolution X` = just `X`): the raster resolutions the packer climbs,
     /// coarse to fine, mm.
     pub resolutions: Vec<f64>,
+    pub(crate) explicit_resolutions: bool,
     pub attempts: usize,
     pub max_objects: usize,
     /// `--layout dense|grid`: which packing methods run (`Layout::members`).
@@ -132,15 +133,18 @@ pub struct Args {
     /// `--rotations`: the rotation classes (degrees about the frame centre, in `[0, 360)`) the
     /// layout may use; the first is class 0. Supports are predicted per class.
     pub rotations: Vec<f64>,
-    /// `--orientation auto|exhaustive|DEG` (default 0): the turn of the whole plate. How a lattice meets
+    /// `--orientation auto|exhaustive|DEG` (offline measured turn or 0): the turn of the whole plate. How a lattice meets
     /// the bed edges decides its count: U1 goat at 0.5 mm margins, classes 0/180 pack 49 as a
     /// lattice, 5/185 pack 52 (2026-11-17).
     pub orientation: Orientation,
+    /// An explicit zero must override a measured turn just like any other angle.
+    pub(crate) explicit_orientation: bool,
     /// `--prefer-regular N` (default 0): a regular layout ranks as N copies more than it has
     /// (`PackOptions::prefer_regular`).
     pub prefer_regular: usize,
-    /// `--support-source`: `auto` (live Hybrid probes, otherwise model with live probes on refusal), `offline` (saved
-    /// Hybrid observations or model), `model` (prediction only), or live `probe`.
+    /// `--support-source`: `auto` (model or live measurements where needed),
+    /// `offline` (matching saved observations or model), `model` (prediction
+    /// only), or live `probe`.
     pub support_source: SupportSource,
     /// `--support-orders`: which readings of the slicers' merge order the support model runs
     /// (`along`, `against`); `None` = each build's own (`Flavour::default_orders`: `along`,
@@ -173,6 +177,7 @@ pub struct Args {
     /// `--foreign-gaps`: the (support base, support band) gaps to a neighbour's body, tried
     /// one pack each, floor first; none below `foreign_gap_floor`.
     pub foreign_gaps: Vec<ForeignGaps>,
+    pub(crate) explicit_foreign_gaps: bool,
     /// `--foreign-gap-floor`: the least a rung may be. The default is the former fixed rule,
     /// what control full-plate slices passed with zero contacts; lowering it is explicit and
     /// warned about in the progress output and the report.
@@ -304,16 +309,42 @@ impl Args {
     pub fn new(source_3mf: PathBuf, profile_path: PathBuf, output: PathBuf) -> Self {
         let work_dir = output.with_extension("work");
         Self {
-            source_3mf, profile_path, output, work_dir,
-            clearance: DEFAULT_CLEARANCE_MM, attempts: DEFAULT_ATTEMPTS,
-            resolution: DEFAULT_RESOLUTIONS_MM[0], resolutions: DEFAULT_RESOLUTIONS_MM.to_vec(),
-            max_objects: 0, layout: Layout::default(), edge_margin: None, nozzle_clean: None,
-            time: TimeOptions::default(), rotations: vec![0.0, 180.0], orientation: Orientation::Turn(0.0),
-            prefer_regular: 0, support_source: SupportSource::default(), support_orders: None,
-            precision: Precision::default(), slicer_flavour: None, support_margins: None, export_probes: None, probe_library: None, cache_dir: None, cache_missed: Default::default(),
-            verify: false, support_overlap_mm: None, foreign_gaps: vec![ForeignGaps::default()],
-            foreign_gap_floor: ForeignGaps::default(), keep_own_gap: false, tower_width: Some(DEFAULT_TOWER_WIDTH_MM),
-            finish_state: None, slicer: None,
+            source_3mf,
+            profile_path,
+            output,
+            work_dir,
+            clearance: DEFAULT_CLEARANCE_MM,
+            attempts: DEFAULT_ATTEMPTS,
+            resolution: DEFAULT_RESOLUTIONS_MM[0],
+            resolutions: DEFAULT_RESOLUTIONS_MM.to_vec(),
+            explicit_resolutions: false,
+            max_objects: 0,
+            layout: Layout::default(),
+            edge_margin: None,
+            nozzle_clean: None,
+            time: TimeOptions::default(),
+            rotations: vec![0.0, 180.0],
+            orientation: Orientation::Turn(0.0),
+            explicit_orientation: false,
+            prefer_regular: 0,
+            support_source: SupportSource::default(),
+            support_orders: None,
+            precision: Precision::default(),
+            slicer_flavour: None,
+            support_margins: None,
+            export_probes: None,
+            probe_library: None,
+            cache_dir: None,
+            cache_missed: Default::default(),
+            verify: false,
+            support_overlap_mm: None,
+            foreign_gaps: vec![ForeignGaps::default()],
+            explicit_foreign_gaps: false,
+            foreign_gap_floor: ForeignGaps::default(),
+            keep_own_gap: false,
+            tower_width: Some(DEFAULT_TOWER_WIDTH_MM),
+            finish_state: None,
+            slicer: None,
         }
     }
     pub fn set_precision(&mut self, precision: Precision) {
@@ -372,7 +403,10 @@ pub fn parse_args_from(mut args: impl Iterator<Item = String>) -> AppResult<Args
                 }
             }
             "--rotations" => job.rotations = parse_rotations(&value)?,
-            "--orientation" => job.orientation = parse_orientation(&value)?,
+            "--orientation" => {
+                job.explicit_orientation = true;
+                job.orientation = parse_orientation(&value)?;
+            }
             "--prefer-regular" => {
                 job.prefer_regular = value
                     .parse()
@@ -421,7 +455,10 @@ pub fn parse_args_from(mut args: impl Iterator<Item = String>) -> AppResult<Args
                 job.time.prep_min = parse_time_value(&option, &value, 0.0, f64::INFINITY, false)?;
             }
             "--foreign-gap-floor" => job.foreign_gap_floor = parse_foreign_pair(&option, &value)?,
-            "--foreign-gaps" => job.foreign_gaps = parse_foreign_gaps(&value)?,
+            "--foreign-gaps" => {
+                job.foreign_gaps = parse_foreign_gaps(&value)?;
+                job.explicit_foreign_gaps = true;
+            }
             "--finish-state" => job.finish_state = Some(PathBuf::from(value)),
             "--slicer" => {
                 if !SLICER_KINDS.contains(&value.as_str()) {
@@ -448,7 +485,11 @@ pub fn parse_args_from(mut args: impl Iterator<Item = String>) -> AppResult<Args
     job.attempts = job.attempts.max(1);
     if let Orientation::Turn(turn) = job.orientation { job.rotations = turned_rotations(&job.rotations, turn)?; }
     job.set_precision(job.precision);
-    if let Some(levels) = resolutions { job.resolution = levels[0]; job.resolutions = levels; }
+    if let Some(levels) = resolutions {
+        job.explicit_resolutions = true;
+        job.resolution = levels[0];
+        job.resolutions = levels;
+    }
     Ok(job)
 }
 

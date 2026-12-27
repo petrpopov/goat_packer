@@ -22,8 +22,6 @@ pub const BAMBU_GUI_MARGIN_MM: f64 = 15.0;
 pub const ORCA_GUI_MARGIN_MM: f64 = 1.0;
 /// OrcaSlicer 2.5 snaps an anchor this close to its range and relocates one farther out.
 pub const ORCA25_SNAP_MM: f64 = 5.0;
-/// Purge per change in BambuStudio's "Saving" prime volume mode.
-const SAVING_PRIME_VOLUME: f64 = 15.0;
 /// Layer height the GUIs fall back to when the project has none.
 const GUI_FALLBACK_LAYER_HEIGHT: f64 = 0.08;
 /// Snapmaker Orca sizes its pre-slice depth at this layer height, whatever the project's.
@@ -88,14 +86,9 @@ pub fn bambu_gui_estimate(
 /// change; a two-nozzle printer purges for every filament and adds the filament retracted out
 /// of the idle nozzle for every pair.
 fn bambu_gui_purge(settings: &ProjectSettings, filaments: usize) -> f64 {
-    let largest_prime = if settings.text("prime_volume_mode") == Some("Saving") {
-        SAVING_PRIME_VOLUME
-    } else {
-        settings
-            .numbers("filament_prime_volume")
-            .into_iter()
-            .fold(0.0, f64::max)
-    };
+    let largest_prime = super::settings::prime_volumes(settings)
+        .into_iter()
+        .fold(0.0, f64::max);
     let two_nozzles = settings.texts("nozzle_diameter").len() == 2;
     if !two_nozzles {
         return largest_prime * filaments.saturating_sub(1) as f64;
@@ -212,4 +205,28 @@ pub fn printed_anchor(build: SlicerBuild, stored: (f64, f64), range: Rect) -> Op
             (off <= ORCA25_SNAP_MM).then_some(clamped)
         }
     }
+}
+
+#[test]
+fn scalar_purge_in_an_orca_project_still_reserves_a_bambu_tower() {
+    use super::settings::TowerSettings;
+    let mut json = serde_json::json!({
+        "enable_prime_tower":"1","prime_tower_width":"20","prime_tower_rib_wall":"0",
+        "prime_volume":"45","layer_height":"0.2","initial_layer_print_height":"0.2"
+    });
+    let evaluate = |j: &serde_json::Value| {
+        let config = ProjectSettings::from_json(j);
+        let tower = TowerSettings::read(&config, SlicerBuild::BambuStudio)
+            .unwrap()
+            .unwrap();
+        (
+            tower.largest_prime_volume(),
+            bambu_gui_estimate(&config, 3, 10.),
+        )
+    };
+    assert_eq!(evaluate(&json), (45., Some((20., 22.5))));
+    json["filament_prime_volume"] = serde_json::json!(["22", "30"]);
+    assert_eq!(evaluate(&json), (30., Some((20., 15.))));
+    json["prime_volume_mode"] = serde_json::json!("Saving");
+    assert_eq!(evaluate(&json).0, 15.);
 }

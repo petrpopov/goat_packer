@@ -14,9 +14,8 @@ use crate::AppResult;
 use crate::pack::gaps::check_output;
 use crate::pack::job::Job;
 use crate::pack::own_gap::apply_own_gap;
-use crate::pack::tower::apply_tower_shape;
 use crate::pack::plan::PackPlan;
-use crate::pack::source::derive_embedded_stl;
+use crate::pack::tower::apply_tower_shape;
 
 /// Writes the plate: a clone of the source object per placement, turned by its class
 /// rotation (the clone's frame origin lands on the placement), and the wipe tower moved to
@@ -30,7 +29,13 @@ pub fn build_colored_project(
     let args = &job.args;
     let profile = &job.profile;
     write_placements(job, plan, placements)?;
-    derive_embedded_stl(&args.source_3mf, &args.work_dir.join("embedded_source.stl"))?;
+    // Only the native verify_outputs tool reads this sidecar. Do not
+    // unpack every triangle a second time into the browser's in-memory FS.
+    #[cfg(not(target_family = "wasm"))]
+    super::source::derive_embedded_stl(
+        &args.source_3mf,
+        &args.work_dir.join("embedded_source.stl"),
+    )?;
     let shifted = |line: &[f64; 5]| {
         let (dx, dy) = job.gcode_offset;
         [line[0] + dx, line[1] + dy, line[2] + dx, line[3] + dy, line[4]]

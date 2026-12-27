@@ -474,6 +474,38 @@ mod tests {
     }
 
     #[test]
+    fn precomputed_worker_levels_equal_the_serial_ladder_including_ties() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut job = test_job(dir.path());
+        job.args.resolutions = vec![0.5, 0.4, 0.3];
+        let plan = supported_plan(&job);
+        for layout in [Layout::Dense, Layout::Grid] {
+            job.args.layout = layout;
+            let whole = plan.pack(&job.args).unwrap();
+            let mut independent: Vec<_> = (0..3)
+                .rev()
+                .map(|level| plan.independent_level(&job.args, level).unwrap())
+                .collect();
+            let mut result = independent.pop().unwrap();
+            while let Some(fine) = independent.pop() {
+                result = goat_packer::pack::ladder::merge_level(result, fine);
+            }
+            assert_eq!(
+                serde_json::to_value(&result).unwrap(),
+                serde_json::to_value(&whole).unwrap()
+            );
+            let report = |o: &PackOutcome| {
+                o.levels
+                    .iter()
+                    .map(|l| (l.resolution_mm, l.count, l.member))
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(report(&result), report(&whole));
+            assert!(plan.independent_level(&job.args, 3).is_err());
+        }
+    }
+
+    #[test]
     fn the_chosen_variant_is_what_the_plan_remembers() {
         let dir = tempfile::tempdir().unwrap();
         let job = test_job(dir.path());

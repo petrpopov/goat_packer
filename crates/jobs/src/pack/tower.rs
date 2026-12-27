@@ -5,6 +5,7 @@
 
 use goat_packer::{
     Point, Rect,
+    first_layer::SlicerBuild,
     gcode_collisions::{TowerLayer, TowerLines},
     object_print::layer_bands,
     pack::TowerSpec,
@@ -60,7 +61,7 @@ pub fn apply_tower_shape(job: &Job, project: &std::path::Path) -> AppResult<()> 
 /// The tower to reserve, `None` when the slicer printed none.
 pub fn tower_spec(job: &Job, probes: &[ClassProbe]) -> AppResult<Option<TowerSpec>> {
     let layers = union_layers(probes);
-    let model = model_tower(job, probes.is_empty())?;
+    let (model, compatible) = model_tower(job, probes.is_empty())?;
     if layers.is_empty() {
         // Without probes (`--support-source model`) the tower model alone decides; with
         // probes, a slice that printed no tower means there is none.
@@ -68,7 +69,7 @@ pub fn tower_spec(job: &Job, probes: &[ClassProbe]) -> AppResult<Option<TowerSpe
             println!("no prime/wipe tower in the probe slices; packing without a tower");
             return Ok(None);
         };
-        return model_only_spec(job, print);
+        return model_only_spec(job, print, compatible.as_ref());
     }
     let anchor = job
         .tower_anchor
@@ -78,7 +79,27 @@ pub fn tower_spec(job: &Job, probes: &[ClassProbe]) -> AppResult<Option<TowerSpe
         Some(print) => merged(&measured, &model_shape(print)),
         None => measured.clone(),
     };
-    let anchor_range = anchor_range(job, model.as_ref())?;
+    let anchor_range = if job.build == SlicerBuild::Orca25 && model.is_none() {
+        // The fallback GUI estimate is not a measured tower. In particular
+        // a single-extruder purge can be deeper than the nominal width.
+        // Outside its own range Orca can relocate the tower across the bed.
+        let extent = goat_packer::tower_model::TowerExtent {
+            width: shape.body.max_x - shape.body.min_x,
+            depth: shape.body.max_y - shape.body.min_y,
+            brim_reach: shape.brim_mm,
+        };
+        goat_packer::tower_model::anchor_range(
+            job.build,
+            &job.settings,
+            extent,
+            job.profile.printable_bed(),
+            job.mesh.height(),
+            job.settings.texts("filament_colour").len(),
+        )
+        .ok_or("no position for the measured tower in the Orca anchor range")?
+    } else {
+        anchor_range(job, model.as_ref())?
+    };
     println!(
         "prime tower: column {:.1}x{:.1} mm, brim {:.1} mm, {} chamfer rings, top z {:.1} (probes: \
          {:.1}x{:.1}); anchor range x [{:.1}, {:.1}], y [{:.1}, {:.1}]",
@@ -109,10 +130,29 @@ pub fn tower_spec(job: &Job, probes: &[ClassProbe]) -> AppResult<Option<TowerSpe
     }))
 }
 
-/// The tower the target GUI's model predicts, no probe involved.
-fn model_only_spec(job: &Job, print: &TowerPrint) -> AppResult<Option<TowerSpec>> {
-    let shape = model_shape(print);
-    let anchor_range = anchor_range(job, Some(print))?;
+/// A plate for two compatible slicers needs the larger footprint, but
+/// the *intersection* of the positions their GUIs will leave alone.
+fn model_only_spec(
+    job: &Job,
+    print: &TowerPrint,
+    compatible: Option<&TowerPrint>,
+) -> AppResult<Option<TowerSpec>> {
+    let mut shape = model_shape(print);
+    let mut anchor_range = anchor_range(job, Some(print))?;
+    if let Some(other) = compatible {
+        shape = merged(&shape, &model_shape(other));
+        let b = other.anchor_range.ok_or("no position for the Orca tower")?;
+        let a = anchor_range;
+        anchor_range = Rect::new(
+            a.min_x.max(b.min_x),
+            a.min_y.max(b.min_y),
+            a.max_x.min(b.max_x),
+            a.max_y.min(b.max_y),
+        );
+        if anchor_range.min_x > anchor_range.max_x || anchor_range.min_y > anchor_range.max_y {
+            return Err("no common tower position for the target OrcaSlicer builds".into());
+        }
+    }
     let anchor = job
         .tower_anchor
         .unwrap_or((anchor_range.min_x, anchor_range.min_y));
@@ -141,6 +181,49 @@ fn model_only_spec(job: &Job, print: &TowerPrint) -> AppResult<Option<TowerSpec>
             y: anchor.1,
         },
     }))
+}
+
+/// Orca 2.5 writes the actual (possibly snapped/relocated) position
+/// into its header. Only trust coordinates corroborated by the printed
+/// first layer. The first pair is for this plate; later lines can be lists.
+pub(super) fn observed_anchor(gcode: &[u8], layers: &[TowerLayer]) -> Option<Point> {
+    let first = layers.first()?.extent;
+    let header = &gcode[..gcode.len().min(1024 * 1024)];
+    let coordinate = |prefix: &[u8]| {
+        header.split(|b| *b == b'\n').find_map(|line| {
+            let raw = std::str::from_utf8(line.strip_prefix(prefix)?).ok()?;
+            raw.split(',').next()?.trim().parse::<f64>().ok()
+        })
+    };
+    let x = coordinate(b"; wipe_tower_x = ")?;
+    let y = coordinate(b"; wipe_tower_y = ")?;
+    (x >= first.min_x && x <= first.max_x && y >= first.min_y && y <= first.max_y)
+        .then_some(Point { x, y })
+}
+
+/// A relocated tower is not a wider tower. Freeze its observed anchor
+/// for the retry instead of reserving a phantom rectangle spanning both
+/// positions. The retry must still be sliced and verified as usual.
+pub(super) fn learn_at_anchor(
+    spec: &TowerSpec,
+    layers: &[TowerLayer],
+    requested: Point,
+    observed: Option<Point>,
+) -> AppResult<TowerSpec> {
+    if let Some(at) = observed
+        && (at.x - requested.x).abs().max((at.y - requested.y).abs())
+            > goat_packer::tower_model::ORCA25_SNAP_MM
+    {
+        let r = spec.anchor_range;
+        if at.x < r.min_x || at.x > r.max_x || at.y < r.min_y || at.y > r.max_y {
+            return Err("slicer relocated the tower outside its allowed range".into());
+        }
+        let mut retry = widened(spec, layers, at);
+        retry.source_anchor = at;
+        retry.anchor_range = Rect::new(at.x, at.y, at.x, at.y);
+        return Ok(retry);
+    }
+    Ok(widened(spec, layers, requested))
 }
 
 /// `spec` widened to cover a tower another slice printed at `anchor`: the larger column,
@@ -230,8 +313,18 @@ fn excess(outer: Rect, inner: Rect) -> f64 {
     .fold(0.0, f64::max)
 }
 
-/// The GUI's tower for the project, `None` when the model refuses it (a note says why).
-fn model_tower(job: &Job, no_probes: bool) -> AppResult<Option<TowerPrint>> {
+/// Unrecognised Orca versions already ask the support model to cover
+/// both calibrated releases. Apply that same rule to the prime tower.
+fn companion_build(job: &Job) -> Option<SlicerBuild> {
+    job.flavour
+        .support_builds()
+        .into_iter()
+        .find(|&f| f != job.flavour.flavour)
+        .and_then(|f| SlicerBuild::from_name(f.name()))
+}
+
+/// The GUI's tower and, when needed, the second build of the same family.
+fn model_tower(job: &Job, no_probes: bool) -> AppResult<(Option<TowerPrint>, Option<TowerPrint>)> {
     let build = job.build;
     let sources = read_filament_sources(&job.args.source_3mf)
         .map_err(|error| error.to_string())
@@ -243,7 +336,26 @@ fn model_tower(job: &Job, no_probes: bool) -> AppResult<Option<TowerPrint>> {
                 printable: job.profile.printable_bed(),
                 object_height: job.mesh.height(),
             };
-            printed_tower(&job.settings, &schedule, build, &plate).map_err(|e| e.to_string())
+            let gui = printed_tower(&job.settings, &schedule, build, &plate)
+                .map_err(|e| e.to_string())?;
+            // Orca 2.4/2.5 share colour coding and change ordering, but
+            // not minimum purge depth or anchor clamping. Live probes
+            // and explicitly pinned builds remain authoritative.
+            let compatible = if no_probes
+                && gui.is_some()
+                && let Some(other) = companion_build(job)
+            {
+                match printed_tower(&job.settings, &schedule, other, &plate) {
+                    Ok(tower) => tower,
+                    Err(reason) => {
+                        eprintln!("note: secondary tower model unavailable: {reason}");
+                        None
+                    }
+                }
+            } else {
+                None
+            };
+            Ok((gui, compatible))
         });
     match sources {
         Ok(print) => Ok(print),
@@ -256,7 +368,7 @@ fn model_tower(job: &Job, no_probes: bool) -> AppResult<Option<TowerPrint>> {
                 return Err(reason.into());
             }
             eprintln!("note: tower model skipped, the probes' tower stands alone: {reason}");
-            Ok(None)
+            Ok((None, None))
         }
     }
 }
@@ -344,6 +456,51 @@ fn anchor_range(job: &Job, model: Option<&TowerPrint>) -> AppResult<Rect> {
 mod tests {
     use super::*;
 
+    #[test]
+    fn an_unknown_orca_project_build_uses_both_tower_models_unless_pinned() {
+        use goat_packer::support_model::flavour::Flavour;
+        let dir = tempfile::tempdir().unwrap();
+        let mut job = crate::pack::test_support::test_job(dir.path());
+        job.flavour =
+            Flavour::resolve(None, Some("BambuStudio-2.3.6"), Some("snapmaker-orca-2.4")).unwrap();
+        assert_eq!(job.flavour.flavour, Flavour::Orca242);
+        assert_eq!(companion_build(&job), Some(SlicerBuild::Orca25));
+        job.flavour.pinned = true;
+        assert_eq!(companion_build(&job), None);
+        job.flavour = Flavour::resolve(None, Some("Snapmaker_Orca-2.4.0"), None).unwrap();
+        assert_eq!(companion_build(&job), None);
+    }
+
+    #[test]
+    fn modelled_tower_covers_both_columns_within_both_anchor_ranges() {
+        let dir = tempfile::tempdir().unwrap();
+        let job = crate::pack::test_support::test_job(dir.path());
+        let tower = |depth: f64, range: Rect| TowerPrint {
+            build: SlicerBuild::Orca24,
+            outline: goat_packer::tower_model::rectangle(20., depth),
+            body_size: (20., depth),
+            box_size: (20., depth),
+            line_width: 0.5,
+            height: 7.,
+            first_layer_height: 0.2,
+            l0_brim_mm: 4.9,
+            chamfer: vec![],
+            source_anchor: (6., 6.),
+            anchor_range: Some(range),
+            max_changes: 1,
+        };
+        let gui = tower(5., Rect::new(6., 6., 34., 48.));
+        let cli = tower(8., Rect::new(5.9, 5.9, 33.6, 45.));
+        let both = model_only_spec(&job, &gui, Some(&cli)).unwrap().unwrap();
+        assert_eq!(both.anchor_range, Rect::new(6., 6., 33.6, 45.));
+        assert_eq!(both.body, model_shape(&cli).body);
+        let only = model_only_spec(&job, &gui, None).unwrap().unwrap();
+        assert_eq!(only.body, model_shape(&gui).body);
+        assert_eq!(Some(only.anchor_range), gui.anchor_range);
+        let disjoint = tower(8., Rect::new(1., 1., 5., 5.));
+        assert!(model_only_spec(&job, &gui, Some(&disjoint)).is_err());
+    }
+
     fn layer(index: usize, z_bottom: f64, z: f64, extent: Rect) -> TowerLayer {
         TowerLayer {
             layer: index,
@@ -402,5 +559,45 @@ mod tests {
         assert!(entries[0][0] > 1.88 && entries[0][0] < 2.0);
         assert!(entries[1][0] > 2.0 && entries[1][0] < 2.16);
         assert!(entries.iter().all(|entry| entry[1] == 1.2));
+    }
+
+    #[test]
+    fn orca_relocation_does_not_turn_the_distance_between_anchors_into_a_tower() {
+        let layers = [
+            TowerLayer {
+                layer: 1,
+                z_bottom: 0.,
+                z: 0.2,
+                extent: Rect::new(197., 117., 223., 143.),
+            },
+            TowerLayer {
+                layer: 2,
+                z_bottom: 0.2,
+                z: 0.4,
+                extent: Rect::new(200., 120., 220., 140.),
+            },
+        ];
+        let header =
+            b"; wipe_tower_x = 200.000\n; wipe_tower_x = 200,50\n; wipe_tower_y = 120.000\r\n";
+        let at = observed_anchor(header, &layers).unwrap();
+        assert_eq!(at, Point { x: 200., y: 120. });
+        assert!(
+            observed_anchor(b"; wipe_tower_x = NaN\n; wipe_tower_y = 120\n", &layers).is_none()
+        );
+        assert!(observed_anchor(b"; wipe_tower_x = 4\n; wipe_tower_y = 120\n", &layers).is_none());
+        let original = Point { x: 4., y: 230. };
+        let spec = TowerSpec {
+            body: Rect::new(0., 0., 20., 20.),
+            brim_l0_mm: 3.,
+            chamfer: vec![],
+            brim_conflicts: true,
+            top_z_mm: 1.,
+            source_anchor: original,
+            anchor_range: Rect::new(4., 4., 232., 232.),
+        };
+        let retry = learn_at_anchor(&spec, &layers, original, Some(at)).unwrap();
+        assert_eq!(retry.body, spec.body);
+        assert_eq!(retry.source_anchor, at);
+        assert_eq!(retry.anchor_range, Rect::new(200., 120., 200., 120.));
     }
 }
