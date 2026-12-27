@@ -101,7 +101,8 @@ console.log('STL → 3MF → schedule: %d batches, %d distinct plates', schedule
 // Compare an actual multi-wave, independent-worker search with ordinary single-threaded WASM.
 const { independentPack } = await import('./src/compute/parallel');
 form.set('autoOrient', 'true');
-const turnArgs = [...localPackArgs(form), '--resolution', '1'];
+const turnArgs = [...localPackArgs(form), '--resolutions', '1,0.8'];
+const messages = [];
 const turnInput = {
   module: new WebAssembly.Module(read('single.wasm')),
   args: turnArgs,
@@ -110,8 +111,8 @@ const turnInput = {
   dirs: ['/job', '/job/work', '/cache'],
   files: { [LOCAL_PATHS.input]: read('goat-tag.3mf'), [LOCAL_PATHS.profile]: profile },
   collect: [LOCAL_PATHS.output, LOCAL_PATHS.report, '/cache/'],
-  onOutput: () => {},
-  signal: AbortSignal.timeout(60000),
+  onOutput: (_fd, text) => messages.push(text),
+  signal: AbortSignal.timeout(120000),
 };
 const active = [];
 const parallel = await independentPack(turnInput, (n) => active.push(n));
@@ -119,9 +120,43 @@ assert.equal(parallel.code, 0);
 assert.equal(Math.max(...active), 2);
 assert.equal(active.at(-1), 0);
 assert.ok(!Object.keys(parallel.files).some((p) => p.startsWith('/parallel/')));
+// A layout must not dispatch a worker message for every coordinate and comma.
+assert.ok(messages.some((text) => text.includes('"event":"layout"') && text.includes('"placements"')));
+const waves = messages.join('').split('\n').filter((s) => s.startsWith('{')).map((s) => JSON.parse(s));
+assert.ok(waves.some((e) => e.stage === 'packing' && e.detail?.phase === 'parallel' && e.detail.steps === 4));
 const serial = await runWasi({ ...turnInput, threads: 1 }, true);
 assert.equal(serial.code, 0);
 assert.deepEqual(parallel.files[LOCAL_PATHS.output], serial.files[LOCAL_PATHS.output]);
+// A screen result enters the final worker as an input. It is still new
+// to IndexedDB, which only receives the files returned to this caller.
+const cache = (files) => Object.keys(files).filter((p) => p.startsWith('/cache/')).sort();
+assert.ok(cache(serial.files).length > 2);
+assert.deepEqual(cache(parallel.files), cache(serial.files));
+const warm = await independentPack({
+  ...turnInput,
+  files: { ...turnInput.files, ...Object.fromEntries(cache(parallel.files).map((p) => [p, parallel.files[p]])) },
+});
+assert.equal(warm.code, 0);
+assert.deepEqual(warm.files[LOCAL_PATHS.output], serial.files[LOCAL_PATHS.output]);
+assert.deepEqual(cache(warm.files), []);
+assert.equal(JSON.parse(strFromU8(warm.files[LOCAL_PATHS.report])).pack_cached, true);
+form.delete('autoOrient');
+form.set('extraRotationDeg', '60');
+form.set('orientationDeg', '35');
+const four = {
+  ...turnInput,
+  args: [...localPackArgs(form), '--resolution', '1', '--max-objects', '6'],
+  signal: AbortSignal.timeout(120000),
+};
+const activeFour = [];
+const fourParallel = await independentPack(four, (n) => activeFour.push(n));
+const fourSerial = await runWasi({ ...four, threads: 1 }, true);
+assert.equal(Math.max(...activeFour), 2);
+assert.equal(fourParallel.code, 0);
+assert.equal(fourSerial.code, 0);
+assert.deepEqual(fourParallel.files[LOCAL_PATHS.output], fourSerial.files[LOCAL_PATHS.output]);
+const fourReport = JSON.parse(strFromU8(fourParallel.files[LOCAL_PATHS.report]));
+assert.deepEqual(fourReport.class_counts.map((c) => c.rotation_deg), [35, 215, 95, 275]);
 const stop = new AbortController();
 const cancelled = independentPack({ ...turnInput, signal: stop.signal });
 stop.abort();

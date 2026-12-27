@@ -1,3 +1,4 @@
+import { computeAsset } from './asset';
 import { standalone } from '@/api/http';
 import { type WasiResult, type WasiRun, runWasi } from './wasi/runWasi';
 import { independentPack } from './parallel';
@@ -5,7 +6,7 @@ import { device, threadPlan, type Execution } from './threads';
 
 const modules = new Map<string, Promise<WebAssembly.Module>>();
 export function packerModule(shared: boolean): Promise<WebAssembly.Module> {
-  const url = shared ? '/wasm/packer.wasm' : '/free/single.wasm';
+  const url = computeAsset(shared ? '/wasm/packer.wasm' : '/free/single.wasm');
   const module =
     modules.get(url) ??
     WebAssembly.compileStreaming(fetch(url)).catch((error: unknown) => {

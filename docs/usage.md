@@ -28,15 +28,27 @@ cd frontend && bun install --frozen-lockfile && bun run dev
 
 Open <http://localhost:3007>. See server configuration in `apps/server/README.md`, [frontend and WASM](../frontend/README.md), and [deployment](../deploy/README.md).
 
-## Measured Organic supports in the browser
+## Reusing measured tree supports in Free
+
+The browser cannot run an installed slicer. Without matching observations, Free predicts an envelope for several possible trees. It may reserve more room than a measured tree. “Precise” does not run a slicer.
+
+1. Measure a single part in the native packer. You can run `--orientation auto` first and read `orientation.turn_deg` from its report. The 30° below is just an example. Export at a fixed angle, with a profile pointing to your slicer and a **new** file name.
 
 ```sh
 ./target/release/colored_3mf_packer --source input.3mf --profile profiles/p1s.json \
   --support-source probe --orientation 30 --export-probes measured.3mf \
-  --output packed.3mf --verify
+  --probe-library ./measurements --output packed.3mf --verify
 ```
 
-For supported Bambu Studio 02.09 projects. Open the new `measured.3mf` in the browser. Enter 30° or enable rotation search. The packer checks that measurements match the project and profile. Unmeasured angles use prediction. Check the slice before printing. On a native server, “Test slices and verification” also slices the final plate.
+2. For supported Bambu Studio 02.09 and OrcaSlicer 2.5 projects, open `measured.3mf` in Free **or** use **Settings → Advanced → Import JSON** to import the JSON from `measurements/` and open the original `input.3mf`. Import one object or an array of objects (16 MiB per entry, 32 MiB total). Each import replaces the library in this browser. Only import measurements you trust.
+3. Leave the angle blank or turn on rotation search and start a **new** job. Typing 0 keeps the original orientation. A complete unturned set takes priority, followed by an unambiguous measured turn. Check for saved measurements in the result or `support_source: saved_probe` in the report. An edited or recompressed archive, a different profile, tower settings or an unmeasured manual angle can prevent a match. Free then uses a prediction or stops if prediction is unsupported.
+4. Measurements contain geometry, not a saved layout. A new pack is geometrically checked but not sliced. Check it in the actual slicer build you use. If native verification needed a repack (`repacked: true`), the initial observations do not include what the final slice taught the packer. Use the verified `packed.3mf` for that run.
+
+For unrecognized OrcaSlicer versions the tower prediction covers both supported releases, using the larger footprint and compatible anchor positions. An explicitly pinned slicer version takes priority.
+
+### Trying four rotations
+
+For a 3MF in Free, turn off automatic rotation search and select an additional rotation pair under Advanced. Choose +60°, −60° or +90° relative to the main pair. For example, a 35° turn and +60° use 35°, 215°, 95° and 275°. The CLI equivalent is `--orientation 35 --rotations 0,180,60,240`. This can fill gaps along the edges, but costs more memory and time and is not guaranteed to improve the count. Compare with the standard run. For a measured layout, export all four rotations together: the packer never turns measured supports to an unobserved angle.
 
 ## Build and tests
 
@@ -64,18 +76,18 @@ The native CLI uses the slicer in the printer profile for probes and final slice
 | `--output` | — | packed 3MF to write |
 | `--work-dir` | `<output>.work` | scratch dir for slicer runs |
 | `--rotations` | `0,180` | rotation classes the layout may use, degrees about the object's centre; supports are probed per class |
-| `--support-source` | `auto` (native) | `auto`: live probes for Tree Hybrid, Organic with an explicit interface filament, or on model refusal; `model`: predictions only; `probe`: always measure; `offline`: optional matching measurements or the model, never a slicer |
-| `--export-probes` | off | on a native Bambu Studio 02.09 Hybrid or Organic `probe` run, write a **single-object** input 3MF with reusable observations; `--probe-library DIR` optionally installs them for the original file too |
+| `--support-source` | `auto` (native) | `auto`: live probes for Tree Hybrid, Organic with an explicit interface filament, single-extruder multimaterial Orca 2.5 towers, or on model refusal; `model`: predictions only; `probe`: always measure; `offline`: optional matching measurements or the model, never a slicer |
+| `--export-probes` | off | on a native Bambu Studio 02.09 or OrcaSlicer 2.5 `probe` run, write a **single-object** input 3MF with reusable observations; `--probe-library DIR` optionally installs them for the original file too |
 | `--cache-dir` | off | keeps the support probes between runs (key: meshes, paint, project settings, slicer binary, rotation); a hit runs no slicer |
 | `--verify` | off | slice the assembled plate and check it (support contacts, GUI rules, bed, tower); learns once and repacks, leftovers are fatal. `--finish-state` implies it; a time window alone does not |
 | `--finish-state` | — | verify the plate of a saved `<output>.state.json` without packing again |
 | `--clearance` | `0.7` | gap between objects, mm |
-| `--resolutions` | `0.25,0.2` (`fast`: `0.25`) | raster ladder, mm: packed coarse, then finer; a finer level wins only with more copies. `--resolution X` = just `X` |
+| `--resolutions` | `0.25,0.2` (`fast`: `0.25`) | precise dense jobs with measured manual Organic trees on Bambu add 0.16 mm. Explicit levels take precedence. `--resolution X` = just `X` |
 | `--resolution` | `0.25` | single raster cell size, mm |
 | `--attempts` | `16000` | deterministic search effort; stops when the finite strategy portfolio is exhausted |
 | `--layout` | `dense` | `dense`: every packing method, the most copies (edges filled off the lattice where that fits more); `grid`: regular rows and lattices only, faster |
 | `--prefer-regular` | `0` | a regular layout ranks as N copies more than an irregular one |
-| `--orientation` | `0` | turn all classes by N degrees; `auto` ranks a 5° grid geometrically and screens up to 4 turns with angle-specific supports; `exhaustive` screens the whole grid. Both fully pack 0° and the best screened turn at job precision |
+| `--orientation` | `0` | turn all classes by N degrees; if omitted in `offline`, use the only complete measured turn or 0°. `auto` prefers a complete set of measurements; otherwise it shortlists turns on a 5° grid. `exhaustive` screens the whole grid. After screening, 0° and the best screened turn get a full pack |
 | `--precision` | `precise` | `fast`: the support union drawn on a raster and one resolution level |
 | `--support-margins` | slicer's calibrated | `FIRST_LAYER:BAND` growth of the predicted supports, mm |
 | `--support-overlap-mm` | unlimited | how far printed supports (patch past the body) of different objects may overlap, mm; `0` = supports may touch but not overlap. Bodies still keep `--clearance` from anything foreign; no-op without detected supports |

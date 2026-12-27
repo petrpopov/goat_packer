@@ -1,3 +1,5 @@
+import SupportMeasurements from './SupportMeasurements';
+import { EXTRA_ROTATIONS } from '@/compute/packArgs';
 import { standalone } from '@/api/http';
 import { tr } from '@/i18n';
 import type { FormEvent, ReactNode } from 'react';
@@ -144,9 +146,22 @@ export default function PackForm(props: PackFormProps) {
             </span>
           </label>
           {!values.autoOrient && (
-            <Field label={tr('Угол раскладки, °')} hint={tr('Поворот относительно исходной модели. Например, 30° даёт пару 30° и 210°.')}>
-              <NumberInput value={values.orientationDeg} min={-360} max={360} placeholder="0"
-                disabled={busy} onChange={(v) => update('orientationDeg', v)} />
+            <Field
+              label={tr('Угол раскладки, °')}
+              hint={
+                standalone && !plainStl
+                  ? tr('Пустое поле — угол из подходящих замеров или 0°. Чтобы сохранить исходный поворот, введите 0.')
+                  : tr('Поворот относительно исходной модели. Например, 30° даёт пару 30° и 210°.')
+              }
+            >
+              <NumberInput
+                value={values.orientationDeg}
+                min={-360}
+                max={360}
+                placeholder={standalone && !plainStl ? tr('Из замеров или 0') : '0'}
+                disabled={busy}
+                onChange={(v) => update('orientationDeg', v)}
+              />
             </Field>
           )}
           {native && (
@@ -239,6 +254,7 @@ export default function PackForm(props: PackFormProps) {
           )}
           <details className="params form-group">
             <summary className="params-summary">{tr('Дополнительно')}</summary>
+            {standalone && !plainStl && !viewing && <SupportMeasurements />}
             <AdvancedFields
               values={values}
               update={update}
@@ -477,6 +493,29 @@ function AdvancedFields({
   const towerWidthInvalid = !towerWidthValid(values.towerWidth);
   return (
     <>
+      {standalone && !plainStl && !values.autoOrient && (
+        <Field
+          label={tr('Дополнительная пара поворотов')}
+          hint={tr(
+            'Например, +60° добавит 60° и 240° к 0° и 180°. Расчёт дольше. Если используете замеры, нужны все четыре угла.'
+          )}
+        >
+          <select
+            className="input"
+            disabled={disabled}
+            value={values.extraRotationDeg}
+            onChange={(e) => update('extraRotationDeg', e.target.value)}
+          >
+            <option value="">{tr('Нет · два поворота')}</option>
+            {EXTRA_ROTATIONS.map((v) => (
+              <option key={v} value={v}>
+                {v > 0 ? '+' : ''}
+                {v}°
+              </option>
+            ))}
+          </select>
+        </Field>
+      )}
       {!plainStl && (
         <Field
           label={tr('Перекрытие поддержек, мм')}

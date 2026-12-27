@@ -364,11 +364,14 @@ function succeededContent(pack: PackJob, result: PackJobInfo, onRepack: () => vo
   const { plateFile } = pack;
   const parts: ReactNode[] = [<>{tr('Готово:')} {objectsText(result.objectCount)} {tr('на столе')}</>];
   if (result.targetSlicer) parts.push(<>{tr('рассчитано на')} {result.targetSlicer}</>);
+  if (result.supportSource === 'model' && result.supportsDetected && !result.supportModel) {
+    parts.push(<>{tr('Поддержки рассчитаны по модели, без замеров. Проверьте нарезку.')}</>);
+  }
   if (result.supportSource === 'probe') {
     parts.push(<>{tr('Поддержки измерены пробной нарезкой одной детали. Готовый стол проверьте в слайсере.')}</>);
   }
   if (result.supportModel === 'tree_organic_measured') {
-    parts.push(<>{tr('Использованы замеры Organic из 3MF. Проверьте итоговую нарезку.')}</>);
+    parts.push(<>{tr('Использованы сохранённые замеры поддержек. Проверьте итоговую нарезку.')}</>);
   }
   if (result.supportModel === 'tree_hybrid_measured') {
     parts.push(<>{tr('Tree Hybrid: использованы сохранённые измерения поддержек. Стол не проверен нарезкой.')}</>);

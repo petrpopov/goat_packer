@@ -1,3 +1,4 @@
+import { isMeasurementKey } from './measurements';
 import type { Execution } from './threads';
 import { tr } from '@/i18n';
 /**
@@ -122,16 +123,47 @@ export async function savePackerCache(
   known: Set<string>
 ): Promise<void> {
   const now = Date.now();
-  const cache = await store(CACHE, 'readwrite');
+  const pending: CacheEntry[] = [];
   for (const [path, bytes] of Object.entries(files)) {
-    if (path.startsWith(`${dir}/`) && !known.has(path)) {
-      cache.put({ name: path.slice(dir.length + 1), bytes, usedAt: now } satisfies CacheEntry);
+    const name = path.slice(dir.length + 1);
+    if (path.startsWith(`${dir}/`) && !known.has(path) && !isMeasurementKey(name)) {
+      pending.push({ name, bytes, usedAt: now });
     }
   }
+  // On a cache hit there is nothing to evict. Avoid cloning the entire
+  // cache and installed measurements a second time just to find that out.
+  if (!pending.length) return;
+  const cache = await store(CACHE, 'readwrite');
+  for (const entry of pending) cache.put(entry);
   const entries = ((await done(cache.getAll())) as CacheEntry[]).sort((a, b) => b.usedAt - a.usedAt);
   let total = 0;
   for (const entry of entries) {
+    if (isMeasurementKey(entry.name)) continue;
     total += entry.bytes.byteLength;
     if (total > CACHE_LIMIT_BYTES) cache.delete(entry.name);
   }
+}
+
+/** Explicitly installed measurements must not disappear as prediction caches rotate. */
+export async function measurementCount(): Promise<number> {
+  return (await done((await store(CACHE, 'readonly')).getAllKeys())).filter(isMeasurementKey).length;
+}
+
+export async function replaceMeasurements(files: Record<string, Uint8Array>) {
+  const db = await database();
+  const tx = db.transaction(CACHE, 'readwrite');
+  const cache = tx.objectStore(CACHE);
+  const complete = new Promise<void>((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error);
+  });
+  const request = cache.getAllKeys();
+  request.onsuccess = () => {
+    const keys = request.result;
+    for (const key of keys.filter(isMeasurementKey)) cache.delete(key);
+    for (const [name, bytes] of Object.entries(files)) {
+      if (isMeasurementKey(name)) cache.put({ name, bytes, usedAt: Date.now() } satisfies CacheEntry);
+    }
+  };
+  await complete;
 }

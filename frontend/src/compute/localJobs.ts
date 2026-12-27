@@ -1,3 +1,4 @@
+import { isMeasurementKey } from './measurements';
 import type { Execution } from './threads';
 import { tr } from '@/i18n';
 /**
@@ -155,6 +156,7 @@ export function localParamsView(form: FormData): PackParamsView {
     precision: text('precision') === 'fast' ? 'fast' : 'precise',
     autoOrient: text('autoOrient') === 'true',
     orientationDeg: numberOrNull(form, 'orientationDeg'),
+    extraRotationDeg: numberOrNull(form, 'extraRotationDeg'),
     nozzleClean: text('nozzleClean').toLowerCase() === 'off' ? '' : text('nozzleClean'),
     edgeMargin: numberOrNull(form, 'edgeMargin'),
     towerWidth: numberOrNull(form, 'towerWidth'),
@@ -253,8 +255,11 @@ async function runJob(job: LiveJob, request: Request) {
       record.status = 'SUCCEEDED';
     } else {
       const cache = await loadPackerCache(LOCAL_PATHS.cacheDir);
+      const measured = Object.keys(cache).some((path) =>
+        isMeasurementKey(path.slice(LOCAL_PATHS.cacheDir.length + 1))
+      );
       const result = await runPacker({
-        args: localPackArgs(request.form, stl),
+        args: localPackArgs(request.form, stl, measured),
         execution: request.execution,
         onActive: (n)=>{job.activeWorkers=n;},
         files: { ...cache, ...files },
@@ -265,6 +270,17 @@ async function runJob(job: LiveJob, request: Request) {
       lines.flush();
       const report = result.files[LOCAL_PATHS.report];
       const pack = result.code === 0 ? packInfo(report, request.profile.id, request.params.clearance) : null;
+      // A poll stops permanently at the first terminal status. Finish
+      // asynchronous cache work before publishing the plate, scene,
+      // stage history and log together in the same event-loop turn.
+      if (pack) {
+        try {
+          await savePackerCache(LOCAL_PATHS.cacheDir, result.files, new Set(Object.keys(cache)));
+        } catch {
+          log.push('Could not persist packer cache');
+        }
+        if (job.abort.signal.aborted) throw new WasiAborted();
+      }
       record.status = pack ? 'SUCCEEDED' : 'FAILED';
       record.error = pack ? null : (result.traps[0] ?? failureReason(log));
       record.seconds = result.seconds;
@@ -276,7 +292,6 @@ async function runJob(job: LiveJob, request: Request) {
         record.outputs[OUTPUT_NAMES.report] = new Blob([report as Uint8Array<ArrayBuffer>], {
           type: 'application/json',
         });
-      await savePackerCache(LOCAL_PATHS.cacheDir, result.files, new Set(Object.keys(cache)));
     }
   } catch (error) {
     lines.flush();

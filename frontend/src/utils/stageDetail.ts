@@ -26,6 +26,7 @@ export function stepLabel(stage: string, detail: StageDetail): string | null {
   if (stage === 'geometry' || stage === 'modelling')
     return detail.rotation_deg !== undefined ? tr('поворот {0}°', decimal(detail.rotation_deg)) : null;
   if (stage !== 'packing') return null;
+  if (detail.phase === 'parallel') return tr('проверено сеток: {0} из {1}', detail.step ?? 0, detail.steps);
   const parts: string[] = detail.turn_deg === undefined ? [] : [tr('угол {0}°', decimal(detail.turn_deg))];
   if ((detail.variants ?? 0) > 1) parts.push(tr('вариант зазора {0} из {1}', detail.variant ?? 1, detail.variants));
   if (detail.resolution_mm !== undefined) {

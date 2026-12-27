@@ -1,3 +1,4 @@
+import { computeAsset } from '../compute/asset';
 import { cancelServerJob, enqueueJob, uploadFile, type Submission } from './submission';
 import { tr } from '@/i18n';
 import {
@@ -30,7 +31,7 @@ interface StaticCatalog {
 }
 let bundle: Promise<StaticCatalog> | undefined;
 function freeCatalog() {
-  bundle ??= fetch('/free/catalog.json').then(async (response): Promise<StaticCatalog> => {
+  bundle ??= fetch(computeAsset('/free/catalog.json')).then(async (response): Promise<StaticCatalog> => {
     if (!response.ok) throw new Error(tr('Не удалось загрузить профили'));
     return response.json();
   }).catch((error: unknown) => {

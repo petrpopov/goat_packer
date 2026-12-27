@@ -22,6 +22,7 @@ export interface PackFormValues {
   precision: PackPrecision;
   autoOrient: boolean;
   orientationDeg: string;
+  extraRotationDeg: string;
   supportMethod: 'auto' | 'probe' | 'model';
   cleanMode: NozzleCleanMode;
   globalEvery: string;
@@ -53,6 +54,7 @@ export const DEFAULT_PACK_FORM: PackFormValues = {
   precision: 'precise',
   autoOrient: false,
   orientationDeg: '',
+  extraRotationDeg: '',
   supportMethod: 'auto',
   cleanMode: 'off',
   globalEvery: '10',
@@ -81,6 +83,7 @@ export function valuesFromParams(params: PackParamsView, current: PackFormValues
     precision: params.precision === 'fast' ? 'fast' : 'precise',
     autoOrient: params.autoOrient ?? false,
     orientationDeg: String(params.orientationDeg ?? ''),
+    extraRotationDeg: text(params.extraRotationDeg ?? null),
     supportMethod: params.supportMethod ?? 'auto',
     cleanMode: clean.mode,
     globalEvery: clean.mode === 'global' ? clean.every : current.globalEvery,
@@ -203,6 +206,8 @@ export function packFormData(
   form.append('precision', values.precision);
   if (values.autoOrient) form.append('autoOrient', 'true');
   else if (values.orientationDeg !== '') form.append('orientationDeg', String(Number(values.orientationDeg)));
+  if (!values.autoOrient && values.extraRotationDeg && !file.name.toLowerCase().endsWith('.stl'))
+    form.append('extraRotationDeg', values.extraRotationDeg);
   if (values.supportMethod !== 'auto') form.append('supportMethod', values.supportMethod);
   // Пустой отступ = дефолт профиля (у Snapmaker U1 — 4 мм против качания головки). Свой стол
   // несёт отступ в customMargin, второй (из «Дополнительно», там скрыт) не шлём.

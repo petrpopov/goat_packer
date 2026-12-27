@@ -45,3 +45,20 @@ The script pipes a compressed Docker image over SSH. No registry or server build
 
 - [traffic.conf](traffic.conf) sets the trusted reverse proxy, per-IP rates, bursts and **dry run**. Only the local Docker bridge gateway is trusted. Verify that address against the actual bridge before enforcing. Caddy must overwrite or append the real client IP as the last X-Forwarded-For value. Do not expose port 18080 publicly. Inspect aggregate messages with `sudo docker logs --since 1h goat-free 2>&1 | grep '^traffic '`. Counters log a timestamp, request class and limit status, not request paths or IPs. Dry run never blocks a user. Change the configuration and redeploy to adjust thresholds. This is not upstream DDoS mitigation.
 - [analytics.env](analytics.env) contains public settings, not an API key. Only the production HTTPS origin enables the consent UI. Self-hosted builds do not send analytics to the project. Adapt the legal pages, host check and nginx CSP before adding your own endpoint. No third-party script runs on the page. A versioned opt-in lasts up to 180 days; rejecting or withdrawing it stops reporting without a reload. Only allowlisted section labels are sent; there is no analytics for legal pages, job IDs, filenames, referrers or URL parameters.
+
+### Optional private packing regression check
+
+To check the newly compiled worker and catalog **before publication**, run `GOAT_PACK_CASES="$PWD/var/cases.json" ./deploy.sh` from the repository root. Use an absolute manifest path; the check runs locally in `frontend/`. A failed case stops the deployment. To test an existing build separately, run `VITE_STANDALONE=true bun bench-packing.mjs ../var/cases.json` from `frontend/`. Keep the manifest and files **outside** `frontend/public/` and `frontend/dist/`. Paths inside it are relative to the manifest. Example:
+
+```json
+{
+  "measurements": "measurements.json",
+  "cases": [
+    { "file": "original.3mf", "reference": "previous-plate.3mf", "measured": true },
+    { "file": "flat-part.3mf", "minimum": 8 },
+    { "file": "flat-part.3mf", "angle": 35, "extraRotationDeg": 60, "minimum": 8 }
+  ]
+}
+```
+
+The optional measurements file is the [local support library](../../docs/usage.md#reusing-measured-tree-supports-in-free). Each case runs the real Free workers twice, with a fresh cache and with that job's cache. The check fails on lost copies, lost measured provenance when requested, inconsistent object counts or a different warm 3MF. The floor is the largest populated plate in the reference, not the sum of all plates. Set `minimum` as well to protect a subsequent improvement. This check is not a substitute for slicing. Do not publish private models or the library.

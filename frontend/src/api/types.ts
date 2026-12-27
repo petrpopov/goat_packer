@@ -249,6 +249,8 @@ export interface PackParamsView {
   precision?: PackPrecision;
   autoOrient?: boolean;
   orientationDeg?: number | null;
+  /** Free: second pair of orientations, relative to a fixed plate turn. */
+  extraRotationDeg?: number | null;
   supportMethod?: 'auto' | 'probe' | 'model';
   /** Спецификация чистки сопла пакера; '' — выключена. */
   nozzleClean: string;

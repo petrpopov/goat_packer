@@ -1,3 +1,4 @@
+import { computeAsset } from './asset';
 import type { ScheduleInfo } from '@/api/types';
 import { tr } from '@/i18n';
 import { LOCAL_PATHS } from './packArgs';
@@ -112,7 +113,7 @@ export function scheduleInfo(bytes: Uint8Array): ScheduleInfo {
 // Load the planning binary only on demand. No SharedArrayBuffer or slicer is required.
 let compiled: Promise<WebAssembly.Module> | undefined;
 export async function runSchedule(form: FormData, input: Pick<WasiRun, 'files' | 'onOutput' | 'signal'>) {
-  compiled ??= WebAssembly.compileStreaming(fetch('/free/schedule.wasm')).catch((error: unknown) => {
+  compiled ??= WebAssembly.compileStreaming(fetch(computeAsset('/free/schedule.wasm'))).catch((error: unknown) => {
     compiled = undefined;
     throw error;
   });

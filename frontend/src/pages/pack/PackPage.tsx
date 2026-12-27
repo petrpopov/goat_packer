@@ -77,7 +77,8 @@ export default function PackPage() {
     if (draftNonce === 0) return;
     setFile(null);
     setBed(EMPTY_BED);
-  }, [draftNonce, setBed]);
+    update('extraRotationDeg', '');
+  }, [draftNonce, setBed, update]);
 
   const { profiles, loading: profilesLoading } = useProfiles(true);
   const selection = usePrinterSelection({ file, picked, profiles, bed: draftValues.bed, setBed });
@@ -184,6 +185,8 @@ export default function PackPage() {
 
   /** Новый файл — новая упаковка: открытая задача к нему не относится (идущая продолжает работать). */
   const handleFileChange = (next: File | null) => {
+    // A previous project's extra pair may not be measured for this file.
+    if (file || viewing) update('extraRotationDeg', '');
     setFile(next);
     // Размеры своего стола от прошлого файла к новому не относятся: стол проекта нового 3MF заполнит их снова.
     setBed(EMPTY_BED);

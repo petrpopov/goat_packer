@@ -131,6 +131,28 @@ describe('localPackArgs', () => {
     expect(args).not.toContain('--orientation');
     expect(localParamsView(form).autoOrient).toBe(false);
   });
+
+  test('an extra pair is relative to the manual turn and survives repacking', () => {
+    const values = { ...DEFAULT_PACK_FORM, orientationDeg: '35', extraRotationDeg: '60' };
+    const parts = packRequestParts(values, { nozzleCleanAvailable: true, ams: { available: false, on: false, seconds: '' } });
+    const form = packFormData(new File([''], 'model.3mf'), values, { kind: 'profile', profileId: 'p' }, parts);
+    const arg = (value: string) => {
+      form.set('extraRotationDeg', value);
+      const args = localPackArgs(form);
+      return args[args.indexOf('--rotations') + 1];
+    };
+    expect(form.get('extraRotationDeg')).toBe('60');
+    expect(valuesFromParams(localParamsView(form), DEFAULT_PACK_FORM).extraRotationDeg).toBe('60');
+    expect(arg('60')).toBe('0,180,60,240');
+    expect(arg('-60')).toBe('0,180,300,120');
+    expect(arg('90')).toBe('0,180,90,270');
+    expect(localPackArgs(form, true)).not.toContain('--rotations');
+    form.set('autoOrient', 'true');
+    expect(localPackArgs(form)).not.toContain('--rotations');
+    form.delete('autoOrient');
+    form.set('extraRotationDeg', '180');
+    expect(localPackArgs(form)).not.toContain('--rotations');
+  });
 });
 
 describe('printer detection in the browser', () => {

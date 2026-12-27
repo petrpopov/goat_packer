@@ -20,6 +20,7 @@ export const LOCAL_PATHS = {
 const DEFAULT_PRECISION = 'precise';
 const DEFAULT_ATTEMPTS = '16000';
 const NOZZLE_CLEAN_OFF = 'off';
+export const EXTRA_ROTATIONS = [60, 90, -60];
 
 /** Поле формы, которое сервер передал бы пакеру, если оно задано и не пусто. */
 function field(form: FormData, name: string): string | null {
@@ -27,7 +28,7 @@ function field(form: FormData, name: string): string | null {
   return typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
 }
 
-export function localPackArgs(form: FormData, stl = false): string[] {
+export function localPackArgs(form: FormData, stl = false, measured = false): string[] {
   const args = [
     'colored_3mf_packer',
     ...(stl ? ['--web-stl'] : []),
@@ -55,6 +56,10 @@ export function localPackArgs(form: FormData, stl = false): string[] {
   option('--edge-margin', field(form, 'edgeMargin'));
   option('--tower-width', field(form, 'towerWidth'));
   option('--layout', field(form, 'layout'));
+  const extra = Number(field(form, 'extraRotationDeg'));
+  if (!stl && field(form, 'autoOrient') !== 'true' && EXTRA_ROTATIONS.includes(extra)) {
+    option('--rotations', `0,180,${(360 + extra) % 360},${180 + extra}`);
+  }
   option('--orientation', field(form, 'autoOrient') === 'true' ? 'auto' : field(form, 'orientationDeg'));
   const precision = field(form, 'precision');
   if (precision !== null && precision !== DEFAULT_PRECISION) option('--precision', precision);
@@ -69,5 +74,6 @@ export function localPackArgs(form: FormData, stl = false): string[] {
     option('--change-seconds', field(form, 'changeSeconds'));
   }
   option('--cache-dir', LOCAL_PATHS.cacheDir);
+  if (!stl && measured) option('--probe-library', LOCAL_PATHS.cacheDir);
   return args;
 }
