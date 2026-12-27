@@ -6,14 +6,12 @@
 //! ruin): a success restarts the corners, four failures end the search.
 
 use super::compact::compact;
-use super::insert::CostMap;
+use super::insert::cheapest_spots;
 use super::separate::{Field, separate};
 use super::windows::plate_window;
 use crate::layout::{PixelPlacement, cap_reached};
 use crate::pack::context::Ctx;
 
-/// Insertion origins are sampled every this many pixels.
-const SAMPLE_STEP: usize = 2;
 /// Iterations of one try.
 const TRY_ITERATIONS: usize = 200;
 const CORNERS: usize = 4;
@@ -69,9 +67,7 @@ fn insert_one(
     items: &[PixelPlacement],
     spots: usize,
 ) -> Option<Vec<PixelPlacement>> {
-    let costs = CostMap::new(field, items, plate_window(ctx)?, SAMPLE_STEP);
-    costs
-        .spots(spots)
+    cheapest_spots(field, items, plate_window(ctx)?, spots)
         .into_iter()
         .find_map(|(_, spot)| try_insert(ctx, field, items, spot))
 }
@@ -86,8 +82,7 @@ fn try_insert(
 ) -> Option<Vec<PixelPlacement>> {
     let mut trial = items.to_vec();
     trial.push(spot);
-    let mobile: Vec<usize> = (0..trial.len()).collect();
-    let resolved = separate(field, &mut trial, &mobile, TRY_ITERATIONS);
+    let resolved = separate(field, &mut trial, TRY_ITERATIONS);
     (resolved && is_legal(ctx, field, &trial)).then_some(trial)
 }
 

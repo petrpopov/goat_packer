@@ -1,5 +1,5 @@
 //! Guided local search that removes overlaps (after Umetani et al. 2009 and Umetani and
-//! Murakami 2022): the copies in `mobile` move by coordinate descent on the weighted sum of
+//! Murakami 2022): the copies move by coordinate descent on the weighted sum of
 //! penetration depths, every copy stays on a free origin of its class, and when a whole sweep
 //! finds no better position the weights of the overlapping pairs grow in proportion to their
 //! depth, so the pairs that resist get more attention. No random numbers: the order of the
@@ -119,63 +119,39 @@ impl Field<'_> {
         }
         (sum < limit).then_some(sum)
     }
-
-    /// `overlap` when it is at most `cap`, else `None`, stopping as soon as it passes `cap`.
-    pub(super) fn overlap_at_most(
-        &self,
-        items: &[PixelPlacement],
-        near: &[usize],
-        class: usize,
-        x: i32,
-        y: i32,
-        cap: u32,
-    ) -> Option<u32> {
-        let mut sum = 0u32;
-        for &j in near {
-            let o = items[j];
-            sum += self.depth.at(o.class, class, x - o.x, y - o.y);
-            if sum > cap {
-                return None;
-            }
-        }
-        Some(sum)
-    }
 }
 
-/// Pair weights, symmetric, all 1 at the start.
-struct Weights {
-    n: usize,
-    w: Vec<f32>,
-}
+/// Symmetric pair weights, initially 1. Most insertions touch only a few
+/// neighbours, so allocate rows only for copies that actually need a penalty.
+struct Weights(Vec<Vec<f32>>);
 
 impl Weights {
     fn new(n: usize) -> Weights {
-        Weights {
-            n,
-            w: vec![1.0; n * n],
-        }
+        Weights(vec![Vec::new(); n])
     }
 
     fn get(&self, i: usize, j: usize) -> f32 {
-        self.w[i * self.n + j]
+        self.0[i].get(j).copied().unwrap_or(1.)
     }
 
     fn grow(&mut self, i: usize, j: usize, by: f32) {
-        self.w[i * self.n + j] += by;
-        self.w[j * self.n + i] += by;
+        let n = self.0.len();
+        for (a, b) in [(i, j), (j, i)] {
+            if self.0[a].is_empty() {
+                self.0[a].resize(n, 1.);
+            }
+            self.0[a][b] += by;
+        }
     }
 }
 
-/// Tries to resolve every overlap of `items` by moving only `mobile` (indices into `items`)
-/// within `max_iters` iterations. True when no pair overlaps any more; `items` then holds the
-/// legal layout (whatever the answer, it holds the last state reached).
-pub(super) fn separate(
-    field: &Field,
-    items: &mut [PixelPlacement],
-    mobile: &[usize],
-    max_iters: usize,
-) -> bool {
+/// Tries to resolve every overlap within `max_iters` iterations. Every copy is
+/// mobile, in index order. On success `items` holds the legal layout.
+pub(super) fn separate(field: &Field, items: &mut [PixelPlacement], max_iters: usize) -> bool {
     let mut weights = Weights::new(items.len());
+    let mut totals: Vec<_> = (0..items.len())
+        .map(|i| overlap_of(field, items, i))
+        .collect();
     // Total overlap (each pair counted from both sides) of the best iteration so far.
     let (mut best_total, mut best_iteration) = (u32::MAX, 0);
     // Scratch buffers reused by every iteration.
@@ -184,8 +160,7 @@ pub(super) fn separate(
         crate::execution::checkpoint();
         colliding.clear();
         let mut total = 0u32;
-        for &i in mobile {
-            let overlap = overlap_of(field, items, i);
+        for (i, &overlap) in totals.iter().enumerate() {
             if overlap > 0 {
                 colliding.push(i);
                 total += overlap;
@@ -202,16 +177,41 @@ pub(super) fn separate(
         let mut improved = false;
         for k in 0..colliding.len() {
             let i = colliding[(k + iteration) % colliding.len()];
-            improved |= move_item(field, items, &weights, i, &mut near);
+            let old = items[i];
+            if totals[i] != 0 && move_item(field, items, &weights, i, &mut near) {
+                update_overlaps(field, items, i, old, &near, &mut totals);
+                improved = true;
+            }
         }
         if !improved {
-            grow_weights(field, items, mobile, &mut weights);
+            grow_weights(field, items, &colliding, &mut weights);
         }
     }
-    mobile.iter().all(|&i| overlap_of(field, items, i) == 0)
+    totals.iter().all(|&d| d == 0)
 }
 
-fn overlap_of(field: &Field, items: &[PixelPlacement], i: usize) -> u32 {
+/// Only pairs incident to the moved copy can change. `near` already
+/// covers both positions, including any class change in the line search.
+/// Keep both directions explicit, just as a full recount would.
+pub(super) fn update_overlaps(
+    field: &Field,
+    items: &[PixelPlacement],
+    i: usize,
+    old: PixelPlacement,
+    near: &[usize],
+    totals: &mut [u32],
+) {
+    let new = items[i];
+    totals[i] = 0;
+    for &j in near {
+        let p = items[j];
+        let from = |a: PixelPlacement| field.depth.at(a.class, p.class, p.x - a.x, p.y - a.y);
+        totals[j] = totals[j] - from(old) + from(new);
+        totals[i] += field.depth.at(p.class, new.class, new.x - p.x, new.y - p.y);
+    }
+}
+
+pub(super) fn overlap_of(field: &Field, items: &[PixelPlacement], i: usize) -> u32 {
     let at = items[i];
     field
         .near(items, at.x, at.y, 0, Some(i))
@@ -248,7 +248,7 @@ fn move_item(
                 }
             })
         });
-        consider(field, items, weights, i, &near, line, &mut best);
+        consider(field, items, weights, i, near, line, &mut best);
     }
     items[i] = best.1;
     best.1 != start
@@ -265,6 +265,9 @@ fn consider(
     best: &mut (f32, PixelPlacement),
 ) {
     for p in positions {
+        if best.0 <= EPSILON {
+            break;
+        }
         if p == best.1 || !field.free[p.class].contains(p.x, p.y) {
             continue;
         }
@@ -274,14 +277,18 @@ fn consider(
     }
 }
 
-/// The penalty step: every overlapping pair with a mobile member grows by its depth over the
+/// The penalty step: every overlapping pair grows by its depth over the
 /// deepest depth.
-fn grow_weights(field: &Field, items: &[PixelPlacement], mobile: &[usize], weights: &mut Weights) {
+fn grow_weights(
+    field: &Field,
+    items: &[PixelPlacement],
+    colliding: &[usize],
+    weights: &mut Weights,
+) {
     let mut pairs = Vec::new();
-    for &i in mobile {
+    for &i in colliding {
         for j in field.near(items, items[i].x, items[i].y, 0, Some(i)) {
-            let both_mobile = mobile.contains(&j);
-            if both_mobile && j < i {
+            if j < i {
                 continue;
             }
             let (a, b) = (items[j], items[i]);

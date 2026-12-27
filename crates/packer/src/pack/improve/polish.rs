@@ -64,8 +64,7 @@ fn polish(
             free: &free,
         };
         let mut trial = best.clone();
-        let mobile: Vec<usize> = (0..trial.len()).collect();
-        let resolved = separate(&field, &mut trial, &mobile, POLISH_ITERATIONS);
+        let resolved = separate(&field, &mut trial, POLISH_ITERATIONS);
         if !resolved || !is_legal(ctx, &field, &trial) {
             break;
         }

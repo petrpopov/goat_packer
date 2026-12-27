@@ -8,7 +8,7 @@
 //! for even lattices, see `span_ops`), keeps the densest few (L, w), and a local search of
 //! +-`REFINE` pixels around each, at full resolution, recovers the odd vectors.
 
-use super::enumerate::{NoFitBits, enumerate};
+use super::enumerate::{NoFitBits, few_lattices};
 use super::hnf::{Hnf, Walker};
 use super::span_ops::{negate, subsample2, translate};
 use crate::span_raster::SpanRaster;
@@ -67,7 +67,7 @@ fn coarse_pairs(sets: &PairSets) -> Vec<(Hnf, Vector)> {
         .map(|&w| {
             let shifted = translate(&ab, -(w.0 as i32), -(w.1 as i32));
             let forbidden = fixed.union(&shifted).union(&negate(&shifted));
-            enumerate(&forbidden, PER_W)
+            few_lattices(&forbidden, PER_W)
                 .into_iter()
                 .map(|l| (l, w))
                 .collect()

@@ -131,6 +131,40 @@ impl DepthTable {
         self.maps[a * self.classes + b].at(dx, dy)
     }
 
+    /// Accumulate the penalty for inserting class b around a, on a plate
+    /// sampled from area.(x0,y0). Clip before striding to keep the sampling
+    /// phase even when the no-fit box starts outside the window.
+    pub(super) fn add_sampled<const STEP: usize>(
+        &self,
+        a: &crate::layout::PixelPlacement,
+        b: usize,
+        area: super::windows::Window,
+        width: usize,
+        grid: &mut [u16],
+    ) {
+        let map = &self.maps[a.class * self.classes + b];
+        let dx = a.x + map.x0 - area.x0;
+        let dy = a.y + map.y0 - area.y0;
+        let start = |d: i32| (d.max(0) as usize).div_ceil(STEP);
+        let x0 = start(dx);
+        let x1 = start(dx + map.w as i32).min(width);
+        let y0 = start(dy);
+        let y1 = start(dy + map.h as i32).min(grid.len() / width);
+        if x1 <= x0 || y1 <= y0 {
+            return;
+        }
+        let src_x = ((x0 * STEP) as i32 - dx) as usize;
+        let src_len = (x1 - x0 - 1) * STEP + 1;
+        for row in y0..y1 {
+            let at = ((row * STEP) as i32 - dy) as usize * map.w + src_x;
+            let src = &map.cells[at..at + src_len];
+            let dst = &mut grid[row * width + x0..row * width + x1];
+            for (cell, &d) in dst.iter_mut().zip(src.iter().step_by(STEP)) {
+                *cell = cell.saturating_add(d);
+            }
+        }
+    }
+
     /// Two copies farther apart than this on an axis never overlap.
     pub(super) fn reach(&self) -> i32 {
         self.reach

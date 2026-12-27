@@ -74,20 +74,47 @@ pub fn counter_clockwise(mut ring: IntRing) -> Option<IntRing> {
 
 /// Resolves `rings` under `fill`: outer rings counter-clockwise, holes clockwise.
 pub fn resolve(rings: &[IntRing], fill: FillRule) -> IntRings {
-    combine(rings, &[], OverlayRule::Subject, fill)
+    combine(rings, &[], OverlayRule::Subject, fill, SOLVER)
+}
+
+/// Mitring a dense wall can put thousands of short, crossing edges in
+/// one narrow strip. Fragment those contours before the sweep. Only the
+/// spatial index changes: don't simplify, lower precision or remove rings.
+pub(super) fn resolve_offset(rings: &[IntRing]) -> IntRings {
+    let solver = if rings.iter().any(|r| r.len() >= 4096) {
+        Solver {
+            strategy: Strategy::Frag,
+            ..SOLVER
+        }
+    } else {
+        SOLVER
+    };
+    combine(rings, &[], OverlayRule::Subject, FillRule::Positive, solver)
 }
 
 /// `subject \ clip`, both under the non-zero rule.
 pub fn difference(subject: &[IntRing], clip: &[IntRing]) -> IntRings {
-    combine(subject, clip, OverlayRule::Difference, FillRule::NonZero)
+    combine(
+        subject,
+        clip,
+        OverlayRule::Difference,
+        FillRule::NonZero,
+        SOLVER,
+    )
 }
 
-fn combine(subject: &[IntRing], clip: &[IntRing], rule: OverlayRule, fill: FillRule) -> IntRings {
+fn combine(
+    subject: &[IntRing],
+    clip: &[IntRing],
+    rule: OverlayRule,
+    fill: FillRule,
+    solver: Solver,
+) -> IntRings {
     let edges: usize = subject.iter().chain(clip).map(Vec::len).sum();
     if edges == 0 {
         return IntRings::new();
     }
-    let mut overlay = Overlay::new_custom(edges, IntOverlayOptions::default(), SOLVER);
+    let mut overlay = Overlay::new_custom(edges, IntOverlayOptions::default(), solver);
     for ring in subject.iter().filter(|ring| ring.len() >= 3) {
         overlay.add_contour(ring, ShapeType::Subject);
     }
@@ -135,4 +162,20 @@ pub fn union_of_areas<'a>(areas: impl Iterator<Item = &'a Loops>) -> Loops {
         rings.extend(resolve(&rings_from_loops(area), FillRule::EvenOdd));
     }
     loops_from_rings(&resolve(&rings, FillRule::NonZero))
+}
+
+#[test]
+fn densely_folded_offset_has_the_same_resolved_boundary() {
+    let mut teeth = vec![IntPoint::new(0, 0), IntPoint::new(60_000, 0)];
+    for i in (0..=5000).rev() {
+        teeth.push(IntPoint::new(12 * i, 4_000 + i % 2 * 50));
+    }
+    let strip = vec![
+        IntPoint::new(150, 4_025),
+        IntPoint::new(59_850, 4_025),
+        IntPoint::new(59_850, 5_000),
+        IntPoint::new(150, 5_000),
+    ];
+    let rings = vec![teeth, strip];
+    assert_eq!(resolve_offset(&rings), resolve(&rings, FillRule::Positive));
 }

@@ -445,10 +445,37 @@ fn realization_from_gcode_reads_base_bands_and_interfaces_in_the_object_frame() 
     assert!(near(above.min_x, 7.8) && near(above.max_x, 8.2), "{above:?}");
     assert!(realization.interface[0].is_empty());
     assert!(!realization.interface[1].is_empty() && !realization.interface[2].is_empty());
+    assert_eq!(realization.above_base[1..], realization.support[1..]);
+    assert_eq!(realization.interface[2], realization.support[2]);
+    assert_ne!(realization.interface[1], realization.support[1]);
     let band_2 = Rect::of_points(realization.interface[2].iter().flatten());
     assert!(
         near(band_2.min_x, 5.8) && near(band_2.max_y, 4.0),
         "{band_2:?}"
+    );
+}
+
+#[test]
+fn a_body_only_upper_layer_keeps_its_label_but_is_not_a_landing() {
+    let gcode = format!(
+        "{}; CHANGE_LAYER\n; Z_HEIGHT: 1.0\n; start printing object, unique label id: 3\n\
+         ; FEATURE: Outer wall\nG1 X80 Y70\nG1 X90 Y70 E1\n",
+        two_objects(
+            &[("Outer wall", (0.0, 0.0), (5.0, 0.0))],
+            &[("Support", (50.0, 0.0), (55.0, 0.0))],
+        ),
+    );
+    let seen = goat_packer::all_realizations_from_gcode(gcode.as_bytes(), 3);
+    assert_eq!(seen.len(), 3);
+    assert!(!seen[0].1.landing.is_empty());
+    assert!(seen[0].1.support.is_empty());
+    assert!(!seen[1].1.base.is_empty());
+    assert_eq!(seen[2].0, "3");
+    assert!(seen[2].1.landing.is_empty() && seen[2].1.support.is_empty());
+    let analysis = goat_packer::gcode_collisions::analyze_plate(gcode.as_bytes());
+    assert_eq!(
+        analysis.labelled_lines, 3,
+        "the validator still checks every layer"
     );
 }
 

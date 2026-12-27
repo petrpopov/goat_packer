@@ -107,10 +107,10 @@ impl<'a> RasterValidator<'a> {
             body_rule: rules.body_rule,
             support_overlap_mm: rules.support_overlap_mm,
         };
-        let shapes = prints
-            .iter()
-            .map(|print| KindShapes::new(print, mask_rules))
-            .collect();
+        // Rebuild masks independently of the search. With no support in
+        // *any* class the body/support pairs are vacuous, so avoid growing
+        // every body band merely to test it against an empty mask.
+        let shapes = KindShapes::for_plate(prints, mask_rules).collect();
         Ok(RasterValidator {
             zones: &rules.zones,
             grid,
@@ -175,7 +175,12 @@ impl<'a> RasterValidator<'a> {
         slots.dedup();
         let checkers = slots
             .par_iter()
-            .map(|&slot| (slot, ZoneChecker::new(&self.cache[slot].masks, zones, &self.grid)))
+            .map(|&slot| {
+                (
+                    slot,
+                    ZoneChecker::new(&self.cache[slot].masks, zones, &self.grid),
+                )
+            })
             .collect();
         ExtraZones { checkers }
     }
@@ -339,4 +344,43 @@ fn pixel_bounds(masks: &KindMasks) -> Option<Rect> {
         Rect::new(x, y, x + m.width as f64 - 1.0, y + m.height as f64 - 1.0)
     });
     boxes.reduce(Rect::union)
+}
+
+#[test]
+fn omit_support_pair_masks_only_if_no_class_can_print_supports() {
+    let rules = LayoutRules {
+        zones: vec![],
+        body_rule: Default::default(),
+        clearance_mm: 0.7,
+        foreign: Default::default(),
+        support_overlap_mm: None,
+    };
+    let grid = OriginGrid {
+        origin: ORIGIN,
+        resolution: 0.25,
+    };
+    let ring = vec![
+        Point { x: 0., y: 0. },
+        Point { x: 1., y: 0. },
+        Point { x: 0., y: 1. },
+        ORIGIN,
+    ];
+    let mut prints = vec![
+        ObjectPrint {
+            body: vec![vec![ring.clone()]],
+            silhouette: vec![ring.clone()],
+            ..Default::default()
+        };
+        2
+    ];
+    let count = |prints: &[ObjectPrint]| {
+        let validator = RasterValidator::new(prints, &rules, grid).unwrap();
+        let MaskSource::Prints(shapes) = validator.source else {
+            unreachable!()
+        };
+        shapes[0].slots.len()
+    };
+    assert_eq!(count(&prints), 1);
+    prints[1].support_base.push(ring);
+    assert!(count(&prints) > 1);
 }

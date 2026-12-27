@@ -46,7 +46,7 @@ pub use types::{ObjectFirstLayer, PlateAnalysis, Strip, SupportCollision};
 /// Parses a sliced plate once: support-vs-foreign-body collisions on every layer plus every
 /// object's first-layer lines (for learning the realized support patch).
 pub fn analyze_plate(gcode: &[u8]) -> PlateAnalysis {
-    let parser = parse(gcode, false);
+    let parser = parse(gcode);
     let extents = extents_of(&parser);
     PlateAnalysis {
         extents,

@@ -8,10 +8,9 @@
 //! with its Clipper-compatible offset; the closing radius (0.049 mm) is far below every
 //! margin, so only the topology (gaps narrower than 2·r_c close) matters here.
 
-use i_overlay::core::fill_rule::FillRule;
 use i_overlay::i_float::int::point::IntPoint;
 
-use super::area::{IntRing, IntRings, NM_PER_MM, resolve};
+use super::area::{IntRing, IntRings, NM_PER_MM, resolve_offset};
 
 /// Mitre limit of the slicer's section closing, in multiples of the offset distance.
 pub const CLOSING_MITER_LIMIT: f64 = 3.0;
@@ -28,7 +27,7 @@ pub fn offset_area(rings: &IntRings, delta_mm: f64, miter_limit: f64) -> IntRing
         .map(|ring| offset_ring(ring, delta, miter_limit))
         .filter(|ring| ring.len() >= 3)
         .collect();
-    resolve(&raw, FillRule::Positive)
+    resolve_offset(&raw)
 }
 
 /// Grow then shrink by `radius_mm`: fills gaps and notches narrower than twice the radius.

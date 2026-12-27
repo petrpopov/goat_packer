@@ -118,6 +118,49 @@ impl NoFitBits {
     }
 }
 
+/// A very small prefix (double lattice: one query per boundary shift).
+/// Maintain the prefix in one pass so a nearly round forbidden set
+/// doesn't produce thousands of lattices we'll discard after sorting.
+pub(super) fn few_lattices(no_fit: &SpanRaster, limit: usize) -> Vec<Hnf> {
+    if limit == 0 {
+        return Vec::new();
+    }
+    let bits = NoFitBits::new(no_fit);
+    let boundary = bits.boundary();
+    let mut best: Vec<(i64, Hnf)> = Vec::with_capacity(limit + 1);
+    let mut cap = i64::MAX;
+    for &(ax, ay) in &boundary {
+        for &(bx, by) in &boundary {
+            let det = ax * by - ay * bx;
+            if det <= 0 || det > cap || bits.hit(ax + bx, ay + by) || bits.hit(ax - bx, ay - by) {
+                continue;
+            }
+            let Some(l) = Hnf::from_basis((ax, ay), (bx, by)) else {
+                continue;
+            };
+            let Err(i) = best.binary_search(&(det, l)) else {
+                continue;
+            };
+            if i >= limit || !bits.admits(&l) {
+                continue;
+            }
+            best.insert(i, (det, l));
+            best.truncate(limit);
+            if best.len() == limit {
+                cap = best[limit - 1].0;
+            }
+        }
+    }
+    let Some(&(min, _)) = best.first() else {
+        return Vec::new();
+    };
+    let cutoff = (min as f64 * DET_SLACK) as i64;
+    best.into_iter()
+        .take_while(|&(det, _)| det <= cutoff)
+        .map(|(_, l)| l)
+        .collect()
+}
+
 /// Every admissible lattice within `DET_SLACK` of the densest one, at most `limit`,
 /// ordered by determinant then HNF tuple. Empty when N is empty (nothing to keep apart: the
 /// caller falls back to the other members) or no lattice is admissible.
@@ -187,6 +230,22 @@ mod tests {
     /// N of two `w x h` boxes: collision when both shifts are under the size.
     fn box_no_fit(w: i32, h: i32) -> SpanRaster {
         SpanRaster::rect(-w + 1, -h + 1, w - 1, h - 1)
+    }
+
+    #[test]
+    fn short_prefix_is_the_same_as_full_enumeration() {
+        let block = box_no_fit(12, 8);
+        let notch = block
+            .difference(&SpanRaster::rect(-1, -8, 1, -3))
+            .difference(&SpanRaster::rect(-1, 3, 1, 8));
+        let islands = box_no_fit(4, 4)
+            .union(&SpanRaster::rect(6, -2, 9, 2))
+            .union(&SpanRaster::rect(-9, -2, -6, 2));
+        for nfp in [block, notch, islands, SpanRaster::default()] {
+            for n in [0, 1, 2, 7, 16, 32] {
+                assert_eq!(few_lattices(&nfp, n), enumerate(&nfp, n));
+            }
+        }
     }
 
     #[test]

@@ -39,7 +39,12 @@ pub fn observed() -> bool {
 pub fn event(value: Value) {
     CURRENT.with_borrow(|cx| match cx {
         Some(cx) => (cx.on_event)(value),
-        None => eprintln!("{value}"),
+        None => {
+            // stderr is unbuffered. Formatting a JSON Value directly
+            // dispatches a WASI call (and a browser message) per token.
+            let line = value.to_string();
+            eprintln!("{line}");
+        }
     });
 }
 pub fn stopped() -> bool {

@@ -7,6 +7,9 @@
 //! its anchor changes the count of a coset only by the coset's points inside it, which a few
 //! lookups give, and only cosets whose plain count can still beat the current top need them.
 
+mod batches;
+pub(super) use batches::TowerBatches;
+
 use super::hnf::{Hnf, PixelBox, Walker};
 use crate::kind_masks::OriginSet;
 use crate::span_raster::SpanRaster;
@@ -113,7 +116,7 @@ pub fn best_phases(
     towers: &[TowerOrigins<'_>],
     limit: usize,
 ) -> Vec<Phase> {
-    phases_at_least(lattice, counts, towers, limit, 1)
+    phases_at_least(lattice, counts, &TowerBatches::new(towers), limit, 1)
 }
 
 /// The same ranking with a known minimum competitive score. The tower only removes
@@ -121,7 +124,7 @@ pub fn best_phases(
 pub(super) fn phases_at_least(
     lattice: &Hnf,
     counts: &[u32],
-    towers: &[TowerOrigins<'_>],
+    towers: &TowerBatches,
     limit: usize,
     floor: u32,
 ) -> Vec<Phase> {
@@ -142,7 +145,7 @@ pub(super) fn phases_at_least(
             Some(last) if top.len() == limit => plain - last.score - 1,
             _ => plain - floor,
         };
-        let Some((loss, anchor)) = smallest_loss(&walker, coset, towers, bound) else {
+        let Some((loss, anchor)) = towers.smallest_loss(&walker, coset, bound) else {
             continue;
         };
         let score = plain - loss;
@@ -158,32 +161,6 @@ pub(super) fn phases_at_least(
         top.truncate(limit);
     }
     top
-}
-
-/// The fewest points any anchor removes from `coset` and the first anchor doing so, if that is
-/// at most `bound`; without towers nothing is removed.
-fn smallest_loss(
-    lattice: &Walker,
-    coset: usize,
-    towers: &[TowerOrigins<'_>],
-    bound: u32,
-) -> Option<(u32, Option<usize>)> {
-    if towers.is_empty() {
-        return Some((0, None));
-    }
-    let mut best: Option<(u32, usize)> = None;
-    for (anchor, tower) in towers.iter().enumerate() {
-        // Counting stops one past what could still improve on the best so far.
-        let cutoff = best.map_or(bound, |(loss, _)| loss.saturating_sub(1).min(bound)) + 1;
-        let loss = tower.loss(lattice, coset, cutoff);
-        if loss < cutoff {
-            best = Some((loss, anchor));
-            if loss == 0 {
-                break;
-            }
-        }
-    }
-    best.map(|(loss, anchor)| (loss, Some(anchor)))
 }
 
 #[cfg(test)]
@@ -216,6 +193,39 @@ mod tests {
             }
         }
         counts
+    }
+
+    #[test]
+    fn tower_batches_match_every_scalar_cutoff_and_the_first_equal_anchor() {
+        let sets: Vec<_> = (0..139)
+            .map(|i| {
+                let x = i * 7 % 52 - 13;
+                let y = i * 13 % 34 - 4;
+                tower_set(SpanRaster::rect(x, y, x + 17, y + 15))
+            })
+            .collect();
+        for n in [0, 1, 21, 64, 65, 128, sets.len()] {
+            let towers: Vec<_> = sets[..n].iter().map(TowerOrigins::new).collect();
+            let batches = TowerBatches::new(&towers);
+            for basis in [((1, 0), (0, 1)), ((7, 2), (-3, 6)), ((16, 5), (4, 17))] {
+                let lattice = Hnf::from_basis(basis.0, basis.1).unwrap();
+                let walker = lattice.walker();
+                for coset in 0..lattice.cosets() {
+                    let exact = towers
+                        .iter()
+                        .enumerate()
+                        .map(|(i, t)| (t.loss(&walker, coset, u32::MAX), Some(i)))
+                        .min()
+                        .unwrap_or((0, None));
+                    for cap in [0, 1, 2, 4, u32::MAX] {
+                        assert_eq!(
+                            batches.smallest_loss(&walker, coset, cap),
+                            (exact.0 <= cap).then_some(exact)
+                        );
+                    }
+                }
+            }
+        }
     }
 
     #[test]
@@ -320,7 +330,7 @@ mod tests {
                 .take(4)
                 .collect();
             assert_eq!(
-                phases_at_least(&lattice, &counts, &towers, 4, floor),
+                phases_at_least(&lattice, &counts, &TowerBatches::new(&towers), 4, floor),
                 expected
             );
         }

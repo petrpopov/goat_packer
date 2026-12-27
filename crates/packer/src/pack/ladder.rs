@@ -61,7 +61,7 @@ pub(super) fn levels(options: &PackOptions) -> Result<Vec<f64>, String> {
 
 /// The members a level runs: all of them on the first, the lattice family and `Improve` on
 /// the finer ones.
-fn members_for(finer: bool, members: &[Member]) -> Vec<Member> {
+pub fn members_for(finer: bool, members: &[Member]) -> Vec<Member> {
     if !finer {
         return members.to_vec();
     }
@@ -89,6 +89,24 @@ fn outranks(a: &PackOutcome, b: &PackOutcome) -> bool {
         std::cmp::Ordering::Equal => area(a) < area(b),
         order => order.is_gt(),
     }
+}
+
+/// Combine one independently computed fine level with its prefix, in
+/// resolution order. The worker must have used `members_for(true, ...)`
+/// and the same plan. In particular a tie never discards the earlier result.
+pub fn merge_level(mut prefix: PackOutcome, mut fine: PackOutcome) -> PackOutcome {
+    if at_bound(&prefix) {
+        return prefix;
+    }
+    let mut reports = std::mem::take(&mut prefix.levels);
+    reports.append(&mut fine.levels);
+    let mut winner = if outranks(&fine, &prefix) {
+        fine
+    } else {
+        prefix
+    };
+    winner.levels = reports;
+    winner
 }
 
 /// Runs `level_run(resolution, members)` for each level and returns the best outcome with the

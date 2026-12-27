@@ -279,3 +279,113 @@ fn a_crowded_lead_keeps_its_starts_and_admits_different_runners_up() {
         "a smaller budget keeps its first runner-up"
     );
 }
+
+#[test]
+fn sampled_insertion_matches_exhaustive_costs_with_clipped_edges_and_ties() {
+    use super::{insert::cheapest_spots, windows::Window};
+    let zones = zones(64., 43.);
+    let grid = OriginGrid {
+        origin: Point { x: 0., y: 0. },
+        resolution: RESOLUTION,
+    };
+    let rules = MaskRules {
+        clearance_mm: 0.5,
+        foreign: Default::default(),
+        body_rule: Default::default(),
+        support_overlap_mm: None,
+    };
+    let shapes = [box_print(10., 6.), box_print(6., 10.)];
+    let masks = shapes
+        .iter()
+        .map(|p| KindShapes::new(p, rules).rasterize(RESOLUTION))
+        .collect();
+    let ctx = Ctx::new(masks, vec![0, 1], &zones, grid);
+    let depth = DepthTable::new(&ctx);
+    let free = [ctx.free_map(0, None), ctx.free_map(1, None)];
+    let field = Field {
+        depth: &depth,
+        free: &free,
+    };
+    let mut items = row(&[11, 34, 58, 82, 115], 9);
+    items.extend([
+        PixelPlacement {
+            class: 1,
+            x: 17,
+            y: 47,
+        },
+        PixelPlacement {
+            class: 1,
+            x: 102,
+            y: 76,
+        },
+    ]);
+    for (x0, y0, x1, y1) in [
+        (-3, -6, 135, 95),
+        (8, 11, 94, 62),
+        (15, 9, 15, 11),
+        (60, 16, 97, 17),
+    ] {
+        let area = Window { x0, y0, x1, y1 };
+        let mut reference = Vec::new();
+        for (class, map) in free.iter().enumerate() {
+            for y in (y0..=y1).step_by(2) {
+                for x in (x0..=x1).step_by(2) {
+                    if map.contains(x, y) {
+                        let cost: u32 = items
+                            .iter()
+                            .map(|p| depth.at(p.class, class, x - p.x, y - p.y))
+                            .sum();
+                        if cost <= 300 {
+                            reference.push((cost, y, x, class));
+                        }
+                    }
+                }
+            }
+        }
+        reference.sort_unstable();
+        let mut expected = Vec::new();
+        for (cost, y, x, class) in reference {
+            if expected
+                .iter()
+                .all(|(_, p): &(u32, PixelPlacement)| (p.x - x).abs().max((p.y - y).abs()) >= 12)
+            {
+                expected.push((cost, PixelPlacement { class, x, y }));
+            }
+            if expected.len() == 8 {
+                break;
+            }
+        }
+        assert_eq!(cheapest_spots(&field, &items, area, 8), expected);
+        assert!(cheapest_spots(&field, &items, area, 0).is_empty());
+    }
+}
+
+#[test]
+fn incremental_penalties_match_recount_after_a_chain_of_moves() {
+    use super::separate::{overlap_of, update_overlaps};
+    let plate = zones(83., 64.);
+    let ctx = context(&plate);
+    let depth = DepthTable::new(&ctx);
+    let free = [ctx.free_map(0, None)];
+    let field = Field {
+        depth: &depth,
+        free: &free,
+    };
+    let mut items = row(&[10, 28, 45, 70, 87, 111], 18);
+    items.extend(row(&[16, 30, 65, 98], 28));
+    let recount = |items: &[PixelPlacement]| {
+        (0..items.len())
+            .map(|i| overlap_of(&field, items, i))
+            .collect::<Vec<_>>()
+    };
+    let mut totals = recount(&items);
+    for step in 0..50 {
+        let i = step % items.len();
+        let old = items[i];
+        let near = field.neighbours(&items, old.x, old.y, 20, Some(i));
+        items[i].x += (step as i32 * 3 % 17) - 8;
+        items[i].y += (step as i32 * 7 % 13) - 6;
+        update_overlaps(&field, &items, i, old, &near, &mut totals);
+        assert_eq!(totals, recount(&items));
+    }
+}

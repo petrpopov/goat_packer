@@ -9,7 +9,7 @@
 
 use super::enumerate::{MAX_LATTICES, enumerate};
 use super::hnf::Hnf;
-use super::residue::{Phase, TowerOrigins, best_phases, histogram, phases_at_least};
+use super::residue::{Phase, TowerBatches, TowerOrigins, histogram, phases_at_least};
 use crate::layout::PixelPlacement;
 use crate::pack::context::Ctx;
 use crate::pack::edge_fill::edge_fill;
@@ -105,6 +105,7 @@ fn ranked_lattices(ctx: &Ctx, class: usize, budget: Budget) -> Vec<Scored> {
         .iter()
         .map(|tower| TowerOrigins::new(tower.forbidden(class)))
         .collect();
+    let batches = TowerBatches::new(&towers);
     let plain_best: Vec<u32> = lattices
         .par_iter()
         .map(|lattice| histogram(base, lattice).into_iter().max().unwrap_or(0))
@@ -114,7 +115,7 @@ fn ranked_lattices(ctx: &Ctx, class: usize, budget: Budget) -> Vec<Scored> {
             return Some(plain_best[i]);
         }
         let counts = histogram(base, &lattices[i]);
-        phases_at_least(&lattices[i], &counts, &towers, 1, floor)
+        phases_at_least(&lattices[i], &counts, &batches, 1, floor)
             .first()
             .map(|p| p.score)
     });
@@ -125,7 +126,7 @@ fn ranked_lattices(ctx: &Ctx, class: usize, budget: Budget) -> Vec<Scored> {
             let counts = histogram(base, &lattice);
             Scored {
                 lattice,
-                phases: best_phases(&lattice, &counts, &towers, budget.phases),
+                phases: phases_at_least(&lattice, &counts, &batches, budget.phases, 1),
             }
         })
         .collect()
